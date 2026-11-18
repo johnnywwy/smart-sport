@@ -18,7 +18,9 @@ import {
 } from "drizzle-orm/pg-core";
 import { v7 } from "uuid";
 import { commonColumns } from "../database/common-columns.js";
+import { createOnboardingTable } from "./onboarding.js";
 import { createSubscriptionTables } from "./subscriptions.js";
+import { tasks as onboardingTasks } from "./tasks.js";
 
 export { academicYears, semesters } from "./academic.js";
 export { dictItems, dictTypes } from "./dicts.js";
@@ -612,3 +614,9 @@ export const { schoolSubscriptions, schoolApps, schoolSubscriptionLogs } =
     identity: identities.id,
     application: applications.code,
   });
+
+export const onboardingDrafts = createOnboardingTable({
+  organization: organizations.id,
+  identity: identities.id,
+  task: onboardingTasks.id,
+});

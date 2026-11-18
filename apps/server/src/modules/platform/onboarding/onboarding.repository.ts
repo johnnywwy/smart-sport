@@ -1,0 +1,151 @@
+import { Inject, Injectable } from "@nestjs/common";
+import type { OnboardingListQuery } from "@smart-sport/contracts";
+import { and, count, desc, eq, isNull, sql } from "drizzle-orm";
+import type { NodePgDatabase } from "drizzle-orm/node-postgres";
+import { DRIZZLE } from "../../../database/registry.js";
+import { Repository } from "../../../database/repository.js";
+import { auditWriter } from "../../../infra/audit/audit-writer.js";
+import {
+  type auditLogs,
+  identities,
+  onboardingDrafts,
+  organizations,
+  regions,
+  schoolProfiles,
+  users,
+} from "../../../schema/public.js";
+export type OnboardingTransaction = Parameters<
+  Parameters<NodePgDatabase["transaction"]>[0]
+>[0];
+export type OnboardingRow = typeof onboardingDrafts.$inferSelect;
+export type OnboardingOwner = { identityId: string; orgId: string };
+@Injectable()
+export class OnboardingRepository extends Repository<typeof onboardingDrafts> {
+  constructor(@Inject(DRIZZLE) protected readonly db: NodePgDatabase) {
+    super(db, onboardingDrafts);
+  }
+  transaction<T>(run: (tx: OnboardingTransaction) => Promise<T>) {
+    return this.db.transaction(run);
+  }
+  lockPolicy(tx: OnboardingTransaction) {
+    return tx.execute(
+      sql`SELECT version FROM public.identity_context_revision WHERE singleton=true FOR UPDATE`,
+    );
+  }
+  private filter(owner: OnboardingOwner) {
+    return and(
+      eq(onboardingDrafts.orgId, owner.orgId),
+      eq(onboardingDrafts.createdBy, owner.identityId),
+      isNull(onboardingDrafts.deletedAt),
+    );
+  }
+  async list(
+    tx: OnboardingTransaction,
+    owner: OnboardingOwner,
+    input: OnboardingListQuery,
+  ) {
+    const filter = and(
+      this.filter(owner),
+      input.status ? eq(onboardingDrafts.status, input.status) : undefined,
+    );
+    const items = await tx
+      .select()
+      .from(onboardingDrafts)
+      .where(filter)
+      .orderBy(desc(onboardingDrafts.updatedAt), desc(onboardingDrafts.id))
+      .limit(input.pageSize)
+      .offset((input.page - 1) * input.pageSize);
+    const [total] = await tx
+      .select({ count: count() })
+      .from(onboardingDrafts)
+      .where(filter);
+    return { items, total: total?.count ?? 0 };
+  }
+  async find(
+    tx: OnboardingTransaction,
+    owner: OnboardingOwner,
+    id: string,
+    lock = false,
+  ) {
+    const query = tx
+      .select()
+      .from(onboardingDrafts)
+      .where(and(this.filter(owner), eq(onboardingDrafts.id, id)));
+    return (await (lock ? query.for("update") : query))[0];
+  }
+  async create(
+    tx: OnboardingTransaction,
+    input: typeof onboardingDrafts.$inferInsert,
+  ) {
+    return (await tx.insert(onboardingDrafts).values(input).returning())[0];
+  }
+  async save(
+    tx: OnboardingTransaction,
+    row: OnboardingRow,
+    changes: Partial<
+      Pick<OnboardingRow, "school" | "profile" | "service" | "step">
+    >,
+    actorId: string,
+  ) {
+    return new Repository(tx, onboardingDrafts).updateWithVersion(
+      {
+        id: row.id,
+        version: row.version,
+        actorId,
+        scope: and(
+          eq(onboardingDrafts.orgId, row.orgId),
+          eq(onboardingDrafts.createdBy, actorId),
+        ) as NonNullable<ReturnType<typeof and>>,
+      },
+      changes,
+    );
+  }
+
+  async region(tx: OnboardingTransaction, code: string) {
+    return (
+      await tx
+        .select({ code: regions.code })
+        .from(regions)
+        .where(and(eq(regions.code, code), eq(regions.status, 1)))
+    )[0];
+  }
+  async duplicateCode(tx: OnboardingTransaction, code: string) {
+    return (
+      await tx
+        .select({ id: schoolProfiles.schoolId })
+        .from(schoolProfiles)
+        .where(
+          and(
+            eq(schoolProfiles.schoolCode, code),
+            isNull(schoolProfiles.deletedAt),
+          ),
+        )
+    )[0];
+  }
+  async sales(tx: OnboardingTransaction, id: string, orgId: string) {
+    return (
+      await tx
+        .select({ id: identities.id })
+        .from(identities)
+        .innerJoin(organizations, eq(organizations.id, identities.orgId))
+        .innerJoin(users, eq(users.id, identities.userId))
+        .where(
+          and(
+            eq(identities.id, id),
+            eq(identities.orgId, orgId),
+            eq(identities.type, "company"),
+            eq(identities.status, 1),
+            isNull(identities.deletedAt),
+            eq(organizations.type, "company"),
+            eq(organizations.status, 1),
+            isNull(organizations.deletedAt),
+            eq(users.status, 1),
+            isNull(users.deletedAt),
+          ),
+        )
+    )[0];
+  }
+  audit(tx: OnboardingTransaction, input: typeof auditLogs.$inferInsert) {
+    return auditWriter.write(tx, input);
+  }
+}

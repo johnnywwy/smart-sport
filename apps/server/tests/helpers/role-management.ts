@@ -1,4 +1,9 @@
 import {
+  OnboardingController,
+  OnboardingRepository,
+  OnboardingService,
+} from "../../src/modules/platform/onboarding/index.js";
+import {
   SchoolAppsController,
   SubscriptionsController,
   SubscriptionsService,
@@ -197,6 +202,7 @@ export async function roleManagementFixture(
   const module = await Test.createTestingModule({
     imports: [ClsModule.forRoot({ global: true })],
     controllers: [
+      OnboardingController,
       TasksController,
       SubscriptionsController,
       SchoolAppsController,
@@ -222,6 +228,8 @@ export async function roleManagementFixture(
       ScopeQueryController,
     ],
     providers: [
+      OnboardingRepository,
+      OnboardingService,
       TasksRepository,
       SubscriptionsService,
       TasksService,

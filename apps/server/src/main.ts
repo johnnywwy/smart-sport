@@ -1,3 +1,8 @@
+import {
+  OnboardingController,
+  OnboardingRepository,
+  OnboardingService,
+} from "./modules/platform/onboarding/index.js";
 import "reflect-metadata";
 import { Module } from "@nestjs/common";
 import {
@@ -221,6 +226,7 @@ const databaseConfig = loadDatabaseConfig();
     }),
   ],
   controllers: [
+    OnboardingController,
     TasksController,
     FilesController,
     SchoolFilesController,
@@ -250,6 +256,8 @@ const databaseConfig = loadDatabaseConfig();
     ScopeQueryController,
   ],
   providers: [
+    OnboardingRepository,
+    OnboardingService,
     ...outboxProviders,
     SubscriptionRepository,
     SubscriptionStateService,
