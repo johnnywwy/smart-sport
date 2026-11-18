@@ -69,7 +69,7 @@ it("创建、分步保存与恢复，重复键只创建一次，草稿不创建�
   expect(restored.profile).toEqual(onboardingExamples.profile);
   expect(restored.service).toEqual(onboardingExamples.service);
   expect(restored.schoolId).toBeNull();
-  expect(restored.allowedActions).toEqual(["update"]);
+  expect(restored.allowedActions).toEqual(["update", "submit"]);
   const list = await f.request("/onboarding?page=1&pageSize=100");
   expect(list.status).toBe(200);
   expect(
@@ -184,7 +184,7 @@ it("校验已存在标识码、区划、学制和负责销售，失败不推进�
   ).toBe(200);
 });
 
-it("合同仅保存草稿，没有生成订阅或绕过审核的提交入口", async () => {
+it("合同仅保存草稿，提交入口明确拒绝未审核合同", async () => {
   const row = await draft();
   await save(row.id, 0, 1, school());
   await save(row.id, 1, 2, onboardingExamples.profile);
@@ -206,7 +206,7 @@ it("合同仅保存草稿，没有生成订阅或绕过审核的提交入口", a
   expect(
     (await f.request(`/onboarding/${row.id}/submit`, "POST", { version: 3 }))
       .status,
-  ).toBe(404);
+  ).toBe(400);
 });
 
 it("角色撤销后原令牌立即拒绝修改，未授予查看或修改时按钮动作不扩大", async () => {

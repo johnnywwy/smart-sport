@@ -1,10 +1,16 @@
+import { migrateOutbox } from "../../src/database/migrate-outbox.js";
+import { DataSourceRegistry } from "../../src/database/registry.js";
+import { outboxProviders } from "../../src/modules/foundation/outbox/index.js";
 import {
   OnboardingController,
   OnboardingRepository,
+  OnboardingResourceGuard,
   OnboardingService,
+  OnboardingSubmissionService,
 } from "../../src/modules/platform/onboarding/index.js";
 import {
   SchoolAppsController,
+  SubscriptionLifecycleService,
   SubscriptionsController,
   SubscriptionsService,
 } from "../../src/modules/platform/subscription/index.js";
@@ -183,6 +189,7 @@ export async function roleManagementFixture(
   const postgres = await new PostgreSqlContainer(POSTGRES_IMAGE).start();
   const pool = new pg.Pool({ connectionString: postgres.getConnectionUri() });
   await migratePublic(pool);
+  await migrateOutbox(pool);
   await syncCatalog(pool);
   await pool.query(
     "INSERT INTO public.regions(code,name,level,path) VALUES('990000','测试省',1,'990000')",
@@ -228,8 +235,20 @@ export async function roleManagementFixture(
       ScopeQueryController,
     ],
     providers: [
+      {
+        provide: DataSourceRegistry,
+        useFactory: () =>
+          new DataSourceRegistry({
+            DATABASE_URL: postgres.getConnectionUri(),
+            EXTRA_DATASOURCES: {},
+          }),
+      },
       OnboardingRepository,
+      ...outboxProviders,
+      SubscriptionLifecycleService,
       OnboardingService,
+      OnboardingSubmissionService,
+      OnboardingResourceGuard,
       TasksRepository,
       SubscriptionsService,
       TasksService,

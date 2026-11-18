@@ -3,6 +3,7 @@ import { v7 } from "uuid";
 import { ApiException } from "../../api-response.js";
 import { MigrationError } from "../../database/migration-files.js";
 import { auditWriter } from "../audit/audit-writer.js";
+import type { ProvisionActor } from "./provision-actor.js";
 import { schoolSchemaName } from "./schema-name.js";
 
 export type MigrationTenant = {
@@ -33,7 +34,17 @@ export class MigrationRegistry {
     );
   }
 
-  async prepareProvision(schoolId: string, datasource?: string) {
+  async lockPolicy() {
+    await this.client.query(
+      "SELECT version FROM public.identity_context_revision WHERE singleton=true FOR UPDATE",
+    );
+  }
+
+  async prepareProvision(
+    schoolId: string,
+    datasource?: string,
+    actor?: ProvisionActor,
+  ) {
     const school = await this.client.query(
       `SELECT id FROM public.orgs WHERE id=$1 AND type='school'
        AND status=1 AND deleted_at IS NULL FOR UPDATE`,
@@ -59,9 +70,14 @@ export class MigrationRegistry {
       return;
     }
     await this.client.query(
-      `INSERT INTO public.school_tenants(school_id,schema_name,datasource,status)
-       VALUES($1,$2,$3,'provisioning')`,
-      [schoolId, schoolSchemaName(schoolId), datasource ?? "default"],
+      `INSERT INTO public.school_tenants(school_id,schema_name,datasource,status,created_by,updated_by)
+       VALUES($1,$2,$3,'provisioning',$4,$4)`,
+      [
+        schoolId,
+        schoolSchemaName(schoolId),
+        datasource ?? "default",
+        actor?.identityId ?? null,
+      ],
     );
   }
 
@@ -83,7 +99,11 @@ export class MigrationRegistry {
     return result.rows[0];
   }
 
-  async provisionAudit(tenant: MigrationTenant, schemaVersion: number) {
+  async provisionAudit(
+    tenant: MigrationTenant,
+    schemaVersion: number,
+    actor?: ProvisionActor,
+  ) {
     if (tenant.status === "active") return;
     await auditWriter.writeClient(this.client, {
       action: "tenant.provision",
@@ -94,20 +114,30 @@ export class MigrationRegistry {
         status: [tenant.status, "active"],
         schemaVersion: [tenant.schema_version, schemaVersion],
       },
-      traceId: v7(),
+      ...actor,
+      traceId: actor?.traceId ?? v7(),
       createdAt: new Date(),
     });
   }
 
-  async success(tenant: MigrationTenant, schemaVersion: number) {
+  async success(
+    tenant: MigrationTenant,
+    schemaVersion: number,
+    actor?: ProvisionActor,
+  ) {
     // 无变化不推进登记版本，避免幂等发布清掉所有学校的业务缓存。
     await this.client.query(
       `UPDATE public.school_tenants
        SET status='active',schema_version=$2,last_error=NULL,
-           updated_at=now(),version=version+1
+           updated_at=now(),version=version+1,updated_by=COALESCE($4,updated_by)
        WHERE school_id=$1 AND version=$3
          AND (schema_version<>$2 OR status<>'active' OR last_error IS NOT NULL)`,
-      [tenant.school_id, schemaVersion, tenant.version],
+      [
+        tenant.school_id,
+        schemaVersion,
+        tenant.version,
+        actor?.identityId ?? null,
+      ],
     );
   }
 
@@ -123,9 +153,14 @@ export class MigrationRegistry {
     return result.rowCount === 1;
   }
 
-  async provisionFailure(tenant: MigrationTenant, message: string) {
+  async provisionFailure(
+    tenant: MigrationTenant,
+    message: string,
+    actor?: ProvisionActor,
+  ) {
     await this.client.query("BEGIN");
     try {
+      await this.lockPolicy();
       const recorded = await this.failure(tenant, message);
       if (recorded) {
         await auditWriter.writeClient(this.client, {
@@ -134,7 +169,8 @@ export class MigrationRegistry {
           targetId: tenant.school_id,
           schoolId: tenant.school_id,
           changes: { status: [tenant.status, "failed"] },
-          traceId: v7(),
+          ...actor,
+          traceId: actor?.traceId ?? v7(),
           createdAt: new Date(),
         });
       }

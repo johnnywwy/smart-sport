@@ -107,6 +107,19 @@ export class OutboxConsumerService {
   constructor(
     @Inject(OutboxRepository) private readonly repository: OutboxRepository,
   ) {}
+  /** 内部幂等DDL执行器先读引用，再在独立事务中提交消费回执；无HTTP入口。 */
+  async read(topic: OutboxTopic, input: OutboxReference) {
+    const reference = outboxReferenceSchema.parse(input);
+    const event = await this.repository.event(reference);
+    if (!event || event.topic !== topic)
+      throw new Error("事件不存在或主题不匹配");
+    outboxEventInputSchema.parse({
+      topic: event.topic,
+      schoolId: event.schoolId,
+      payload: event.payload,
+    });
+    return event;
+  }
   /** 处理器只能在目标事务中写数据库；外部副作用须自行使用事件ID幂等。 */
   async consume<T>(
     target: string,

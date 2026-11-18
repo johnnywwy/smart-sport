@@ -1,6 +1,7 @@
 import { Inject, Injectable } from "@nestjs/common";
 import type {
   CreateOrganizationRequest,
+  OnboardingSchool,
   Organization,
   OrganizationListQuery,
   ToggleOrganizationRequest,
@@ -74,6 +75,36 @@ export class OrganizationsService {
     });
   }
 
+  /** 仅供已授权向导调用，学校组织与档案、服务、任务共用调用方事务。 */
+  async initializeSchool(
+    tx: Parameters<Parameters<OrganizationsRepository["transaction"]>[0]>[0],
+    input: OnboardingSchool,
+    actor: Actor,
+    traceId: string,
+  ) {
+    await this.ensureRegion("school", input.regionCode, tx);
+    const id = v7();
+    const [row] = await this.organizations.create(tx, {
+      id,
+      type: "school",
+      name: input.name,
+      code: `ORG_${id.replaceAll("-", "")}`,
+      regionCode: input.regionCode,
+      createdBy: actor.identityId,
+      updatedBy: actor.identityId,
+    });
+    if (!row) throw new Error("学校创建未返回记录");
+    await this.organizations.audit(tx, {
+      actor,
+      action: "organization.create",
+      targetId: id,
+      changes: { type: [null, "school"] },
+      traceId,
+      ip: "",
+      userAgent: "",
+    });
+    return row;
+  }
   update(
     id: string,
     input: UpdateOrganizationRequest,

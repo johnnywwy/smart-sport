@@ -1,7 +1,9 @@
 import {
   OnboardingController,
   OnboardingRepository,
+  OnboardingResourceGuard,
   OnboardingService,
+  OnboardingSubmissionService,
 } from "./modules/platform/onboarding/index.js";
 import "reflect-metadata";
 import { Module } from "@nestjs/common";
@@ -258,6 +260,8 @@ const databaseConfig = loadDatabaseConfig();
   providers: [
     OnboardingRepository,
     OnboardingService,
+    OnboardingSubmissionService,
+    OnboardingResourceGuard,
     ...outboxProviders,
     SubscriptionRepository,
     SubscriptionStateService,

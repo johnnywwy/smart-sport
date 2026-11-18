@@ -1,5 +1,16 @@
 # 地基 M1 进度记录
 
+## 2026-11-19 · T-142 试用提交、可靠开通与失败重试（任务仍进行中）
+
+- 用户确认扩展现有事件契约，新增onboarding.provision.requested及onboarding.completed，独立契约提交91b3f34；contracts78项测试通过。引用事件强制schoolId，不接受密码/手机号快照；completed仅预留完整向导完成后发出，没有在学校库完成时提前通知。
+- 新增试用submit及retry接口，分别校验create/update权限、版本、本人公司草稿。重放前Guard重读权限和资源，关联学校停用/草稿删除时拒绝旧结果；合同资料只存草稿，submit字段错误说明需审核。学校、档案、试用服务、应用、任务、事件和审计同事务提交；并发相同标识码只有一所学校，事件写入失败不留组织或任务。
+- 新增public0038事件关联列及outbox0002主题约束迁移，未修改旧迁移。worker通过default事件引用消费，启动注册真实OnboardingProvisionWorker；不接受schema/SQL/连接串。事件锁使用try会话锁，重复消费者不会持等待连接耗尽池。DDL复用T-062，可重入；提交running后执行DDL，结果和任务终态及消费回执同事务。TaskExecutionService新增可选调用方事务的checkpoint，模块只使用公开Service入口。
+- 失败保存通用安全文案与retry；重试沿用学校/档案/服务期，新任务和事件替换旧引用，旧事件不覆盖新任务。取消排队任务不建库，允许重新提交。真实迁移失败整校schema回滚；DDL已提交但结果写回中断，重建执行器后按迁移历史恢复。基础设施审计补真实发起账号/身份/公司，维护CLI继续使用空维护身份，不伪造用户。
+- 当前真实进度为queued0、provisioning10、学校库完成100，完成后进入第⑤步administrator；不是假造逐迁移百分比。前端页面、首个学校管理员、完整开通记录及完成事件、可选导入、合同审核和销售通知仍待接入，T-142/T-165/S-11未整体完成。
+- 实际验证：contracts78项；server单测21文件86项；完整后端集成44文件388项通过（`pnpm --filter @smart-sport/server exec vitest run tests/integration --maxWorkers=2`）。新增提交5项、执行5项、真实publisher/worker1项，覆盖同码并发、事件故障整体回滚、幂等与401/403/404、真实九表迁移、DDL失败回滚/独立重试、结果中断恢复、20重复消费者、排队取消、错误数据源与主题拒绝。首次全量发现旧迁移数量断言需从1改2，已修正；第二次有一组Docker容器创建管道超时，降低并发后整套通过，没有跳过测试。
+- 全仓typecheck10任务、server/worker构建5任务、lint/HeroUI检查、依赖方向760模块2117依赖、依赖规则17项均通过。既有设计稿6.6MiB警告保留。敏感信息扫描无命中。日志在/tmp/t142-execution-*.log。
+- 未新增依赖，未执行pnpm install或清理node_modules，未删除HeroUI Pro组件，未修改生产。此次测试使用独立Testcontainers数据，不重启本地运行服务。
+
 ## 2026-11-19 · T-142 学校开通向导草稿阶段（任务未整体完成）
 
 - 新增共享学校开通契约及示例，学校信息、学段学制、服务方案分步校验，契约独立提交277ca2f。没有修改已提交的outbox事件主题。

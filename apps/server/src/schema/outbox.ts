@@ -34,7 +34,7 @@ export const outboxEvents = pgTable(
     check("outbox_events_version_check", sql`${t.version} >= 0`),
     check(
       "outbox_events_topic_check",
-      sql`${t.topic} IN ('school.student.created','school.student.status_changed','subscription.changed','scope.changed')`,
+      sql`${t.topic} IN ('school.student.created','school.student.status_changed','subscription.changed','scope.changed','onboarding.provision.requested','onboarding.completed')`,
     ),
     check(
       "outbox_events_payload_check",
@@ -51,7 +51,7 @@ export const outboxEvents = pgTable(
     ),
     check(
       "outbox_events_school_check",
-      sql`${t.topic} NOT LIKE 'school.%' OR ${t.schoolId} IS NOT NULL`,
+      sql`(${t.topic} NOT LIKE 'school.%' AND ${t.topic} NOT LIKE 'onboarding.%') OR ${t.schoolId} IS NOT NULL`,
     ),
     check(
       "outbox_events_lifecycle_check",

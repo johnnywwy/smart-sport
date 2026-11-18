@@ -19,15 +19,16 @@ export class TaskExecutionService {
     @Inject(TasksRepository) private readonly repository: TasksRepository,
   ) {}
   /** 仅供内部执行程序取检查点；没有HTTP入口，不包含任意业务载荷或存储地址。 */
-  async checkpoint(id: string) {
-    return this.repository.transaction(async (tx) => {
+  async checkpoint(id: string, tx?: TaskTransaction) {
+    const run = async (tx: TaskTransaction) => {
       const row = await this.repository.lock(
         tx,
         idSchema.parse(id).toLowerCase(),
       );
       if (!row) throw new ApiException(90004);
       return taskResponse(row);
-    });
+    };
+    return tx ? run(tx) : this.repository.transaction(run);
   }
   /** 执行程序必须持当前版本；可加入业务事务，重复消费者和旧检查点不能覆盖任务状态。 */
   async transition(

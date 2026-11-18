@@ -12,6 +12,7 @@ import {
   organizations,
   regions,
   schoolProfiles,
+  tasks,
   users,
 } from "../../../schema/public.js";
 export type OnboardingTransaction = Parameters<
@@ -83,7 +84,18 @@ export class OnboardingRepository extends Repository<typeof onboardingDrafts> {
     tx: OnboardingTransaction,
     row: OnboardingRow,
     changes: Partial<
-      Pick<OnboardingRow, "school" | "profile" | "service" | "step">
+      Pick<
+        OnboardingRow,
+        | "school"
+        | "profile"
+        | "service"
+        | "step"
+        | "status"
+        | "schoolId"
+        | "taskId"
+        | "provisionEventId"
+        | "administratorIdentityId"
+      >
     >,
     actorId: string,
   ) {
@@ -101,6 +113,30 @@ export class OnboardingRepository extends Repository<typeof onboardingDrafts> {
     );
   }
 
+  async task(tx: OnboardingTransaction, id: string | null) {
+    if (!id) return undefined;
+    return (
+      await tx
+        .select({ progress: tasks.progress, status: tasks.status })
+        .from(tasks)
+        .where(and(eq(tasks.id, id), isNull(tasks.deletedAt)))
+    )[0];
+  }
+  async activeSchool(tx: OnboardingTransaction, id: string) {
+    return (
+      await tx
+        .select({ id: organizations.id })
+        .from(organizations)
+        .where(
+          and(
+            eq(organizations.id, id),
+            eq(organizations.type, "school"),
+            eq(organizations.status, 1),
+            isNull(organizations.deletedAt),
+          ),
+        )
+    )[0];
+  }
   async region(tx: OnboardingTransaction, code: string) {
     return (
       await tx

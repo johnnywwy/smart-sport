@@ -97,6 +97,7 @@ describe("用户表 PostgreSQL 18.6 迁移与约束", () => {
       "0035_create_school_tenants.sql",
       "0036_create_school_subscriptions.sql",
       "0037_create_onboarding_drafts.sql",
+      "0038_onboarding_provision_event.sql",
     ]);
     expect(await migratePublic(pool)).toEqual([]);
   });

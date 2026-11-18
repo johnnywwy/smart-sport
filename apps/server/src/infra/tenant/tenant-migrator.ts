@@ -7,6 +7,10 @@ import {
   MigrationRegistry,
   type MigrationTenant,
 } from "./migration-registry.js";
+import {
+  type ProvisionActor,
+  provisionActorSchema,
+} from "./provision-actor.js";
 import { schoolSchemaName } from "./schema-name.js";
 import {
   applySchoolMigrations,
@@ -93,13 +97,18 @@ export class TenantMigrator {
   /** 内部开通入口：复用迁移锁、目标历史和跨库提交恢复路径。 */
   async provisionSchool(
     schoolId: string,
-    options: { directory?: URL; datasource?: string } = {},
+    options: {
+      directory?: URL;
+      datasource?: string;
+      actor?: ProvisionActor;
+    } = {},
   ) {
     try {
       schoolSchemaName(schoolId);
     } catch {
       throw new ApiException(90004);
     }
+    if (options.actor) provisionActorSchema.parse(options.actor);
     return this.run(
       schoolId.toLowerCase(),
       await readSchoolMigrations(options.directory ?? schoolMigrationDirectory),
@@ -110,7 +119,7 @@ export class TenantMigrator {
   private async run(
     schoolId: string,
     files: SchoolMigrations,
-    provision?: { datasource?: string },
+    provision?: { datasource?: string; actor?: ProvisionActor },
   ): Promise<SchoolMigrationResult> {
     let client: pg.PoolClient | undefined;
     let target: pg.PoolClient | undefined;
@@ -122,11 +131,17 @@ export class TenantMigrator {
       registry = new MigrationRegistry(client);
       await registry.lock(schoolId);
       await client.query("BEGIN ISOLATION LEVEL READ COMMITTED");
+      await registry.lockPolicy();
       if (provision) {
-        await registry.prepareProvision(schoolId, provision.datasource);
+        await registry.prepareProvision(
+          schoolId,
+          provision.datasource,
+          provision.actor,
+        );
         // 先持久化登记，后续DDL失败才能保留failed名单；成功状态仍与DDL同事务。
         await client.query("COMMIT");
         await client.query("BEGIN ISOLATION LEVEL READ COMMITTED");
+        await registry.lockPolicy();
       }
       tenant = await registry.tenant(schoolId, Boolean(provision));
       if (!tenant) throw new ApiException(90004);
@@ -152,9 +167,13 @@ export class TenantMigrator {
       const result = await applySchoolMigrations(target, schoolId, files);
       // 非默认库先提交目标DDL，再更新公库；中断后可按目标历史安全重跑。
       if (target !== client) await target.query("COMMIT");
-      await registry.success(tenant, result.schemaVersion);
+      await registry.success(tenant, result.schemaVersion, provision?.actor);
       if (provision)
-        await registry.provisionAudit(tenant, result.schemaVersion);
+        await registry.provisionAudit(
+          tenant,
+          result.schemaVersion,
+          provision.actor,
+        );
       await client.query("COMMIT");
       return { schoolId, status: "active", ...result };
     } catch (error) {
@@ -170,7 +189,7 @@ export class TenantMigrator {
       if (tenant && registry) {
         try {
           failureRecorded = provision
-            ? await registry.provisionFailure(tenant, message)
+            ? await registry.provisionFailure(tenant, message, provision.actor)
             : await registry.failure(tenant, message);
         } catch {
           // 公库故障时明确报告未登记；不把成功提交的目标迁移再执行一遍。

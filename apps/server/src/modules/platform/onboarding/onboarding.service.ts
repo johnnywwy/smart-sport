@@ -11,6 +11,7 @@ import { MemberPolicy } from "../members/index.js";
 import { onboardingResponse } from "./onboarding.mapper.js";
 import {
   OnboardingRepository,
+  type OnboardingRow,
   type OnboardingTransaction,
 } from "./onboarding.repository.js";
 @Injectable()
@@ -50,10 +51,7 @@ export class OnboardingService {
         traceId,
         {},
       );
-      return onboardingResponse(
-        row,
-        actor.permissions.has("platform:onboarding:update"),
-      );
+      return this.response(tx, actor, row);
     });
   }
   list(actor: IdentityContext, query: OnboardingListQuery) {
@@ -62,11 +60,8 @@ export class OnboardingService {
       const result = await this.repository.list(tx, actor, query);
       return {
         ...result,
-        items: result.items.map((row) =>
-          onboardingResponse(
-            row,
-            actor.permissions.has("platform:onboarding:update"),
-          ),
+        items: await Promise.all(
+          result.items.map((row) => this.response(tx, actor, row)),
         ),
         page: query.page,
         pageSize: query.pageSize,
@@ -78,10 +73,7 @@ export class OnboardingService {
       actor = await this.authorize(tx, actor, "platform:onboarding:view");
       const row = await this.repository.find(tx, actor, id.toLowerCase());
       if (!row) throw new ApiException(90004);
-      return onboardingResponse(
-        row,
-        actor.permissions.has("platform:onboarding:update"),
-      );
+      return this.response(tx, actor, row);
     });
   }
   save(
@@ -141,7 +133,35 @@ export class OnboardingService {
         step: input.step,
         version: saved.version,
       });
-      return onboardingResponse(saved, true);
+      return this.response(tx, actor, saved);
+    });
+  }
+  async response(
+    tx: OnboardingTransaction,
+    actor: IdentityContext,
+    row: OnboardingRow,
+  ) {
+    return onboardingResponse(
+      row,
+      actor.permissions,
+      await this.repository.task(tx, row.taskId),
+    );
+  }
+  /** 幂等结果重放前仍校验当前身份、资源归属和组织启用状态。 */
+  assertOwned(
+    actor: IdentityContext,
+    id: string,
+    permission: DeclaredPermissionCode,
+  ) {
+    return this.repository.transaction(async (tx) => {
+      actor = await this.authorize(tx, actor, permission);
+      const row = await this.repository.find(tx, actor, id.toLowerCase());
+      if (
+        !row ||
+        (row.schoolId &&
+          !(await this.repository.activeSchool(tx, row.schoolId)))
+      )
+        throw new ApiException(90004);
     });
   }
   private audit(

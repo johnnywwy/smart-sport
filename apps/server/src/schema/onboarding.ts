@@ -20,6 +20,7 @@ export function createOnboardingTable(refs: {
 }) {
   return pgTable("onboarding_drafts", {
     ...commonColumns(),
+    provisionEventId: uuid("provision_event_id"),
     orgId: uuid("org_id")
       .notNull()
       .references(() => refs.organization),

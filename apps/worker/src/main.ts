@@ -1,3 +1,4 @@
+import { OnboardingProvisionWorker } from "./onboarding-provision-worker.js";
 import "reflect-metadata";
 import { Module } from "@nestjs/common";
 import { NestFactory } from "@nestjs/core";
@@ -13,6 +14,10 @@ const database = loadDatabaseConfig();
 @Module({
   providers: [
     QueueWorker,
+    {
+      provide: OnboardingProvisionWorker,
+      useFactory: () => new OnboardingProvisionWorker(config, database),
+    },
     {
       provide: SubscriptionStatusWorker,
       useFactory: () => new SubscriptionStatusWorker(config, database),
@@ -36,6 +41,7 @@ app.enableShutdownHooks();
 try {
   await app.get(QueueWorker).start();
   await app.get(SchoolProvisionWorker).start();
+  await app.get(OnboardingProvisionWorker).start();
   await app.get(OutboxPublisherWorker).start();
   await app.get(SubscriptionStatusWorker).start();
 } catch {

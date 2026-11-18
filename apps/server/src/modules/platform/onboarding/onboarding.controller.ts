@@ -1,4 +1,13 @@
-import { Controller, Get, Header, Inject, Patch, Post } from "@nestjs/common";
+import {
+  Controller,
+  Get,
+  Header,
+  HttpCode,
+  Inject,
+  Patch,
+  Post,
+  UseGuards,
+} from "@nestjs/common";
 import {
   createOnboardingSchema,
   type OnboardingListQuery,
@@ -8,6 +17,7 @@ import {
   onboardingListSchema,
   onboardingParamsSchema,
   onboardingStepSchema,
+  submitOnboardingSchema,
   successResponseSchema,
 } from "@smart-sport/contracts";
 import { ClsService } from "nestjs-cls";
@@ -16,10 +26,14 @@ import { Idempotent } from "../../../idempotency.js";
 import { ApiZodResponse, ZodRequest } from "../../../zod-route.js";
 import type { IdentityContext } from "../identity-context/index.js";
 import { OnboardingService } from "./onboarding.service.js";
+import { OnboardingResourceGuard } from "./onboarding-resource.guard.js";
+import { OnboardingSubmissionService } from "./onboarding-submission.service.js";
 @Controller("api/v1/onboarding")
 export class OnboardingController {
   constructor(
     @Inject(OnboardingService) private readonly service: OnboardingService,
+    @Inject(OnboardingSubmissionService)
+    private readonly submission: OnboardingSubmissionService,
     @Inject(ClsService) private readonly cls: ClsService,
   ) {}
   @Post()
@@ -78,6 +92,65 @@ export class OnboardingController {
     @ZodRequest("body", onboardingStepSchema) input: OnboardingStep,
   ) {
     return this.service.save(this.actor(), params.id, input, this.cls.getId());
+  }
+  @Post(":id/submit")
+  @HttpCode(200)
+  @RequirePermissions("platform:onboarding:create")
+  @UseGuards(OnboardingResourceGuard)
+  @Idempotent("onboarding.submit", (context) => {
+    const request = context
+      .switchToHttp()
+      .getRequest<{ auth: { identityId?: string }; params: { id: string } }>();
+    return request.auth.identityId
+      ? `${request.auth.identityId}:${request.params.id.toLowerCase()}`
+      : undefined;
+  })
+  @Header("Cache-Control", "no-store")
+  @ApiZodResponse(
+    200,
+    successResponseSchema(onboardingDraftSchema),
+    "提交学校开通并可靠创建后台任务",
+  )
+  submit(
+    @ZodRequest("params", onboardingParamsSchema) params: { id: string },
+    @ZodRequest("body", submitOnboardingSchema) input: { version: number },
+  ) {
+    return this.submission.submit(
+      this.actor(),
+      params.id,
+      input.version,
+      this.cls.getId(),
+    );
+  }
+  @Post(":id/retry")
+  @HttpCode(200)
+  @RequirePermissions("platform:onboarding:update")
+  @UseGuards(OnboardingResourceGuard)
+  @Idempotent("onboarding.retry", (context) => {
+    const request = context
+      .switchToHttp()
+      .getRequest<{ auth: { identityId?: string }; params: { id: string } }>();
+    return request.auth.identityId
+      ? `${request.auth.identityId}:${request.params.id.toLowerCase()}`
+      : undefined;
+  })
+  @Header("Cache-Control", "no-store")
+  @ApiZodResponse(
+    200,
+    successResponseSchema(onboardingDraftSchema),
+    "单独重试学校库开通，保留原学校和服务期",
+  )
+  retry(
+    @ZodRequest("params", onboardingParamsSchema) params: { id: string },
+    @ZodRequest("body", submitOnboardingSchema) input: { version: number },
+  ) {
+    return this.submission.submit(
+      this.actor(),
+      params.id,
+      input.version,
+      this.cls.getId(),
+      true,
+    );
   }
   private actor() {
     return this.cls.get<IdentityContext>("identityContext");

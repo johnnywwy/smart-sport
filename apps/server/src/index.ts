@@ -22,5 +22,5 @@ export {
   outboxJobId,
   outboxQueue,
 } from "./modules/foundation/outbox/index.js";
-
+export { createOnboardingExecution } from "./modules/platform/onboarding/index.js";
 export { createSubscriptionLifecycle } from "./modules/platform/subscription/index.js";
