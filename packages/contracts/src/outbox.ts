@@ -5,6 +5,8 @@ export const outboxTopicSchema = z.enum([
   "school.student.created",
   "school.student.status_changed",
   "subscription.changed",
+  "onboarding.provision.requested",
+  "onboarding.completed",
   "scope.changed",
 ]);
 export type OutboxTopic = z.infer<typeof outboxTopicSchema>;
@@ -20,7 +22,11 @@ export const outboxEventInputSchema = z
     }),
   })
   .superRefine((event, context) => {
-    if (event.topic.startsWith("school.") && !event.schoolId) {
+    if (
+      (event.topic.startsWith("school.") ||
+        event.topic.startsWith("onboarding.")) &&
+      !event.schoolId
+    ) {
       context.addIssue({
         code: "custom",
         path: ["schoolId"],

@@ -59,3 +59,29 @@ test("服务申请不接受重复应用或倒置日期，也不能伪造免费�
   ])
     assert.equal(onboardingServiceSchema.safeParse(data).success, false);
 });
+
+test("学校开通事件只传学校及业务引用，不接受凭据或未指定学校的事件", async () => {
+  const { outboxEventInputSchema } = await import("../dist/index.js");
+  for (const topic of [
+    "onboarding.provision.requested",
+    "onboarding.completed",
+  ]) {
+    const event = {
+      topic,
+      schoolId: "01940000-0000-7000-8000-000000000001",
+      payload: { recordId: "01940000-0000-7000-8000-000000000002", version: 1 },
+    };
+    assert.equal(outboxEventInputSchema.safeParse(event).success, true);
+    assert.equal(
+      outboxEventInputSchema.safeParse({ ...event, schoolId: null }).success,
+      false,
+    );
+    assert.equal(
+      outboxEventInputSchema.safeParse({
+        ...event,
+        payload: { ...event.payload, password: "must-not-be-accepted" },
+      }).success,
+      false,
+    );
+  }
+});
