@@ -193,6 +193,10 @@ import {
   SubscriptionsController,
   SubscriptionsService,
 } from "./modules/platform/subscription/index.js";
+import {
+  SchoolDataScopeRepository,
+  SchoolDataScopeService,
+} from "./modules/school/data-scope/index.js";
 import { RateLimitGuard } from "./rate-limit.js";
 import { requestContextMiddleware } from "./request-context.js";
 import { SERVER_CONFIG } from "./server-config.js";
@@ -308,6 +312,8 @@ const databaseConfig = loadDatabaseConfig();
     ScopeQueryService,
     ScopeRepository,
     ScopeService,
+    SchoolDataScopeRepository,
+    SchoolDataScopeService,
     IdentityScopesRepository,
     IdentityScopesService,
     MembersRepository,

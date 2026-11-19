@@ -8,6 +8,7 @@ import { createSchoolTables } from "./school-tables.js";
 import { TenantRepository } from "./tenant.repository.js";
 
 export type SchoolDatabase = Readonly<{
+  schoolId: string;
   db: NodePgDatabase;
   t: ReturnType<typeof createSchoolTables>;
 }>;
@@ -53,6 +54,7 @@ export class TenantService {
     if (existing?.revision === snapshot.revision) return existing.value;
     const { datasource, schemaName } = snapshot.tenant;
     const value = Object.freeze({
+      schoolId: id,
       db: this.sources.get(datasource).db,
       t: createSchoolTables(schemaName),
     });

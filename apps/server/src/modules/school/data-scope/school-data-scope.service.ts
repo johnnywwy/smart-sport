@@ -1,0 +1,233 @@
+import {
+  Inject,
+  Injectable,
+  ServiceUnavailableException,
+} from "@nestjs/common";
+import {
+  type DataScopeOption,
+  type DeclaredPermissionCode,
+  idSchema,
+  type SchoolSelection,
+  schoolStageYearsSchema,
+} from "@smart-sport/contracts";
+import { calculateVisibleScope, shanghaiDate } from "@smart-sport/domain";
+import { ApiException } from "../../../api-response.js";
+import {
+  type SchoolDatabase,
+  TenantService,
+} from "../../../infra/tenant/index.js";
+import type { SchoolRowScope } from "../../../infra/tenant/scope-filter.js";
+import {
+  type IdentityContext,
+  IdentityContextService,
+} from "../../platform/identity-context/index.js";
+import { ScopeService } from "../../platform/scope/index.js";
+import { SubscriptionStateService } from "../../platform/subscription/index.js";
+import { SchoolDataScopeRepository } from "./school-data-scope.repository.js";
+
+export type SchoolCalendar = { academicYearId: string; semesterId: string };
+@Injectable()
+export class SchoolDataScopeService {
+  constructor(
+    @Inject(SchoolDataScopeRepository)
+    private readonly repository: SchoolDataScopeRepository,
+    @Inject(IdentityContextService)
+    private readonly contexts: IdentityContextService,
+    @Inject(ScopeService) private readonly scopes: ScopeService,
+    @Inject(TenantService) private readonly tenants: TenantService,
+    @Inject(SubscriptionStateService)
+    private readonly subscriptions: SubscriptionStateService,
+  ) {}
+
+  /** 详情或写操作的目标存在性检查；写入仍须在权限事务中重算并应用同一过滤条件。 */
+  async requireRow(
+    identityId: string,
+    permission: DeclaredPermissionCode,
+    schoolId: string,
+    calendar: SchoolCalendar,
+    kind: "class" | "student" | "teaching-class",
+    id: string,
+  ) {
+    if (!idSchema.safeParse(id).success) throw new ApiException(90004);
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const { revision } = await this.contexts.loadSnapshot(identityId);
+      const scope = await this.resolve(
+        identityId,
+        permission,
+        schoolId,
+        calendar,
+      );
+      const school = await this.tenants.forSchool(scope.schoolId);
+      const visible = await this.repository.visibleRow(school, scope, kind, id);
+      if (!(await this.contexts.isCurrent(revision))) continue;
+      if (!visible) throw new ApiException(90004);
+      return;
+    }
+    throw new ServiceUnavailableException("数据范围正在变更，请重试");
+  }
+
+  /** 每次按所需动作及所选日历重读任课，不把查看范围或其他学期的结果用于写入。 */
+  async resolve(
+    identityId: string,
+    permission: DeclaredPermissionCode,
+    schoolId: string,
+    calendar: SchoolCalendar,
+  ): Promise<SchoolRowScope> {
+    const parsed = idSchema.safeParse(schoolId);
+    if (!parsed.success) throw new ApiException(90004);
+    schoolId = parsed.data.toLowerCase();
+    if (!permission.startsWith("school:")) throw new ApiException(11101);
+    if (
+      !idSchema.safeParse(calendar.academicYearId).success ||
+      !idSchema.safeParse(calendar.semesterId).success
+    )
+      throw new ApiException(90004);
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const { context: actor, revision } =
+        await this.contexts.loadSnapshot(identityId);
+      const option = actor.permissions.get(permission);
+      if (!option) throw new ApiException(11101);
+      const own =
+        actor.orgType === "school" &&
+        ["school", "teacher"].includes(actor.identityType) &&
+        actor.orgId === schoolId;
+      if (!own) {
+        if (!["company", "bureau"].includes(actor.identityType))
+          throw new ApiException(90004);
+        await this.scopes.requireSchool(identityId, permission, schoolId);
+      }
+      await this.subscriptions.requireAccess(schoolId, permission, actor);
+      const school = await this.tenants.forSchool(schoolId);
+      const profile = await this.repository.profile(schoolId);
+      const year = await this.repository.calendar(
+        calendar.academicYearId,
+        calendar.semesterId,
+      );
+      if (!profile || !year) throw new ApiException(90004);
+      const stageYears = schoolStageYearsSchema.parse(profile.stageYears);
+      const { selection, teachingClassIds } = own
+        ? await this.ownScope(actor, option, school, stageYears, calendar)
+        : {
+            selection: { kind: "school" as const, schoolId },
+            teachingClassIds: [],
+          };
+      if (await this.contexts.isCurrent(revision))
+        return {
+          schoolId,
+          academicYearId: calendar.academicYearId,
+          semesterId: calendar.semesterId,
+          academicStartYear: Number(shanghaiDate(year.startDate).slice(0, 4)),
+          stageYears,
+          selection,
+          teachingClassIds,
+        };
+    }
+    throw new ServiceUnavailableException("数据范围正在变更，请重试");
+  }
+  private async ownScope(
+    actor: IdentityContext,
+    option: DataScopeOption,
+    school: SchoolDatabase,
+    stageYears: ReturnType<typeof schoolStageYearsSchema.parse>,
+    calendar: SchoolCalendar,
+  ) {
+    const schoolId = school.schoolId;
+    const selections = await this.repository.selections(
+      actor.identityId,
+      actor.orgId,
+      actor.departmentId,
+      option === "dept_and_below",
+    );
+    const teaching =
+      actor.identityType === "teacher" && option === "personal"
+        ? await this.repository.teaching(
+            school,
+            actor.identityId,
+            actor.userId,
+            calendar.academicYearId,
+            calendar.semesterId,
+          )
+        : [];
+    const department = await this.expand(
+      school,
+      stageYears,
+      selections.department,
+    );
+    const personal = await this.expand(school, stageYears, selections.personal);
+    const calculated = calculateVisibleScope({
+      identity: {
+        type: actor.identityType === "teacher" ? "teacher" : "school",
+        schoolId,
+        teaching: {
+          kind: "school",
+          schoolId,
+          grades: [],
+          collegeIds: [],
+          classIds: teaching
+            .filter((s) => s.kind === "admin")
+            .map((s) => s.classId),
+        },
+      },
+      option,
+      hasDepartment: selections.hasDepartment,
+      department: [department],
+      departmentAndBelow: [department],
+      extra: [personal],
+    });
+    const selection: SchoolSelection =
+      calculated.kind === "school"
+        ? calculated
+        : {
+            kind: "school",
+            schoolId,
+            grades: [],
+            collegeIds: [],
+            classIds: [],
+          };
+    const teachingClassIds = teaching
+      .filter((s) => s.kind === "teaching")
+      .map((s) => s.classId);
+    return { selection, teachingClassIds };
+  }
+  private async expand(
+    school: SchoolDatabase,
+    stageYears: ReturnType<typeof schoolStageYearsSchema.parse>,
+    rows: { type: string; value: string }[],
+  ): Promise<SchoolSelection> {
+    const schoolId = school.schoolId;
+    return {
+      kind: "school",
+      schoolId,
+      grades: [
+        ...new Set(
+          rows
+            .filter((s) => s.type === "grade" && /^\d{2}$/.test(s.value))
+            .map((s) => Number(s.value))
+            .filter((code) => {
+              const years =
+                stageYears[
+                  String(Math.floor(code / 10)) as keyof typeof stageYears
+                ];
+              return (
+                years !== undefined && code % 10 >= 1 && code % 10 <= years
+              );
+            }),
+        ),
+      ],
+      collegeIds: stageYears["4"]
+        ? (
+            await this.repository.colleges(
+              school,
+              rows
+                .filter(
+                  (s) =>
+                    s.type === "college" && idSchema.safeParse(s.value).success,
+                )
+                .map((s) => s.value),
+            )
+          ).map((s) => s.id)
+        : [],
+      classIds: [],
+    };
+  }
+}

@@ -1,0 +1,180 @@
+import type { SchoolSelection } from "@smart-sport/contracts";
+import {
+  and,
+  eq,
+  exists,
+  inArray,
+  isNull,
+  or,
+  type SQL,
+  sql,
+} from "drizzle-orm";
+import type { SchoolDatabase } from "./tenant.service.js";
+
+/** 仅由校内范围服务生成；学年、学期和任课班型不能被调用方合并或扩大。 */
+export type SchoolRowScope = Readonly<{
+  schoolId: string;
+  academicYearId: string;
+  semesterId: string;
+  academicStartYear: number;
+  stageYears: Readonly<Partial<Record<string, number>>>;
+  selection: SchoolSelection;
+  teachingClassIds: readonly string[];
+}>;
+
+const wholeSchool = (selection: SchoolSelection) =>
+  selection.grades === undefined &&
+  selection.classIds === undefined &&
+  selection.collegeIds === undefined;
+
+/** 行政班范围：年级、学院、直接任教行政班取并集；空集合永远拒绝。 */
+export function classScopeFilter(
+  school: SchoolDatabase,
+  scope: SchoolRowScope,
+): SQL {
+  const { t } = school;
+  if (
+    scope.schoolId !== school.schoolId ||
+    scope.schoolId !== scope.selection.schoolId
+  )
+    return sql`false`;
+  if (wholeSchool(scope.selection)) return isNull(t.classes.deletedAt);
+  const grades = (scope.selection.grades ?? []).flatMap((code) => {
+    const stage = Math.floor(code / 10);
+    const ordinal = code % 10;
+    const years = scope.stageYears[String(stage)];
+    return Number.isInteger(code) && years && ordinal >= 1 && ordinal <= years
+      ? [
+          and(
+            eq(t.classes.stage, stage),
+            eq(t.classes.entryYear, scope.academicStartYear - ordinal + 1),
+          ),
+        ]
+      : [];
+  });
+  return and(
+    isNull(t.classes.deletedAt),
+    or(
+      ...grades,
+      scope.selection.classIds?.length
+        ? inArray(t.classes.id, scope.selection.classIds)
+        : undefined,
+      scope.selection.collegeIds?.length
+        ? and(
+            inArray(t.classes.collegeId, scope.selection.collegeIds),
+            exists(
+              school.db
+                .select({ id: t.colleges.id })
+                .from(t.colleges)
+                .where(
+                  and(
+                    eq(t.colleges.id, t.classes.collegeId),
+                    isNull(t.colleges.deletedAt),
+                  ),
+                ),
+            ),
+          )
+        : undefined,
+    ) ?? sql`false`,
+  ) as SQL;
+}
+
+/** 学生按所选学年学籍过滤；任教教学班只授予成员学生，不扩大到其整个行政班。 */
+export function studentScopeFilter(
+  school: SchoolDatabase,
+  scope: SchoolRowScope,
+): SQL {
+  const { db, t } = school;
+  if (
+    scope.schoolId !== school.schoolId ||
+    scope.schoolId !== scope.selection.schoolId
+  )
+    return sql`false`;
+  if (wholeSchool(scope.selection)) return isNull(t.students.deletedAt);
+  const enrolledClass = exists(
+    db
+      .select({ id: t.studentEnrollments.id })
+      .from(t.studentEnrollments)
+      .innerJoin(t.classes, eq(t.classes.id, t.studentEnrollments.classId))
+      .where(
+        and(
+          eq(t.studentEnrollments.studentId, t.students.id),
+          eq(t.studentEnrollments.academicYearId, scope.academicYearId),
+          isNull(t.studentEnrollments.deletedAt),
+          classScopeFilter(school, scope),
+        ),
+      ),
+  );
+  const teachingMember = scope.teachingClassIds.length
+    ? exists(
+        db
+          .select({ id: t.teachingClassStudents.id })
+          .from(t.teachingClassStudents)
+          .innerJoin(
+            t.teachingClasses,
+            eq(t.teachingClasses.id, t.teachingClassStudents.teachingClassId),
+          )
+          .where(
+            and(
+              eq(t.teachingClassStudents.studentId, t.students.id),
+              inArray(t.teachingClasses.id, [...scope.teachingClassIds]),
+              eq(t.teachingClasses.academicYearId, scope.academicYearId),
+              eq(t.teachingClasses.semesterId, scope.semesterId),
+              isNull(t.teachingClasses.deletedAt),
+              isNull(t.teachingClassStudents.deletedAt),
+            ),
+          ),
+      )
+    : sql`false`;
+  return and(
+    isNull(t.students.deletedAt),
+    or(enrolledClass, teachingMember),
+  ) as SQL;
+}
+
+/** 教学班限所选学期；细分范围可见的学生名单仍须另用studentScopeFilter逐行过滤。 */
+export function teachingClassScopeFilter(
+  school: SchoolDatabase,
+  scope: SchoolRowScope,
+): SQL {
+  const { db, t } = school;
+  const boundary = and(
+    isNull(t.teachingClasses.deletedAt),
+    eq(t.teachingClasses.academicYearId, scope.academicYearId),
+    eq(t.teachingClasses.semesterId, scope.semesterId),
+  );
+  if (
+    scope.schoolId !== school.schoolId ||
+    scope.schoolId !== scope.selection.schoolId
+  )
+    return sql`false`;
+  if (wholeSchool(scope.selection)) return boundary as SQL;
+  return and(
+    boundary,
+    or(
+      scope.teachingClassIds.length
+        ? inArray(t.teachingClasses.id, [...scope.teachingClassIds])
+        : undefined,
+      exists(
+        db
+          .select({ id: t.teachingClassStudents.id })
+          .from(t.teachingClassStudents)
+          .innerJoin(
+            t.students,
+            eq(t.students.id, t.teachingClassStudents.studentId),
+          )
+          .where(
+            and(
+              eq(t.teachingClassStudents.teachingClassId, t.teachingClasses.id),
+              isNull(t.teachingClassStudents.deletedAt),
+              studentScopeFilter(school, {
+                ...scope,
+                selection: { ...scope.selection, classIds: [] },
+                teachingClassIds: [],
+              }),
+            ),
+          ),
+      ),
+    ),
+  ) as SQL;
+}
