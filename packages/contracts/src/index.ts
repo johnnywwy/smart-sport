@@ -20,6 +20,7 @@ export * from "./modules.js";
 export * from "./navigation.js";
 export * from "./numbers.js";
 export * from "./onboarding.js";
+export * from "./onboarding-administrator.js";
 export * from "./organizations.js";
 export * from "./outbox.js";
 export * from "./params.js";
