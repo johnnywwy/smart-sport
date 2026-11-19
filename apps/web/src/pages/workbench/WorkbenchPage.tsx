@@ -9,6 +9,7 @@ import {
   ScopeVisibleCell,
   ScopeWorkspace,
 } from "../../apps/organization/scopes";
+import { OnboardingPage } from "../../apps/platform/onboarding";
 import { SchoolProfilePage } from "../../apps/school/profiles";
 import { AcademicYearsPage } from "../../apps/system/academic";
 import { AuditLogsPage } from "../../apps/system/audits";
@@ -95,6 +96,7 @@ export function WorkbenchPage() {
       contentPadding={
         selected?.key === "preset-roles" ||
         selected?.key === "academic" ||
+        selected?.key === "onboarding" ||
         selected?.key === "number-rules" ||
         selected?.key === "dictionaries" ||
         selected?.key === "roles" ||
@@ -160,6 +162,8 @@ export function WorkbenchPage() {
           identityId={identity.id}
           scope={module.code === "platform-admin" ? "platform" : "organization"}
         />
+      ) : selected?.key === "onboarding" && module.code === "platform-admin" ? (
+        <OnboardingPage key={identity.id} identityId={identity.id} />
       ) : selected?.key === "academic" && module.code === "platform-admin" ? (
         <AcademicYearsPage key={identity.id} identityId={identity.id} />
       ) : selected?.key === "dictionaries" &&

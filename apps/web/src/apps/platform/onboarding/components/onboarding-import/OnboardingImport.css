@@ -1,0 +1,46 @@
+.onboarding-import {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  align-items: flex-start;
+}
+.onboarding-import-success {
+  align-self: stretch;
+  padding: 18px;
+  background: color-mix(in oklab, var(--success) 12%, var(--surface));
+  border-radius: 16px;
+  color: var(--success);
+}
+.onboarding-import-success h2 {
+  margin: 0 0 6px;
+  font-size: 16px;
+  font-weight: 600;
+}
+.onboarding-import-success p {
+  margin: 0;
+  font-size: 14px;
+}
+.onboarding-import-rows {
+  align-self: stretch;
+  padding: 6px 16px;
+  border-radius: 16px;
+  background: var(--surface-secondary);
+}
+.onboarding-import-rows p {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-block: 12px;
+  margin: 0;
+  font-size: 14px;
+}
+.onboarding-import-rows p + p {
+  border-top: 1px solid var(--separator);
+}
+.onboarding-import-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.7;
+}

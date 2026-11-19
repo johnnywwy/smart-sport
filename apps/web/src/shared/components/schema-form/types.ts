@@ -50,6 +50,7 @@ export type FormField = FieldBase &
       }
   );
 export type FormSubmissionContext = {
+  intent?: string;
   idempotencyKey: string;
   signal: AbortSignal;
 };
@@ -61,6 +62,7 @@ export type FormRenderState = {
   setValue: (name: string, value: unknown) => void;
 };
 export type SchemaFormProps<T> = {
+  id?: string;
   schema: FormSchema<T>;
   fields: readonly FormField[];
   submitLabel: string;

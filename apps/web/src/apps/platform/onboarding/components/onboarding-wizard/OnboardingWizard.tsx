@@ -1,0 +1,196 @@
+import { Button } from "@heroui/react";
+import type {
+  OnboardingAdministrator as AdministratorInput,
+  OnboardingDraft,
+  OnboardingOptions,
+  OnboardingStep,
+  onboardingAdministratorResultSchema,
+} from "@smart-sport/contracts";
+import { useEffect, useId, useState } from "react";
+import type { FormSubmissionContext } from "../../../../../shared/components/schema-form/types";
+import { StepFlow } from "../../../../../shared/components/step-flow/StepFlow";
+import { onboardingEditable, onboardingSteps } from "../../onboarding-state";
+import { OnboardingAdministrator } from "../onboarding-administrator/OnboardingAdministrator";
+import { OnboardingCredentials } from "../onboarding-credentials/OnboardingCredentials";
+import { OnboardingImport } from "../onboarding-import/OnboardingImport";
+import { OnboardingProfileForm } from "../onboarding-profile/OnboardingProfileForm";
+import { OnboardingProgress } from "../onboarding-progress/OnboardingProgress";
+import { OnboardingSchool } from "../onboarding-school/OnboardingSchool";
+import { OnboardingService } from "../onboarding-service/OnboardingService";
+import "./OnboardingWizard.css";
+export function OnboardingWizard({
+  identityId,
+  draft,
+  options,
+  onSave,
+  onAdministrator,
+  onProvision,
+  onBack,
+}: {
+  identityId: string;
+  draft: OnboardingDraft;
+  options: OnboardingOptions;
+  onSave: (
+    input: OnboardingStep,
+    context: FormSubmissionContext,
+  ) => Promise<void>;
+  onAdministrator: (
+    input: AdministratorInput,
+    context: FormSubmissionContext,
+  ) => Promise<ReturnType<typeof onboardingAdministratorResultSchema.parse>>;
+  onProvision: (
+    retry: boolean,
+    context: FormSubmissionContext,
+  ) => Promise<void>;
+  onBack: () => void;
+}) {
+  const [selectedStep, setStep] = useState(draft.step);
+  useEffect(() => setStep(draft.step), [draft.step]);
+  const step = draft.status === "draft" ? selectedStep : draft.step;
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [credentials, setCredentials] = useState<ReturnType<
+    typeof onboardingAdministratorResultSchema.parse
+  > | null>(null);
+  const formId = useId();
+  const editable = onboardingEditable(draft, step, options);
+  async function save(input: OnboardingStep, context: FormSubmissionContext) {
+    try {
+      await onSave(input, context);
+      const nextStep = input.step + 1;
+      setStep(nextStep);
+      if (context.intent === "exit") onBack();
+    } finally {
+      // 保存会按新版本重建表单，旧表单卸载后无法再回报 pending=false。
+      setBusy(false);
+    }
+  }
+  async function provision(retry: boolean) {
+    if (busy) return;
+    setBusy(true);
+    setError("");
+    const controller = new AbortController();
+    try {
+      await onProvision(retry, {
+        signal: controller.signal,
+        idempotencyKey: `${draft.id}:${retry ? "retry" : "submit"}:${draft.version}`,
+      });
+    } catch (error) {
+      setError(
+        error instanceof Error ? error.message : "提交失败，请稍后重试。",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <section className="onboarding-wizard">
+      <header className="onboarding-wizard-header">
+        <div>
+          <h1>开通学校</h1>
+          <p>分步填写，保存后可从开通记录继续。</p>
+        </div>
+        {editable && step <= 3 ? (
+          <Button
+            type="submit"
+            form={formId}
+            name="intent"
+            value="exit"
+            variant="secondary"
+            isDisabled={busy}
+          >
+            保存草稿并返回
+          </Button>
+        ) : (
+          <Button
+            variant="secondary"
+            isDisabled={busy || !!credentials}
+            onPress={onBack}
+          >
+            返回开通记录
+          </Button>
+        )}
+      </header>
+      <StepFlow steps={onboardingSteps} current={step}>
+        <div className="onboarding-wizard-body">
+          {step <= 3 && !editable && (
+            <p className="onboarding-wizard-readonly">
+              当前身份仅可查看此草稿，不能保存修改。
+            </p>
+          )}
+          {step === 1 && (
+            <OnboardingSchool
+              identityId={identityId}
+              draft={draft}
+              formId={formId}
+              disabled={!editable}
+              onSave={save}
+              onPendingChange={setBusy}
+            />
+          )}
+          {step === 2 && (
+            <OnboardingProfileForm
+              draft={draft}
+              formId={formId}
+              disabled={!editable}
+              onSave={save}
+              onPendingChange={setBusy}
+            />
+          )}
+          {step === 3 && (
+            <OnboardingService
+              draft={draft}
+              options={options}
+              formId={formId}
+              disabled={!editable}
+              onSave={save}
+              onPendingChange={setBusy}
+            />
+          )}
+          {step === 4 && (
+            <OnboardingProgress
+              draft={draft}
+              busy={busy}
+              error={error}
+              onSubmit={() => void provision(false)}
+              onRetry={() => void provision(true)}
+              onBack={onBack}
+            />
+          )}
+          {step === 5 && (
+            <OnboardingAdministrator
+              draft={draft}
+              formId={formId}
+              disabled={!editable}
+              onPendingChange={setBusy}
+              onSubmit={async (input, context) => {
+                try {
+                  setCredentials(await onAdministrator(input, context));
+                } finally {
+                  setBusy(false);
+                }
+              }}
+            />
+          )}
+          {step >= 6 && <OnboardingImport draft={draft} onBack={onBack} />}
+          {step > 1 && step <= 4 && draft.status === "draft" && (
+            <Button
+              variant="secondary"
+              className="onboarding-wizard-previous"
+              onPress={() => setStep(step - 1)}
+              isDisabled={busy}
+            >
+              上一步
+            </Button>
+          )}
+        </div>
+      </StepFlow>
+      {credentials && (
+        <OnboardingCredentials
+          result={credentials}
+          onClose={() => setCredentials(null)}
+        />
+      )}
+    </section>
+  );
+}

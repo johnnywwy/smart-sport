@@ -1,0 +1,38 @@
+.onboarding-list {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.onboarding-list-filter {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-block: 16px;
+  border-bottom: 1px solid var(--separator);
+}
+.onboarding-list-filter .select {
+  width: 240px;
+}
+.onboarding-list-filter .button {
+  height: 36px;
+  min-height: 36px;
+  border-radius: 999px;
+}
+.onboarding-list-status {
+  display: inline-block;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--surface-secondary);
+  color: var(--muted);
+  font-size: 12px;
+}
+.onboarding-list-status[data-failed="true"] {
+  color: var(--danger);
+  background: color-mix(in oklab, var(--danger) 10%, transparent);
+}
+.onboarding-list-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.6;
+}
