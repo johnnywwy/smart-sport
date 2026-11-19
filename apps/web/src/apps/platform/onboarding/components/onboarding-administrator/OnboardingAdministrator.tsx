@@ -10,6 +10,7 @@ export function OnboardingAdministrator({
   formId,
   disabled,
   onSubmit,
+  onReload,
   onPendingChange,
 }: {
   draft: OnboardingDraft;
@@ -17,6 +18,7 @@ export function OnboardingAdministrator({
   disabled: boolean;
   onSubmit: (input: Input, context: FormSubmissionContext) => Promise<void>;
   onPendingChange: (pending: boolean) => void;
+  onReload: () => Promise<OnboardingDraft>;
 }) {
   return (
     <SchemaForm
@@ -27,6 +29,10 @@ export function OnboardingAdministrator({
       disabled={disabled}
       submitLabel="设置学校管理员"
       onPendingChange={onPendingChange}
+      onReload={async () => ({
+        values: {},
+        version: (await onReload()).version,
+      })}
       onSubmit={onSubmit}
       columns={2}
       fields={[

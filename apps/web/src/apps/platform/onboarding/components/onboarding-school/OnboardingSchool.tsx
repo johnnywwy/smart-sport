@@ -11,6 +11,7 @@ export function OnboardingSchool({
   formId,
   disabled,
   onSave,
+  onReload,
   onPendingChange,
 }: {
   identityId: string;
@@ -22,6 +23,7 @@ export function OnboardingSchool({
     context: FormSubmissionContext,
   ) => Promise<void>;
   onPendingChange: (pending: boolean) => void;
+  onReload: () => Promise<OnboardingDraft>;
 }) {
   const [expanded, setExpanded] = useState<string[]>(
     draft.school?.regionCode
@@ -43,6 +45,10 @@ export function OnboardingSchool({
       disabled={disabled}
       submitLabel="保存并下一步"
       onPendingChange={onPendingChange}
+      onReload={async () => {
+        const latest = await onReload();
+        return { values: { ...latest.school }, version: latest.version };
+      }}
       onSubmit={async ({ version, ...data }, context) =>
         onSave({ step: 1, version, data }, context)
       }

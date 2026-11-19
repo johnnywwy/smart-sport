@@ -1,4 +1,4 @@
-import { Description, Label, Radio, RadioGroup } from "@heroui/react";
+import { Label, Radio, RadioGroup } from "@heroui/react";
 import type {
   OnboardingDraft,
   OnboardingOptions,
@@ -15,6 +15,7 @@ export function OnboardingService({
   formId,
   disabled,
   onSave,
+  onReload,
   onPendingChange,
 }: {
   draft: OnboardingDraft;
@@ -26,6 +27,7 @@ export function OnboardingService({
     context: FormSubmissionContext,
   ) => Promise<void>;
   onPendingChange: (pending: boolean) => void;
+  onReload: () => Promise<OnboardingDraft>;
 }) {
   const [mode, setMode] = useState(draft.service?.mode ?? "trial");
   return (
@@ -44,6 +46,11 @@ export function OnboardingService({
       disabled={disabled}
       submitLabel="保存服务方案"
       onPendingChange={onPendingChange}
+      onReload={async () => {
+        const latest = await onReload();
+        setMode(latest.service?.mode ?? "trial");
+        return { values: { ...latest.service }, version: latest.version };
+      }}
       onSubmit={async ({ version, ...data }, context) =>
         onSave({ step: 3, version, data }, context)
       }
@@ -99,27 +106,37 @@ export function OnboardingService({
             }}
           >
             <Radio value="trial">
-              <Radio.Control>
-                <Radio.Indicator />
-              </Radio.Control>
               <Radio.Content>
-                <Label>试用</Label>
-                <Description>按平台配置开通试用服务</Description>
+                <Radio.Control>
+                  <Radio.Indicator />
+                </Radio.Control>
+                <Label>
+                  <span className="onboarding-service-title">试用</span>
+                  <span className="onboarding-service-description">
+                    按平台配置开通试用服务
+                  </span>
+                </Label>
               </Radio.Content>
             </Radio>
             <Radio value="contract">
-              <Radio.Control>
-                <Radio.Indicator />
-              </Radio.Control>
               <Radio.Content>
-                <Label>合同</Label>
-                <Description>先保存方案，审核后生效</Description>
+                <Radio.Control>
+                  <Radio.Indicator />
+                </Radio.Control>
+                <Label>
+                  <span className="onboarding-service-title">合同</span>
+                  <span className="onboarding-service-description">
+                    先保存方案，审核后生效
+                  </span>
+                </Label>
               </Radio.Content>
             </Radio>
           </RadioGroup>
           <div className="onboarding-service-apps">
             <h3>开通的模块</h3>
-            <p>组织权限和学校基础数据为必选应用。其他运动模块后续开放。</p>
+            <p>
+              基础信息（必选），包含组织和学校基础数据。其他运动模块后续开放。
+            </p>
           </div>
         </>
       )}

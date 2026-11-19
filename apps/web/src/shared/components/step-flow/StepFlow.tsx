@@ -22,7 +22,6 @@ export function StepFlow({
             <Stepper.Content>
               <Stepper.Title>{label}</Stepper.Title>
             </Stepper.Content>
-            <Stepper.Separator />
           </Stepper.Step>
         ))}
       </Stepper>

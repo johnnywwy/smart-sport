@@ -62,6 +62,12 @@ export function OnboardingPage({ identityId }: { identityId: string }) {
         draft={data.detail.data}
         options={options}
         onBack={data.back}
+        onReload={async () => {
+          const result = await data.detail.refetch();
+          if (result.isError || !result.data)
+            throw result.error ?? new Error("加载失败");
+          return result.data;
+        }}
         onSave={async (input, context) => {
           const saved = await saveOnboarding(data.id ?? "", input, context);
           await data.updated(saved);

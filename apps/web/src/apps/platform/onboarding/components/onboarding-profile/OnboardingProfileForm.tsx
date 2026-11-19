@@ -12,6 +12,7 @@ export function OnboardingProfileForm({
   formId,
   disabled,
   onSave,
+  onReload,
   onPendingChange,
 }: {
   draft: OnboardingDraft;
@@ -22,6 +23,7 @@ export function OnboardingProfileForm({
     context: FormSubmissionContext,
   ) => Promise<void>;
   onPendingChange: (pending: boolean) => void;
+  onReload: () => Promise<OnboardingDraft>;
 }) {
   return (
     <SchemaForm
@@ -35,6 +37,17 @@ export function OnboardingProfileForm({
       disabled={disabled}
       submitLabel="保存并下一步"
       onPendingChange={onPendingChange}
+      onReload={async () => {
+        const latest = await onReload();
+        return {
+          values: latest.profile ?? {
+            stages: [],
+            stageYears: {},
+            nature: "公办" as const,
+          },
+          version: latest.version,
+        };
+      }}
       onSubmit={async ({ version, ...data }, context) =>
         onSave({ step: 2, version, data }, context)
       }

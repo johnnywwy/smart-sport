@@ -7,6 +7,7 @@ import type {
   onboardingAdministratorResultSchema,
 } from "@smart-sport/contracts";
 import { useEffect, useId, useState } from "react";
+import { createFormSubmission } from "../../../../../shared/components/schema-form/form-submission";
 import type { FormSubmissionContext } from "../../../../../shared/components/schema-form/types";
 import { StepFlow } from "../../../../../shared/components/step-flow/StepFlow";
 import { onboardingEditable, onboardingSteps } from "../../onboarding-state";
@@ -26,6 +27,7 @@ export function OnboardingWizard({
   onAdministrator,
   onProvision,
   onBack,
+  onReload,
 }: {
   identityId: string;
   draft: OnboardingDraft;
@@ -43,11 +45,17 @@ export function OnboardingWizard({
     context: FormSubmissionContext,
   ) => Promise<void>;
   onBack: () => void;
+  onReload: () => Promise<OnboardingDraft>;
 }) {
   const [selectedStep, setStep] = useState(draft.step);
   useEffect(() => setStep(draft.step), [draft.step]);
   const step = draft.status === "draft" ? selectedStep : draft.step;
   const [busy, setBusy] = useState(false);
+  const [provisionSubmission] = useState(createFormSubmission);
+  useEffect(() => {
+    provisionSubmission.reset();
+    return () => provisionSubmission.dispose();
+  }, [provisionSubmission]);
   const [error, setError] = useState("");
   const [credentials, setCredentials] = useState<ReturnType<
     typeof onboardingAdministratorResultSchema.parse
@@ -69,12 +77,11 @@ export function OnboardingWizard({
     if (busy) return;
     setBusy(true);
     setError("");
-    const controller = new AbortController();
     try {
-      await onProvision(retry, {
-        signal: controller.signal,
-        idempotencyKey: `${draft.id}:${retry ? "retry" : "submit"}:${draft.version}`,
-      });
+      await provisionSubmission.run(
+        { id: draft.id, version: draft.version, retry },
+        async (_, context) => onProvision(retry, context),
+      );
     } catch (error) {
       setError(
         error instanceof Error ? error.message : "提交失败，请稍后重试。",
@@ -125,6 +132,7 @@ export function OnboardingWizard({
               formId={formId}
               disabled={!editable}
               onSave={save}
+              onReload={onReload}
               onPendingChange={setBusy}
             />
           )}
@@ -134,6 +142,7 @@ export function OnboardingWizard({
               formId={formId}
               disabled={!editable}
               onSave={save}
+              onReload={onReload}
               onPendingChange={setBusy}
             />
           )}
@@ -144,6 +153,7 @@ export function OnboardingWizard({
               formId={formId}
               disabled={!editable}
               onSave={save}
+              onReload={onReload}
               onPendingChange={setBusy}
             />
           )}
@@ -162,6 +172,7 @@ export function OnboardingWizard({
               draft={draft}
               formId={formId}
               disabled={!editable}
+              onReload={onReload}
               onPendingChange={setBusy}
               onSubmit={async (input, context) => {
                 try {

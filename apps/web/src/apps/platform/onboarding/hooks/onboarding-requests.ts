@@ -46,6 +46,7 @@ export const onboardingDetailOptions = (
     queryKey: [identityId, "onboarding-detail", id],
     enabled: !!id,
     retry: false,
+    refetchOnWindowFocus: false,
     refetchInterval: (query) =>
       ["queued", "provisioning"].includes(query.state.data?.status ?? "")
         ? 2000

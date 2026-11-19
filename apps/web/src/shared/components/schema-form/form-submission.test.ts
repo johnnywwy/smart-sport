@@ -28,6 +28,30 @@ describe("表单提交周期", () => {
     await expect(form.run({ name: "机构二" }, submit)).rejects.toThrow();
     expect(seen).toEqual(["key-1", "key-1", "key-2", "key-3"]);
   });
+  it("开通提交默认生成合法UUID，失败重试复用，版本或动作变化换键", async () => {
+    const form = createFormSubmission();
+    const seen: string[] = [];
+    const submit = async (_values: unknown, context: FormSubmissionContext) => {
+      seen.push(context.idempotencyKey);
+      throw new Error("网络中断");
+    };
+    const values = { id: "draft", version: 3, retry: false };
+    for (const input of [
+      values,
+      values,
+      { ...values, version: 4 },
+      { ...values, version: 4, retry: true },
+    ]) {
+      await expect(form.run(input, submit)).rejects.toThrow("网络中断");
+    }
+    for (const key of seen) {
+      expect(key).toMatch(
+        /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
+      );
+    }
+    expect(seen[0]).toBe(seen[1]);
+    expect(new Set(seen).size).toBe(3);
+  });
   it("同步锁阻止快速重复点击，即使摘要和网络仍未完成", async () => {
     const form = createFormSubmission(keys());
     const submit = vi.fn(async () => {});
