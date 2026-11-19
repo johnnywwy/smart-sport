@@ -1,4 +1,5 @@
 import {
+  OnboardingAdministratorService,
   OnboardingController,
   OnboardingRepository,
   OnboardingResourceGuard,
@@ -117,6 +118,7 @@ import {
   MembersController,
   MembersRepository,
   MembersService,
+  SchoolAdministratorService,
 } from "./modules/platform/members/index.js";
 import {
   MenuManagementController,
@@ -258,6 +260,7 @@ const databaseConfig = loadDatabaseConfig();
     ScopeQueryController,
   ],
   providers: [
+    OnboardingAdministratorService,
     OnboardingRepository,
     OnboardingService,
     OnboardingSubmissionService,
@@ -314,6 +317,7 @@ const databaseConfig = loadDatabaseConfig();
     MemberPolicy,
     MemberReader,
     MemberListRepository,
+    SchoolAdministratorService,
     MemberAccountService,
     MemberCredentials,
     AuthRepository,

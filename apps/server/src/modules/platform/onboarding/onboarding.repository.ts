@@ -12,6 +12,7 @@ import {
   organizations,
   regions,
   schoolProfiles,
+  schoolTenants,
   tasks,
   users,
 } from "../../../schema/public.js";
@@ -133,6 +134,20 @@ export class OnboardingRepository extends Repository<typeof onboardingDrafts> {
             eq(organizations.type, "school"),
             eq(organizations.status, 1),
             isNull(organizations.deletedAt),
+          ),
+        )
+    )[0];
+  }
+  async activeTenant(tx: OnboardingTransaction, schoolId: string) {
+    return (
+      await tx
+        .select({ schoolId: schoolTenants.schoolId })
+        .from(schoolTenants)
+        .where(
+          and(
+            eq(schoolTenants.schoolId, schoolId),
+            eq(schoolTenants.status, "active"),
+            isNull(schoolTenants.deletedAt),
           ),
         )
     )[0];

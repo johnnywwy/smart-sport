@@ -2,6 +2,7 @@ import { migrateOutbox } from "../../src/database/migrate-outbox.js";
 import { DataSourceRegistry } from "../../src/database/registry.js";
 import { outboxProviders } from "../../src/modules/foundation/outbox/index.js";
 import {
+  OnboardingAdministratorService,
   OnboardingController,
   OnboardingRepository,
   OnboardingResourceGuard,
@@ -114,6 +115,7 @@ import {
   MembersController,
   MembersRepository,
   MembersService,
+  SchoolAdministratorService,
 } from "../../src/modules/platform/members/index.js";
 import {
   MenuManagementController,
@@ -243,6 +245,7 @@ export async function roleManagementFixture(
             EXTRA_DATASOURCES: {},
           }),
       },
+      OnboardingAdministratorService,
       OnboardingRepository,
       ...outboxProviders,
       SubscriptionLifecycleService,
@@ -302,6 +305,7 @@ export async function roleManagementFixture(
       MemberPolicy,
       MemberReader,
       MemberListRepository,
+      SchoolAdministratorService,
       MemberAccountService,
       MemberCredentials,
       PasswordHasher,

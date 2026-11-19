@@ -10,8 +10,11 @@ import {
 } from "@nestjs/common";
 import {
   createOnboardingSchema,
+  type OnboardingAdministrator,
   type OnboardingListQuery,
   type OnboardingStep,
+  onboardingAdministratorResultSchema,
+  onboardingAdministratorSchema,
   onboardingDraftSchema,
   onboardingListQuerySchema,
   onboardingListSchema,
@@ -26,11 +29,14 @@ import { Idempotent } from "../../../idempotency.js";
 import { ApiZodResponse, ZodRequest } from "../../../zod-route.js";
 import type { IdentityContext } from "../identity-context/index.js";
 import { OnboardingService } from "./onboarding.service.js";
+import { OnboardingAdministratorService } from "./onboarding-administrator.service.js";
 import { OnboardingResourceGuard } from "./onboarding-resource.guard.js";
 import { OnboardingSubmissionService } from "./onboarding-submission.service.js";
 @Controller("api/v1/onboarding")
 export class OnboardingController {
   constructor(
+    @Inject(OnboardingAdministratorService)
+    private readonly administrators: OnboardingAdministratorService,
     @Inject(OnboardingService) private readonly service: OnboardingService,
     @Inject(OnboardingSubmissionService)
     private readonly submission: OnboardingSubmissionService,
@@ -150,6 +156,36 @@ export class OnboardingController {
       input.version,
       this.cls.getId(),
       true,
+    );
+  }
+  @Post(":id/administrator")
+  @HttpCode(200)
+  @RequirePermissions("platform:onboarding:create")
+  @UseGuards(OnboardingResourceGuard)
+  @Idempotent("onboarding.administrator", (context) => {
+    const request = context
+      .switchToHttp()
+      .getRequest<{ auth: { identityId?: string }; params: { id: string } }>();
+    return request.auth.identityId
+      ? `${request.auth.identityId}:${request.params.id.toLowerCase()}`
+      : undefined;
+  })
+  @Header("Cache-Control", "no-store")
+  @ApiZodResponse(
+    200,
+    successResponseSchema(onboardingAdministratorResultSchema),
+    "创建学校首个管理员或追加已有账号身份",
+  )
+  administrator(
+    @ZodRequest("params", onboardingParamsSchema) params: { id: string },
+    @ZodRequest("body", onboardingAdministratorSchema)
+    input: OnboardingAdministrator,
+  ) {
+    return this.administrators.create(
+      this.actor(),
+      params.id,
+      input,
+      this.cls.getId(),
     );
   }
   private actor() {

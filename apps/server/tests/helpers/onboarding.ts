@@ -10,8 +10,8 @@ import { DataSourceRegistry } from "../../src/database/registry.js";
 import { createOnboardingExecution } from "../../src/modules/platform/onboarding/index.js";
 import { scopeFixture } from "./scope.js";
 
-export async function onboardingFixture() {
-  const f = await scopeFixture();
+export async function onboardingFixture(withAuth = false) {
+  const f = await scopeFixture(withAuth);
   const database = {
     DATABASE_URL: f.pool.options.connectionString ?? "",
     EXTRA_DATASOURCES: {},

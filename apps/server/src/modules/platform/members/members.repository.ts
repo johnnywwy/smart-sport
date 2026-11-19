@@ -29,6 +29,10 @@ export class MembersRepository {
       return fn(tx);
     });
   }
+  /** 跨模块事务也须在权限修订屏障和任何业务行锁之前获取成员锁。 */
+  lock(tx: MemberTransaction) {
+    return tx.execute(sql`SELECT pg_advisory_xact_lock(1936749167, 41)`);
+  }
   async organization(tx: MemberTransaction, id: string, lock = false) {
     const query = tx
       .select()
