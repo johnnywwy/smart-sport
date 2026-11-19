@@ -202,6 +202,9 @@ import {
   ClassesController,
   ClassesRepository,
   ClassesService,
+  ClassMutationsRepository,
+  ClassMutationsService,
+  ClassWriteGuard,
 } from "./modules/school/classes/index.js";
 import {
   SchoolDataScopeRepository,
@@ -351,6 +354,9 @@ const databaseConfig = loadDatabaseConfig();
     { provide: APP_GUARD, useClass: SchoolAccessGuard },
     { provide: SCHOOL_ACCESS_POLICY, useExisting: SchoolAccessService },
     SchoolAccessService,
+    ClassMutationsRepository,
+    ClassMutationsService,
+    ClassWriteGuard,
     ClassesRepository,
     ClassesService,
     AuthContextService,
