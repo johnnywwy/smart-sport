@@ -71,7 +71,8 @@ export function ScopeWorkspace({
                 target.kind === "department" ? "部门负责范围" : "本人额外负责"
               }
               scopes={details.scopes}
-              {...("schoolCount" in details
+              {...("schoolCount" in details &&
+              !details.allowedTypes.includes("grade")
                 ? { schoolCount: details.schoolCount }
                 : {})}
               editable={
@@ -88,14 +89,20 @@ export function ScopeWorkspace({
           </>
         )
       )}
-      {target.kind === "identity" && (
-        <VisibleScopeWorkspace
-          identityId={identityId}
-          targetId={target.id}
-          targetName={target.name}
-          active={active}
-        />
-      )}
+      {target.kind === "identity" &&
+        details &&
+        (details.allowedTypes.includes("grade") ? (
+          <p className="scope-workspace-hint">
+            校内班级与学生的实际可见数量、计算过程页面尚未接入。
+          </p>
+        ) : (
+          <VisibleScopeWorkspace
+            identityId={identityId}
+            targetId={target.id}
+            targetName={target.name}
+            active={active}
+          />
+        ))}
       {draft && (
         <ScopeEditor
           targetName={target.name}

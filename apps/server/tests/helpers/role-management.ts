@@ -1,5 +1,9 @@
 import { migrateOutbox } from "../../src/database/migrate-outbox.js";
 import { DataSourceRegistry } from "../../src/database/registry.js";
+import {
+  TenantRepository,
+  TenantService,
+} from "../../src/infra/tenant/index.js";
 import { outboxProviders } from "../../src/modules/foundation/outbox/index.js";
 import {
   OnboardingAdministratorService,
@@ -315,6 +319,8 @@ export async function roleManagementFixture(
       DepartmentsRepository,
       DepartmentScopesRepository,
       DepartmentScopesService,
+      TenantRepository,
+      TenantService,
       ScopeOptionsRepository,
       ScopeCandidatesService,
       DepartmentsService,

@@ -5,10 +5,14 @@ import "./ScopeSelectionSummary.css";
 
 export function ScopeSelectionSummary({
   value,
+  local = false,
+  includeColleges = false,
   disabled,
   onRemove,
 }: {
   value: readonly ScopeOption[];
+  local?: boolean;
+  includeColleges?: boolean;
   disabled: boolean;
   onRemove: (item: ScopeOption) => void;
 }) {
@@ -56,11 +60,32 @@ export function ScopeSelectionSummary({
         <p className="scope-picker-hint">暂未选择负责范围</p>
       )}
       <div className="scope-selection-total" role="status" aria-live="polite">
-        已选 <strong>{counts.regions}</strong> 个区域、
-        <strong>{counts.schools}</strong> 所学校
+        {local ? (
+          <>
+            已选{" "}
+            <strong>{value.filter((s) => s.type === "grade").length}</strong>{" "}
+            个年级
+            {includeColleges && (
+              <>
+                、
+                <strong>
+                  {value.filter((s) => s.type === "college").length}
+                </strong>{" "}
+                个学院
+              </>
+            )}
+          </>
+        ) : (
+          <>
+            已选 <strong>{counts.regions}</strong> 个区域、
+            <strong>{counts.schools}</strong> 所学校
+          </>
+        )}
       </div>
       <p className="scope-picker-hint">
-        区域包含下级范围。此处为选择项数量，不等于展开后的学校去重数量。
+        {local
+          ? "此处为选择项数量，不等于可见班级或学生数。"
+          : "区域包含下级范围。此处为选择项数量，不等于展开后的学校去重数量。"}
       </p>
       {counts.unavailable > 0 && (
         <p className="scope-selection-warning">

@@ -1,7 +1,12 @@
 import { Injectable } from "@nestjs/common";
 import { and, count, eq, ilike, inArray, isNull, like, or } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
-import { organizations, regions } from "../../../schema/public.js";
+import type { SchoolDatabase } from "../../../infra/tenant/index.js";
+import {
+  organizations,
+  regions,
+  schoolProfiles,
+} from "../../../schema/public.js";
 export type CandidateDatabase = Pick<NodePgDatabase, "select">;
 
 type Selection = {
@@ -33,6 +38,50 @@ export class ScopeOptionsRepository {
         ),
       );
     return (lock ? await q.for("share") : await q)[0];
+  }
+  async profile(tx: CandidateDatabase, schoolId: string, lock = false) {
+    const q = tx
+      .select({
+        stages: schoolProfiles.stages,
+        stageYears: schoolProfiles.stageYears,
+      })
+      .from(schoolProfiles)
+      .where(
+        and(
+          eq(schoolProfiles.schoolId, schoolId),
+          isNull(schoolProfiles.deletedAt),
+        ),
+      );
+    return (lock ? await q.for("share") : await q)[0];
+  }
+  async collegeOptions(school: SchoolDatabase, input: Selection) {
+    if (input.ids && !input.ids.length) return { items: [], total: 0 };
+    const { db, t } = school;
+    const where = and(
+      isNull(t.colleges.deletedAt),
+      input.ids ? inArray(t.colleges.id, input.ids) : undefined,
+      input.keyword
+        ? ilike(t.colleges.name, pattern(input.keyword))
+        : undefined,
+    );
+    const q = db
+      .select({ value: t.colleges.id, name: t.colleges.name })
+      .from(t.colleges)
+      .where(where)
+      .orderBy(t.colleges.name, t.colleges.id);
+    const items = input.pageSize
+      ? await q
+          .limit(input.pageSize)
+          .offset(((input.page ?? 1) - 1) * input.pageSize)
+      : await q;
+    const total = input.pageSize
+      ? ((await db.select({ value: count() }).from(t.colleges).where(where))[0]
+          ?.value ?? 0)
+      : items.length;
+    return {
+      items: items.map((row) => ({ ...row, parentValue: null })),
+      total,
+    };
   }
   async region(tx: CandidateDatabase, code: string, lock = false) {
     const q = tx

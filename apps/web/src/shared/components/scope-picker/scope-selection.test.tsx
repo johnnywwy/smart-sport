@@ -57,6 +57,26 @@ const candidates: ScopeCandidates = {
     expanded: new Set(),
     onExpandedChange: noop,
   },
+  grades: {
+    ...state,
+    items: [],
+    total: 0,
+    page: 1,
+    pageSize: 100,
+    keyword: "",
+    onKeywordChange: noop,
+    onPageChange: noop,
+  },
+  colleges: {
+    ...state,
+    items: [],
+    total: 0,
+    page: 1,
+    pageSize: 20,
+    keyword: "",
+    onKeywordChange: noop,
+    onPageChange: noop,
+  },
   schools: {
     ...state,
     items: [school],
@@ -153,5 +173,61 @@ describe("范围选择器", () => {
     expect(html).toContain("当前组织暂未开放范围选择");
     expect(html).toContain("浙江省");
     expect(html).not.toContain("移除浙江省");
+  });
+  it("学校年级按真实候选展示学段格子，合计不再混用学校数", () => {
+    const grade = scopeOptionSchema.parse({
+      type: "grade",
+      value: "15",
+      name: "五年级",
+      available: true,
+      parentValue: null,
+    });
+    const html = renderToStaticMarkup(
+      <ScopePicker
+        candidates={{
+          ...candidates,
+          type: "grade",
+          allowedTypes: ["grade"],
+          grades: { ...candidates.grades, items: [grade], total: 1 },
+        }}
+        value={[grade]}
+        onChange={noop}
+      />,
+    );
+    expect(html).toContain("按年级");
+    expect(html).toContain("小学");
+    expect(html).toContain("五年级");
+    expect(html).not.toContain("六年级");
+    expect(html).not.toContain("按学校");
+    expect(html).not.toContain("所学校");
+    expect(html).toContain("不等于可见班级或学生数");
+    expect(html).not.toContain(">15<");
+  });
+  it("学院使用HeroUI搜索与选择控件，只读模式禁用修改且不显示UUID", () => {
+    const college = scopeOptionSchema.parse({
+      ...school,
+      type: "college",
+      name: "体育学院",
+      parentValue: null,
+    });
+    const html = renderToStaticMarkup(
+      <ScopePicker
+        candidates={{
+          ...candidates,
+          type: "college",
+          allowedTypes: ["grade", "college"],
+          colleges: { ...candidates.colleges, items: [college], total: 1 },
+        }}
+        value={[college]}
+        onChange={noop}
+        disabled
+      />,
+    );
+    expect(html).toContain("搜索学院名称");
+    expect(html).toContain("体育学院");
+    expect(html).toContain("本校学院");
+    expect(html).toContain("data-disabled");
+    expect(html).not.toContain("移除体育学院");
+    expect(html).not.toContain(`>${college.value}<`);
   });
 });

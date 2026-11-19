@@ -27,12 +27,20 @@ export function ScopeEditor({
   onClose: () => void;
   renderPreview: (value: ReturnType<typeof scopeSelections>) => ReactNode;
 }) {
+  const local = details.allowedTypes.includes("grade");
+  const colleges = details.allowedTypes.includes("college");
   return (
     <FormDialog
       isOpen
       dialogClassName="scope-editor-dialog"
       title={`编辑负责范围 · ${targetName}`}
-      description="可选择区域或学校；区域会包含其下级启用学校。"
+      description={
+        local
+          ? colleges
+            ? "按本校学制选择年级，也可选择本校学院。"
+            : "按本校实际学制选择负责的年级。"
+          : "可选择区域或学校；区域会包含其下级启用学校。"
+      }
       onOpenChange={(open) => {
         if (!open) onClose();
       }}
@@ -45,7 +53,11 @@ export function ScopeEditor({
       fields={[
         {
           name: "scopes",
-          label: "负责的区域与学校",
+          label: local
+            ? colleges
+              ? "负责的年级与学院"
+              : "负责的年级"
+            : "负责的区域与学校",
           type: "custom",
           required: false,
           render: ({ value, disabled, onChange }) => (
@@ -65,7 +77,15 @@ export function ScopeEditor({
         return { values: { scopes: fresh.scopes }, version: fresh.version };
       }}
     >
-      {({ values }) => renderPreview(scopeSelections(values.scopes))}
+      {({ values }) =>
+        local ? (
+          <p className="scope-picker-hint">
+            校内班级与学生的可见数量及计算过程尚未接入。保存后，范围将用于校内数据过滤。
+          </p>
+        ) : (
+          renderPreview(scopeSelections(values.scopes))
+        )
+      }
     </FormDialog>
   );
 }

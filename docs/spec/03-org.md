@@ -118,7 +118,7 @@
 
 ### 部门负责范围契约（T-034）
 
-- 与 T-050/T-051 的已确认阶段保持一致：当前 company、bureau 开放学校和区划，其他组织暂只允许空数组清空，非空配置或未开放的选项类型返回 422 / 12004。代理商授权、学校年级及学院数据就绪后再补齐，不返回未经校验的候选。
+- company、bureau 开放学校和区划；2026-11-19随T-054补齐学校年级/学院：有效学校档案按实际学制开放年级，含大学学段时开放本校学院。非本校、已删除及学制外选择拒绝；代理商暂只允许空数组清空，非空配置或不适用类型返回422/12004，不返回未经校验的候选。
 - `PUT /departments/:id/scopes` 接收 `{ version, scopes: [{ type, value }] }`，整体替换；使用部门版本，与改名、移动和删除共用乐观锁，成功递增一次。需要 `Idempotency-Key`，记录 `department.scopes.update` 审计，失败不修改版本、范围或审计。
 - GET、PUT 均返回 `{ departmentId, version, scopes, schoolCount, allowedTypes, allowedActions }`。每项范围包含 `type、value、name、available、parentValue`，名称由服务端获取；已停用、删除或超出当前外边界的已保存范围保留值，但使用通用的失效名称。`schoolCount` 是当前部门配置展开后的启用学校去重数，不包含下级部门、角色或成员的额外负责，也不等于成员最终实际可见数。
 - `/scope-options` 接收 `type、keyword?、parent?、page、pageSize、orgId?`，分页返回 `{ items, total, page, pageSize, allowedTypes }`，项目结构同上述范围。`parent` 仅区划可用；不传上级及关键字时，公司从省级开始、教育局从本级辖区开始；传上级逐级加载，关键字可在边界内搜索。学校仅返回启用、未删除且所在区划启用的候选。

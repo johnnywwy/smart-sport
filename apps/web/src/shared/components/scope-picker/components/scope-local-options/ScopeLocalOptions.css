@@ -1,0 +1,34 @@
+.scope-local-options {
+  display: grid;
+  gap: 12px;
+}
+.scope-local-options-list {
+  max-height: 340px;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+.scope-local-options-list::-webkit-scrollbar {
+  display: none;
+}
+.scope-local-options-list h4 {
+  margin: 12px 0 8px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.scope-local-options-items {
+  display: grid;
+  gap: 8px;
+}
+.scope-local-options-list[data-kind="grade"] .scope-local-options-items {
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+}
+.scope-local-options-items .scope-option-check {
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+}
+.scope-local-options-items .scope-option-check[data-selected="true"] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}

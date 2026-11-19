@@ -5,6 +5,7 @@ import {
   identityScopeDetailsSchema,
   identityScopesSchema,
   type ScopeOptionsQuery,
+  type ScopeType,
   type SetIdentityScopes,
   setIdentityScopesSchema,
 } from "@smart-sport/contracts";
@@ -20,6 +21,11 @@ import {
   MembersRepository,
   type MemberTransaction,
 } from "./members.repository.js";
+
+const targetScopeTypes = (identityType: string, types: ScopeType[]) =>
+  ["company", "bureau", "school", "teacher"].includes(identityType)
+    ? types
+    : [];
 
 type Metadata = { traceId: string; ip: string; userAgent: string };
 
@@ -70,6 +76,10 @@ export class IdentityScopesService {
         identityId: target.identity.id,
         version: target.identity.version,
         ...details,
+        allowedTypes: targetScopeTypes(
+          target.identity.type,
+          details.allowedTypes,
+        ),
         allowedActions: editable ? ["update"] : [],
       });
     });
@@ -103,6 +113,12 @@ export class IdentityScopesService {
         ))
       )
         throw new ApiException(11102);
+      if (
+        !["company", "bureau", "school", "teacher"].includes(
+          target.identity.type,
+        )
+      )
+        throw new ApiException(12004);
       return this.candidates.query(tx, orgId, input);
     });
   }
@@ -191,11 +207,27 @@ export class IdentityScopesService {
 
   private async validate(
     tx: MemberTransaction,
-    organization: { type: string; regionCode: string | null },
+    organization: { id: string; type: string; regionCode: string | null },
     identityType: string,
     scopes: ExtraScope[],
   ) {
     if (!scopes.length) return;
+    if (
+      organization.type === "school" &&
+      ["school", "teacher"].includes(identityType)
+    ) {
+      const details = await this.candidates.describe(
+        tx,
+        organization.id,
+        scopes,
+        true,
+      );
+      if (scopes.some((s) => !details.allowedTypes.includes(s.type)))
+        throw new ApiException(12004);
+      if (details.scopes.some((s) => !s.available))
+        throw new ApiException(90004);
+      return;
+    }
     if (
       !["company", "bureau"].includes(identityType) ||
       identityType !== organization.type ||
