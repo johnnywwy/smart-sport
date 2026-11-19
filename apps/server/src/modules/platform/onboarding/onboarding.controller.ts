@@ -18,6 +18,7 @@ import {
   onboardingDraftSchema,
   onboardingListQuerySchema,
   onboardingListSchema,
+  onboardingOptionsSchema,
   onboardingParamsSchema,
   onboardingStepSchema,
   submitOnboardingSchema,
@@ -73,6 +74,17 @@ export class OnboardingController {
     @ZodRequest("query", onboardingListQuerySchema) query: OnboardingListQuery,
   ) {
     return this.service.list(this.actor(), query);
+  }
+  @Get("options")
+  @RequirePermissions("platform:onboarding:view")
+  @Header("Cache-Control", "no-store")
+  @ApiZodResponse(
+    200,
+    successResponseSchema(onboardingOptionsSchema),
+    "学校开通操作能力与本公司负责身份",
+  )
+  options() {
+    return this.service.options(this.actor());
   }
   @Get(":id")
   @RequirePermissions("platform:onboarding:view")

@@ -33,6 +33,20 @@ export class OnboardingService {
       throw new ApiException(11101);
     return fresh;
   }
+  /** 页面入口能力在同一权限屏障内计算，负责身份仅列本公司启用成员。 */
+  options(actor: IdentityContext) {
+    return this.repository.transaction(async (tx) => {
+      actor = await this.authorize(tx, actor, "platform:onboarding:view");
+      return {
+        allowedActions: (["create", "update"] as const).filter((action) =>
+          actor.permissions.has(`platform:onboarding:${action}`),
+        ),
+        sales: actor.permissions.has("platform:onboarding:update")
+          ? await this.repository.salesOptions(tx, actor.orgId)
+          : [],
+      };
+    });
+  }
   create(actor: IdentityContext, traceId: string) {
     return this.repository.transaction(async (tx) => {
       actor = await this.authorize(tx, actor, "platform:onboarding:create");

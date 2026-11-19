@@ -1,6 +1,6 @@
 import { Inject, Injectable } from "@nestjs/common";
 import type { OnboardingListQuery } from "@smart-sport/contracts";
-import { and, count, desc, eq, isNull, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, isNull, sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { DRIZZLE } from "../../../database/registry.js";
 import { Repository } from "../../../database/repository.js";
@@ -172,6 +172,23 @@ export class OnboardingRepository extends Repository<typeof onboardingDrafts> {
           ),
         )
     )[0];
+  }
+  salesOptions(tx: OnboardingTransaction, orgId: string) {
+    return tx
+      .select({ id: identities.id, name: users.realName })
+      .from(identities)
+      .innerJoin(users, eq(users.id, identities.userId))
+      .where(
+        and(
+          eq(identities.orgId, orgId),
+          eq(identities.type, "company"),
+          eq(identities.status, 1),
+          isNull(identities.deletedAt),
+          eq(users.status, 1),
+          isNull(users.deletedAt),
+        ),
+      )
+      .orderBy(asc(users.realName), asc(identities.id));
   }
   async sales(tx: OnboardingTransaction, id: string, orgId: string) {
     return (

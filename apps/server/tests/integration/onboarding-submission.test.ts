@@ -216,3 +216,60 @@ it("提交前重新核对区划、版本与完整步骤，合同不能直接生�
   }
   expect((await f.detail(row.id)).schoolId).toBeNull();
 });
+
+it("开通选项接口只返回本人真实操作能力与本公司启用负责身份", async () => {
+  const own = await f.request("/onboarding/options");
+  expect(own.status).toBe(200);
+  const ownData = (
+    (await own.json()) as {
+      data: {
+        allowedActions: string[];
+        sales: { id: string; name: string }[];
+      };
+    }
+  ).data;
+  expect(ownData).toMatchObject({
+    allowedActions: ["create", "update"],
+    sales: expect.arrayContaining([
+      { id: f.admin.identityId, name: "角色测试" },
+    ]),
+  });
+  const other = await f.seed("company", "company-super-admin", f.admin.orgId);
+  expect(
+    (await f.request("/onboarding/options", "GET", undefined, other.token))
+      .status,
+  ).toBe(200);
+  const limited = await f.seed("company", null, f.admin.orgId);
+  expect(
+    (await f.request("/onboarding/options", "GET", undefined, limited.token))
+      .status,
+  ).toBe(403);
+  const roleId = await f.role(limited.identityId, f.admin.orgId, "all");
+  await f.pool.query(
+    "UPDATE public.role_grants SET level='view' WHERE role_id=$1 AND app_code='platform' AND feature_code='onboarding'",
+    [roleId],
+  );
+  const readonly = await f.request(
+    "/onboarding/options",
+    "GET",
+    undefined,
+    limited.token,
+  );
+  expect(readonly.status).toBe(200);
+  expect(((await readonly.json()) as { data: unknown }).data).toEqual({
+    allowedActions: [],
+    sales: [],
+  });
+  const outside = await f.seed("company", "company-super-admin");
+  const disabled = await f.seed("company", null, f.admin.orgId);
+  await f.pool.query("UPDATE public.identities SET status=0 WHERE id=$1", [
+    disabled.identityId,
+  ]);
+  const refreshed = await f.request("/onboarding/options");
+  const sales = (
+    (await refreshed.json()) as { data: { sales: { id: string }[] } }
+  ).data.sales.map((row) => row.id);
+  expect(sales).toContain(other.identityId);
+  expect(sales).not.toContain(outside.identityId);
+  expect(sales).not.toContain(disabled.identityId);
+});
