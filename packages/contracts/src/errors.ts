@@ -46,6 +46,11 @@ export const organizationErrors = {
   12007: { status: 403, message: "预置部门不可删除" },
 } as const;
 
+export const classErrors = {
+  20101: { status: 409, message: "班级已存在" },
+  20102: { status: 409, message: "班级下仍有在读学生，不能删除" },
+} as const;
+
 export const academicErrors = {
   20001: { status: 409, message: "学年已存在" },
   20002: { status: 409, message: "学年已关闭，不能修改" },
@@ -86,6 +91,7 @@ export const apiErrors = {
   ...permissionErrors,
   ...organizationErrors,
   ...academicErrors,
+  ...classErrors,
   ...numberErrors,
   ...dictErrors,
   12008: { status: 409, message: "账号信息已存在，请使用追加身份" },
