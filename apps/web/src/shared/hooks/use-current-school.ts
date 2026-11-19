@@ -32,8 +32,8 @@ export function useCurrentSchool(
     if (invalid && current) useSchool.getState().discard(current.id);
   }, [invalid, current]);
   return {
-    selected: !result.isFetching && result.isSuccess ? result.data : null,
-    checking: !!current && (result.isPending || result.isFetching),
+    selected: result.isSuccess ? result.data : null,
+    checking: !!current && result.isPending,
     error: !!current && result.isError,
     retry: () => void result.refetch(),
     recent: history.flatMap((item) =>

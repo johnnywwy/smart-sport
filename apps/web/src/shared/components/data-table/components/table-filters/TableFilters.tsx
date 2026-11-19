@@ -35,6 +35,7 @@ export function TableFilters<T>({
           <Input
             placeholder={config.searchPlaceholder ?? "搜索"}
             type="search"
+            maxLength={config.searchMaxLength}
           />
         </TextField>
       )}

@@ -10,6 +10,7 @@ import {
   ScopeWorkspace,
 } from "../../apps/organization/scopes";
 import { OnboardingPage } from "../../apps/platform/onboarding";
+import { ClassesPage } from "../../apps/school/classes";
 import { SchoolProfilePage } from "../../apps/school/profiles";
 import { AcademicYearsPage } from "../../apps/system/academic";
 import { AuditLogsPage } from "../../apps/system/audits";
@@ -148,6 +149,29 @@ export function WorkbenchPage() {
           identityId={identity.id}
           schoolId={identity.orgId}
           platformManaged
+        />
+      ) : selected?.key === "classes" &&
+        module.code === "base" &&
+        (identity.type === "school" || identity.type === "teacher") ? (
+        <ClassesPage
+          key={`${identity.id}:${identity.orgId}`}
+          identityId={identity.id}
+          schoolId={identity.orgId}
+        />
+      ) : selected?.key === "classes" && module.code === "base" ? (
+        <SchoolWorkspacePage
+          key={`${identity.id}:classes`}
+          identityId={identity.id}
+          name="班级管理"
+          permissions={schoolPermission}
+          renderContent={(school, picker) => (
+            <ClassesPage
+              key={`${identity.id}:${school.id}`}
+              identityId={identity.id}
+              schoolId={school.id}
+              schoolPicker={picker}
+            />
+          )}
         />
       ) : schoolPermission.length > 0 && identity.type === "company" ? (
         <SchoolWorkspacePage

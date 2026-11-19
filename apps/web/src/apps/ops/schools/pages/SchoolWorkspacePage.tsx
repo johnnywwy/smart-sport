@@ -1,20 +1,23 @@
 import { Button, Spinner } from "@heroui/react";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { CurrentSchoolPicker } from "../../../../shared/components/current-school-picker/CurrentSchoolPicker";
 import { SchoolOptions } from "../../../../shared/components/school-options/SchoolOptions";
 import { useCurrentSchool } from "../../../../shared/hooks/use-current-school";
 import type { SchoolPermissions } from "../../../../shared/hooks/use-menu-schools";
 import { useMenuSchools } from "../../../../shared/hooks/use-menu-schools";
+import type { SchoolChoice } from "../../../../shared/types/school";
 import "./SchoolWorkspacePage.css";
 
 export function SchoolWorkspacePage({
   identityId,
   name,
   permissions,
+  renderContent,
 }: {
   identityId: string;
   name: string;
   permissions: SchoolPermissions;
+  renderContent?: (school: SchoolChoice, picker: ReactNode) => ReactNode;
 }) {
   const [query, setQuery] = useState({ keyword: "", page: 1 });
   const schools = useMenuSchools(
@@ -38,6 +41,11 @@ export function SchoolWorkspacePage({
       retry: () => void schools.refetch(),
     },
   };
+  if (context.selected && renderContent)
+    return renderContent(
+      context.selected,
+      <CurrentSchoolPicker name={context.selected.name} {...options} />,
+    );
   return (
     <section className="school-workspace">
       <header className="school-workspace-heading">

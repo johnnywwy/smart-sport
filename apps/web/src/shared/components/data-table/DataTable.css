@@ -107,3 +107,10 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.data-table-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}

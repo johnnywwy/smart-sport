@@ -1,0 +1,47 @@
+import type { UpdateClass } from "@smart-sport/contracts";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import type { TableQuery } from "../../../../shared/components/data-table/types";
+import type { FormSubmissionContext } from "../../../../shared/components/schema-form/types";
+import { useApiEvents } from "../../../../shared/stores/api-events";
+import {
+  type ClassScope,
+  classesOptions,
+  refreshClasses,
+  removeClass,
+  saveClass,
+} from "./class-requests";
+
+export function useClasses(scope: ClassScope, query: TableQuery) {
+  const items = useQuery(classesOptions(scope, query));
+  const client = useQueryClient();
+  const refresh = () => refreshClasses(client, scope);
+  return {
+    items,
+    save: async (
+      id: string,
+      values: UpdateClass,
+      context: FormSubmissionContext,
+    ) => {
+      try {
+        await saveClass(scope, id, values, context);
+        if (!context.signal.aborted)
+          useApiEvents.getState().notifySuccess("班级已保存。");
+      } finally {
+        await refresh();
+      }
+    },
+    remove: async (
+      id: string,
+      version: number,
+      context: FormSubmissionContext,
+    ) => {
+      try {
+        await removeClass(scope, id, version, context);
+        if (!context.signal.aborted)
+          useApiEvents.getState().notifySuccess("班级已删除。");
+      } finally {
+        await refresh();
+      }
+    },
+  };
+}
