@@ -183,6 +183,15 @@ import {
   ScopeOptionsRepository,
 } from "../../src/modules/platform/scope-candidates/index.js";
 import { SchoolAccessService } from "../../src/modules/school/access/index.js";
+import {
+  ClassesController,
+  ClassesRepository,
+  ClassesService,
+} from "../../src/modules/school/classes/index.js";
+import {
+  SchoolDataScopeRepository,
+  SchoolDataScopeService,
+} from "../../src/modules/school/data-scope/index.js";
 import { requestContextMiddleware } from "../../src/request-context.js";
 import { SERVER_CONFIG } from "../../src/server-config.js";
 import { authentication } from "./authentication.js";
@@ -222,6 +231,7 @@ export async function roleManagementFixture(
   const module = await Test.createTestingModule({
     imports: [ClsModule.forRoot({ global: true })],
     controllers: [
+      ClassesController,
       OnboardingController,
       TasksController,
       SubscriptionsController,
@@ -310,6 +320,10 @@ export async function roleManagementFixture(
       { provide: APP_GUARD, useClass: SchoolAccessGuard },
       { provide: SCHOOL_ACCESS_POLICY, useExisting: SchoolAccessService },
       SchoolAccessService,
+      SchoolDataScopeRepository,
+      SchoolDataScopeService,
+      ClassesRepository,
+      ClassesService,
       ...(withAuth
         ? [AuthRepository, AuthService, IdentitiesRepository, IdentitiesService]
         : []),

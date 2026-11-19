@@ -199,6 +199,11 @@ import {
 } from "./modules/platform/subscription/index.js";
 import { SchoolAccessService } from "./modules/school/access/index.js";
 import {
+  ClassesController,
+  ClassesRepository,
+  ClassesService,
+} from "./modules/school/classes/index.js";
+import {
   SchoolDataScopeRepository,
   SchoolDataScopeService,
 } from "./modules/school/data-scope/index.js";
@@ -239,6 +244,7 @@ const databaseConfig = loadDatabaseConfig();
     }),
   ],
   controllers: [
+    ClassesController,
     OnboardingController,
     TasksController,
     FilesController,
@@ -345,6 +351,8 @@ const databaseConfig = loadDatabaseConfig();
     { provide: APP_GUARD, useClass: SchoolAccessGuard },
     { provide: SCHOOL_ACCESS_POLICY, useExisting: SchoolAccessService },
     SchoolAccessService,
+    ClassesRepository,
+    ClassesService,
     AuthContextService,
     { provide: AUTH_CONTEXT_LOADER, useExisting: AuthContextService },
     { provide: ACCESS_TOKEN_VERIFIER, useExisting: AccessTokenSigner },
