@@ -23,7 +23,8 @@ import { POSTGRES_IMAGE } from "./postgres-image.js";
 import { seedSchoolService } from "./school-service.js";
 import "reflect-metadata";
 import { generateKeyPairSync, randomBytes } from "node:crypto";
-import { APP_FILTER, APP_INTERCEPTOR } from "@nestjs/core";
+import type { Type } from "@nestjs/common";
+import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from "@nestjs/core";
 import { Test } from "@nestjs/testing";
 import type { ServerConfig } from "@smart-sport/config/env";
 import {
@@ -43,6 +44,10 @@ import {
   ApiExceptionFilter,
   ApiResponseInterceptor,
 } from "../../src/api-response.js";
+import {
+  SCHOOL_ACCESS_POLICY,
+  SchoolAccessGuard,
+} from "../../src/core/school-access.guard.js";
 import { migratePublic } from "../../src/database/migrate.js";
 import { DRIZZLE } from "../../src/database/registry.js";
 import { IdempotencyInterceptor } from "../../src/idempotency.js";
@@ -177,6 +182,7 @@ import {
   ScopeCandidatesService,
   ScopeOptionsRepository,
 } from "../../src/modules/platform/scope-candidates/index.js";
+import { SchoolAccessService } from "../../src/modules/school/access/index.js";
 import { requestContextMiddleware } from "../../src/request-context.js";
 import { SERVER_CONFIG } from "../../src/server-config.js";
 import { authentication } from "./authentication.js";
@@ -191,6 +197,7 @@ export async function roleManagementFixture(
     | "S3_ACCESS_KEY_ID"
     | "S3_SECRET_ACCESS_KEY"
   >,
+  schoolControllers: Type[] = [],
 ) {
   const postgres = await new PostgreSqlContainer(POSTGRES_IMAGE).start();
   const pool = new pg.Pool({ connectionString: postgres.getConnectionUri() });
@@ -239,6 +246,7 @@ export async function roleManagementFixture(
       DepartmentScopesController,
       ScopeOptionsController,
       ScopeQueryController,
+      ...schoolControllers,
     ],
     providers: [
       {
@@ -299,6 +307,9 @@ export async function roleManagementFixture(
       IdentityScopesRepository,
       IdentityScopesService,
       ...security.providers,
+      { provide: APP_GUARD, useClass: SchoolAccessGuard },
+      { provide: SCHOOL_ACCESS_POLICY, useExisting: SchoolAccessService },
+      SchoolAccessService,
       ...(withAuth
         ? [AuthRepository, AuthService, IdentitiesRepository, IdentitiesService]
         : []),

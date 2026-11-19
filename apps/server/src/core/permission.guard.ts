@@ -42,6 +42,25 @@ export const RequireAnyPermissions = (
   ...permissions: [DeclaredPermissionCode, ...DeclaredPermissionCode[]]
 ) => SetMetadata(ANY_PERMISSIONS, permissions);
 
+/** 学校守卫与功能守卫读取同一组声明，避免任一权限组被跨层覆盖。 */
+export function routePermissions(
+  reflector: Reflector,
+  context: ExecutionContext,
+) {
+  return {
+    required:
+      reflector.getAllAndMerge<DeclaredPermissionCode[]>(REQUIRED_PERMISSIONS, [
+        context.getClass(),
+        context.getHandler(),
+      ]) ?? [],
+    alternatives: [context.getClass(), context.getHandler()]
+      .map((target) =>
+        reflector.get<DeclaredPermissionCode[]>(ANY_PERMISSIONS, target),
+      )
+      .filter((group) => group?.length),
+  };
+}
+
 @Injectable()
 export class PermissionGuard implements CanActivate {
   constructor(
@@ -53,15 +72,10 @@ export class PermissionGuard implements CanActivate {
   ) {}
 
   canActivate(context: ExecutionContext) {
-    const required = this.reflector.getAllAndMerge<DeclaredPermissionCode[]>(
-      REQUIRED_PERMISSIONS,
-      [context.getClass(), context.getHandler()],
+    const { required, alternatives } = routePermissions(
+      this.reflector,
+      context,
     );
-    const alternatives = [context.getClass(), context.getHandler()]
-      .map((target) =>
-        this.reflector.get<DeclaredPermissionCode[]>(ANY_PERMISSIONS, target),
-      )
-      .filter((group) => group?.length);
     // 类和方法上的任一权限组仍逐组累加，不能覆盖类级要求。
     if (!required?.length && !alternatives.length) return true;
     const identity = this.cls.get<

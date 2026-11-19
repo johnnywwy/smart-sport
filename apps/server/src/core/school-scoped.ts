@@ -1,5 +1,8 @@
 import { SetMetadata } from "@nestjs/common";
 
-/** 标记显式学校路由；档案访问策略由对应模块守卫及事务内服务执行。 */
+export type SchoolAccessKind = "business" | "apps" | "own-file";
+/** 显式标记学校路径；应用元数据和本人暂存文件不借此获得业务权限。 */
 export const SCHOOL_SCOPED = Symbol("SCHOOL_SCOPED");
-export const SchoolScoped = () => SetMetadata(SCHOOL_SCOPED, true);
+export const SchoolScoped = (
+  options: { kind: SchoolAccessKind } = { kind: "business" },
+) => SetMetadata(SCHOOL_SCOPED, options);

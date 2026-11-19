@@ -52,7 +52,7 @@ export class SubscriptionsController {
   }
 }
 @Controller("api/v1/schools/:schoolId/apps")
-@SchoolScoped()
+@SchoolScoped({ kind: "apps" })
 export class SchoolAppsController {
   constructor(
     @Inject(SubscriptionsService)

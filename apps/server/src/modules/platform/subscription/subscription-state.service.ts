@@ -51,14 +51,24 @@ export class SubscriptionStateService {
     actor: ServiceActor,
     tx?: SubscriptionTransaction,
   ) {
-    const { subscription, apps } = await this.repository.snapshot(schoolId, tx);
     const [app, , action] = permission.split(":");
+    await this.requireOperation(schoolId, app ?? "", action ?? "", actor, tx);
+  }
+  /** 文件等登录级入口只校验应用/服务动作，不伪造或授予业务权限码。 */
+  async requireOperation(
+    schoolId: string,
+    app: string,
+    action: string,
+    actor: ServiceActor,
+    tx?: SubscriptionTransaction,
+  ) {
+    const { subscription, apps } = await this.repository.snapshot(schoolId, tx);
     const error = subscriptionAccessError(
       subscription,
       apps,
       shanghaiDate(new Date()),
-      app ?? "",
-      action ?? "",
+      app,
+      action,
       actor.orgId === schoolId &&
         isSchoolAdministrator(actor.identityType, actor.permissions),
     );

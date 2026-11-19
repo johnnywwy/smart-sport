@@ -11,6 +11,11 @@ import {
   successResponseSchema,
 } from "@smart-sport/contracts";
 import {
+  calendarDays,
+  shanghaiDate,
+  shanghaiInstant,
+} from "@smart-sport/domain";
+import {
   GenericContainer,
   type StartedTestContainer,
   Wait,
@@ -342,4 +347,68 @@ it("同一账号的另一个组织身份不能读取原身份文件，停用后�
   expect(
     (await f.request(`/files/${owned.id}/url`, "GET", undefined, token)).status,
   ).toBe(403);
+});
+
+it("学校宽限期禁止上传和幂等重放，管理员仍可下载本人文件，停用后保留导出通道", async () => {
+  const actor = await f.seed("school", "school-admin");
+  const path = `/schools/${actor.orgId}/files`,
+    key = randomUUID();
+  const uploaded = await upload(
+    xlsxFixture(),
+    "服务测试.xlsx",
+    actor.token,
+    path,
+    key,
+  );
+  expect(uploaded.status).toBe(201);
+  const file = successResponseSchema(storedFileSchema).parse(
+    await uploaded.json(),
+  ).data;
+  const before = await objectKeys();
+  const count = (
+    await f.pool.query("SELECT count(*)::int AS n FROM public.files")
+  ).rows[0].n;
+  const today = shanghaiDate(new Date());
+  for (const [days, code] of [
+    [-1, 13002],
+    [-3, 13003],
+  ] as const) {
+    const start = shanghaiInstant(calendarDays(today, -30));
+    const end = shanghaiInstant(calendarDays(today, days));
+    await f.pool.query(
+      "UPDATE public.school_subscriptions SET service_start=$2, service_end=$3, grace_days=2 WHERE school_id=$1",
+      [actor.orgId, start, end],
+    );
+    await f.pool.query(
+      "UPDATE public.school_apps SET start_date=$2,end_date=$3 WHERE school_id=$1",
+      [actor.orgId, start, end],
+    );
+    for (const attemptKey of [key, randomUUID()]) {
+      const denied = await upload(
+        xlsxFixture(),
+        "服务测试.xlsx",
+        actor.token,
+        path,
+        attemptKey,
+      );
+      expect(denied.status).toBe(403);
+      expect(await denied.json()).toMatchObject({ code });
+    }
+    const download = await f.request(
+      `${path}/${file.id}/url`,
+      "GET",
+      undefined,
+      actor.token,
+    );
+    expect(download.status).toBe(200);
+    const signed = successResponseSchema(fileDownloadSchema).parse(
+      await download.json(),
+    );
+    expect((await fetch(signed.data.url)).status).toBe(200);
+  }
+  expect(await objectKeys()).toEqual(before);
+  expect(
+    (await f.pool.query("SELECT count(*)::int AS n FROM public.files")).rows[0]
+      .n,
+  ).toBe(count);
 });

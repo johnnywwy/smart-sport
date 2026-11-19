@@ -30,6 +30,10 @@ import {
   PermissionGuard,
   SCHOOL_SERVICE_POLICY,
 } from "./core/permission.guard.js";
+import {
+  SCHOOL_ACCESS_POLICY,
+  SchoolAccessGuard,
+} from "./core/school-access.guard.js";
 import { DataSourceRegistry, DRIZZLE } from "./database/registry.js";
 import { HealthController } from "./health.js";
 import { IdempotencyInterceptor } from "./idempotency.js";
@@ -193,6 +197,7 @@ import {
   SubscriptionsController,
   SubscriptionsService,
 } from "./modules/platform/subscription/index.js";
+import { SchoolAccessService } from "./modules/school/access/index.js";
 import {
   SchoolDataScopeRepository,
   SchoolDataScopeService,
@@ -337,6 +342,9 @@ const databaseConfig = loadDatabaseConfig();
     PasswordHasher,
     { provide: APP_GUARD, useClass: AuthenticatedGuard },
     { provide: APP_GUARD, useClass: PermissionGuard },
+    { provide: APP_GUARD, useClass: SchoolAccessGuard },
+    { provide: SCHOOL_ACCESS_POLICY, useExisting: SchoolAccessService },
+    SchoolAccessService,
     AuthContextService,
     { provide: AUTH_CONTEXT_LOADER, useExisting: AuthContextService },
     { provide: ACCESS_TOKEN_VERIFIER, useExisting: AccessTokenSigner },
