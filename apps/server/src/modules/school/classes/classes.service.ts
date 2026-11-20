@@ -6,7 +6,7 @@ import {
 import {
   administrativeClassListSchema,
   type ClassCalendarQuery,
-  type ClassListQuery,
+  type ClassWorkspaceListQuery,
 } from "@smart-sport/contracts";
 import { calculateGrade, type SchoolStage } from "@smart-sport/domain";
 import { ApiException } from "../../../api-response.js";
@@ -49,7 +49,7 @@ export class ClassesService {
   }
   async list(
     schoolId: string,
-    query: ClassListQuery,
+    query: ClassWorkspaceListQuery,
     actor: IdentityContext,
     id?: string,
   ) {
@@ -71,6 +71,33 @@ export class ClassesService {
           query,
         );
         const school = await this.tenants.forSchool(scope.schoolId);
+        if (query.collegeId || query.majorId) {
+          const selection = scope.selection;
+          const whole =
+            selection.grades === undefined &&
+            selection.collegeIds === undefined &&
+            selection.classIds === undefined;
+          const candidates = await this.repository.structure(
+            school,
+            scope,
+            "view",
+            whole,
+          );
+          if (
+            (query.collegeId &&
+              !candidates.colleges.some(
+                (c) => c.id === query.collegeId?.toLowerCase(),
+              )) ||
+            (query.majorId &&
+              !candidates.majors.some(
+                (m) =>
+                  m.id === query.majorId?.toLowerCase() &&
+                  (!query.collegeId ||
+                    m.collegeId === query.collegeId.toLowerCase()),
+              ))
+          )
+            throw new ApiException(90004);
+        }
         const result = await this.repository.list(
           school,
           scope,

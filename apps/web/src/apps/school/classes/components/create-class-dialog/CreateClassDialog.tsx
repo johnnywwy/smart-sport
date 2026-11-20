@@ -23,6 +23,7 @@ export function CreateClassDialog({
       <CreateClassForm
         scopeKey={JSON.stringify(scope)}
         grades={candidates.data.grades}
+        structure={candidates.data}
         disabled={
           candidates.isError ||
           candidates.isFetching ||
@@ -33,7 +34,7 @@ export function CreateClassDialog({
               notice: {
                 message: candidates.isError
                   ? "可新增年级校验失败，草稿已保留，请重新校验。"
-                  : "当前没有可新增的年级，可能已撤权或学校服务不可写。",
+                  : "当前没有可新增的班级范围。请检查权限、学校服务及大学院系专业配置。",
                 retry: () => void candidates.refetch(),
               },
             }

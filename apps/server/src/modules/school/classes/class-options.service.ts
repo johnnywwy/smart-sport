@@ -5,7 +5,9 @@ import {
 } from "@nestjs/common";
 import {
   type ClassOptionsQuery,
+  type ClassWorkspaceOptions,
   classOptionsSchema,
+  classWorkspaceOptionsSchema,
 } from "@smart-sport/contracts";
 import { calculateGrade, type SchoolStage } from "@smart-sport/domain";
 import { ApiException } from "../../../api-response.js";
@@ -39,6 +41,26 @@ export class ClassOptionsService {
     query: ClassOptionsQuery,
     actor: IdentityContext,
   ) {
+    const data = await this.resolveOptions(schoolId, query, actor, false);
+    return classOptionsSchema.parse({
+      grades: data.grades,
+      canCreate: data.canCreate,
+    });
+  }
+  /** 班级专用的院系候选，不借院系维护权限或查看范围扩大新增范围。 */
+  workspaceOptions(
+    schoolId: string,
+    query: ClassOptionsQuery,
+    actor: IdentityContext,
+  ) {
+    return this.resolveOptions(schoolId, query, actor, true);
+  }
+  private async resolveOptions(
+    schoolId: string,
+    query: ClassOptionsQuery,
+    actor: IdentityContext,
+    university: boolean,
+  ) {
     for (let attempt = 0; attempt < 3; attempt++) {
       const { context: fresh, revision } = await this.contexts.loadSnapshot(
         actor.identityId,
@@ -57,8 +79,13 @@ export class ClassOptionsService {
           query,
         );
         const school = await this.tenants.forSchool(scope.schoolId);
-        const grades = await this.grades(school, scope, query.action);
-        let canCreate = query.action === "create" && grades.length > 0;
+        const data = await this.candidates(
+          school,
+          scope,
+          query.action,
+          university,
+        );
+        let canCreate = query.action === "create" && data.canCreate;
         if (query.action === "view") {
           try {
             const creation = await this.scopes.resolve(
@@ -67,8 +94,9 @@ export class ClassOptionsService {
               schoolId,
               query,
             );
-            canCreate =
-              (await this.grades(school, creation, "create")).length > 0;
+            canCreate = (
+              await this.candidates(school, creation, "create", university)
+            ).canCreate;
           } catch (error) {
             if (
               !(error instanceof ApiException) ||
@@ -78,17 +106,74 @@ export class ClassOptionsService {
           }
         }
         if (await this.contexts.isCurrent(revision))
-          return classOptionsSchema.parse({ grades, canCreate });
+          return classWorkspaceOptionsSchema.parse({ ...data, canCreate });
       } catch (error) {
         if (await this.contexts.isCurrent(revision)) throw error;
       }
     }
     throw new ServiceUnavailableException("班级候选权限正在变更，请重试");
   }
+  private async candidates(
+    school: SchoolDatabase,
+    scope: SchoolRowScope,
+    action: "view" | "create",
+    university: boolean,
+  ): Promise<ClassWorkspaceOptions> {
+    const selection = scope.selection;
+    const whole =
+      selection.grades === undefined &&
+      selection.collegeIds === undefined &&
+      selection.classIds === undefined;
+    const grades = await this.grades(school, scope, action, university);
+    const hasUniversityGrade = grades.some(
+      (g) => g.stage === 4 && selection.grades?.includes(g.code),
+    );
+    const structure = university
+      ? await this.repository.structure(
+          school,
+          scope,
+          action,
+          whole || (action === "create" && hasUniversityGrade),
+        )
+      : { colleges: [], majors: [] };
+    const colleges = structure.colleges.map((c) => ({
+      ...c,
+      gradeCodes: grades
+        .filter(
+          (g) =>
+            g.stage === 4 &&
+            (action === "view" ||
+              whole ||
+              selection.grades?.includes(g.code) ||
+              selection.collegeIds?.includes(c.id)),
+        )
+        .map((g) => g.code),
+    }));
+    const usableGrades =
+      action === "create"
+        ? grades.filter(
+            (g) =>
+              g.stage !== 4 ||
+              colleges.some(
+                (c) =>
+                  c.gradeCodes.includes(g.code) &&
+                  structure.majors.some((m) => m.collegeId === c.id),
+              ),
+          )
+        : grades;
+    return {
+      isUniversity: !!scope.stageYears["4"],
+      grades: usableGrades,
+      colleges,
+      majors: structure.majors,
+      canCreate: action === "create" && usableGrades.length > 0,
+    };
+  }
   private async grades(
     school: SchoolDatabase,
     scope: SchoolRowScope,
     action: "view" | "create",
+    university = false,
   ) {
     if (action === "create" && !this.mutations.supports(school)) return [];
     const selection = scope.selection;
@@ -103,7 +188,8 @@ export class ClassOptionsService {
         : [];
     return Object.entries(scope.stageYears).flatMap(([key, years]) => {
       const stage = Number(key) as SchoolStage;
-      if (!years || (action === "create" && stage === 4)) return [];
+      if (!years || (action === "create" && stage === 4 && !university))
+        return [];
       return Array.from({ length: years }, (_, index) => {
         const entryYear = scope.academicStartYear - index;
         if (entryYear < 1 || entryYear > 9998) return [];
@@ -117,6 +203,12 @@ export class ClassOptionsService {
           grade.code === null ||
           (!whole &&
             !selection.grades?.includes(grade.code) &&
+            !(
+              action === "create" &&
+              stage === 4 &&
+              university &&
+              selection.collegeIds?.length
+            ) &&
             !rows.some(
               (row) => row.stage === stage && row.entryYear === entryYear,
             ))

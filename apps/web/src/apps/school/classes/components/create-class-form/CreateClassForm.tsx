@@ -1,12 +1,22 @@
-import { Button, Input, Label, TextField } from "@heroui/react";
-import type { ClassGradeOption, CreateClass } from "@smart-sport/contracts";
+import { Button } from "@heroui/react";
+import type {
+  ClassGradeOption,
+  ClassWorkspaceOptions,
+  CreateClass,
+} from "@smart-sport/contracts";
+import { useState } from "react";
 import { FormDialog } from "../../../../../shared/components/form-dialog/FormDialog";
 import type { FormSubmissionContext } from "../../../../../shared/components/schema-form/types";
 import { classCreateSchema } from "../../class-state";
+import {
+  ClassCreateContext,
+  type ClassSelection,
+} from "../class-create-context/ClassCreateContext";
 import "./CreateClassForm.css";
 export function CreateClassForm({
   scopeKey,
   grades,
+  structure,
   disabled,
   onClose,
   onSubmit,
@@ -14,6 +24,7 @@ export function CreateClassForm({
 }: {
   scopeKey: string;
   grades: readonly ClassGradeOption[];
+  structure?: Pick<ClassWorkspaceOptions, "colleges" | "majors">;
   disabled: boolean;
   notice?: { message: string; retry: () => void };
   onClose: () => void;
@@ -22,7 +33,20 @@ export function CreateClassForm({
     context: FormSubmissionContext,
   ) => Promise<void>;
 }) {
-  const initialValues = { grade: "", classNo: 1, name: "", kind: "行政班" };
+  const [selection, setSelection] = useState<ClassSelection>({
+    grade: "",
+    collegeId: "",
+  });
+  const university =
+    grades.find((g) => g.code === selection.grade)?.stage === 4;
+  const initialValues = {
+    grade: "",
+    classNo: 1,
+    name: "",
+    kind: "行政班",
+    collegeId: "",
+    majorId: "",
+  };
   return (
     <FormDialog
       isOpen
@@ -32,7 +56,7 @@ export function CreateClassForm({
         if (!open) onClose();
       }}
       dialogClassName="create-class-form"
-      schema={classCreateSchema(grades)}
+      schema={classCreateSchema(grades, structure)}
       disabled={disabled}
       initialValues={initialValues}
       beforeFields={
@@ -51,16 +75,42 @@ export function CreateClassForm({
           name: "grade",
           label: "年级",
           type: "select",
-          options: grades
-            .filter((g) => g.stage !== 4)
-            .map((g) => ({ value: g.code, label: g.name })),
+          options: grades.map((g) => ({ value: g.code, label: g.name })),
           validationMessage: "请选择可新增的年级",
         },
+        ...(university && structure
+          ? [
+              {
+                name: "collegeId",
+                label: "学院",
+                type: "select" as const,
+                options: structure.colleges
+                  .filter((c) => c.gradeCodes.includes(Number(selection.grade)))
+                  .map((c) => ({ value: c.id, label: c.name })),
+                placeholder: "请选择学院",
+                validationMessage: "请选择当前年级可新增的学院",
+              },
+              {
+                name: "majorId",
+                label: "专业",
+                type: "select" as const,
+                options: structure.majors
+                  .filter((m) => m.collegeId === selection.collegeId)
+                  .map((m) => ({ value: m.id, label: m.name })),
+                placeholder: selection.collegeId
+                  ? "请选择专业"
+                  : "请先选择学院",
+                validationMessage: "请选择所选学院下的专业",
+              },
+            ]
+          : []),
         {
           name: "classNo",
           label: "班号",
           type: "number",
-          description: "同一学段、入学年份内的班号不能重复。",
+          description: university
+            ? "同一专业、入学年份内的班号不能重复。"
+            : "同一学段、入学年份内的班号不能重复。",
           validationMessage: "请填写有效的正整数班号",
         },
         {
@@ -76,17 +126,12 @@ export function CreateClassForm({
       onSubmit={onSubmit}
       rule="班主任和体育教师可以之后在教师管理中安排，当前尚未开放调整。"
     >
-      {({ values }) => (
-        <TextField
-          className="create-class-entry-year"
-          value={String(
-            grades.find((g) => g.code === values.grade)?.entryYear ?? "",
-          )}
-          isReadOnly
-        >
-          <Label>入学年份</Label>
-          <Input placeholder="选择年级后自动计算" />
-        </TextField>
+      {(state) => (
+        <ClassCreateContext
+          state={state}
+          grades={grades}
+          onSelection={setSelection}
+        />
       )}
     </FormDialog>
   );

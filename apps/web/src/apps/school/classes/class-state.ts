@@ -1,6 +1,7 @@
 import {
   type AdministrativeClass,
   type ClassGradeOption,
+  type ClassWorkspaceOptions,
   createClassSchema,
   updateClassSchema,
 } from "@smart-sport/contracts";
@@ -53,15 +54,39 @@ export function classEditSchema(row: AdministrativeClass) {
 }
 
 /** 年级选择只映射服务端候选，入学年份与学段不信任表单传值。 */
-export function classCreateSchema(grades: readonly ClassGradeOption[]) {
+export function classCreateSchema(
+  grades: readonly ClassGradeOption[],
+  structure?: Pick<ClassWorkspaceOptions, "colleges" | "majors">,
+) {
   return {
     safeParse(input: unknown) {
       const values = (
         typeof input === "object" && input !== null ? input : {}
       ) as Record<string, unknown>;
       const grade = grades.find(
-        (item) => item.code === values.grade && item.stage !== 4,
+        (item) =>
+          item.code === values.grade && (item.stage !== 4 || !!structure),
       );
+      if (grade?.stage === 4 && structure) {
+        const college = structure.colleges.find(
+          (c) => c.id === values.collegeId && c.gradeCodes.includes(grade.code),
+        );
+        const major = structure.majors.find(
+          (m) => m.id === values.majorId && m.collegeId === college?.id,
+        );
+        if (!college || !major)
+          return {
+            success: false as const,
+            error: {
+              issues: [
+                {
+                  path: [!college ? "collegeId" : "majorId"],
+                  message: "请选择当前年级可新增的学院及其专业",
+                },
+              ],
+            },
+          };
+      }
       const result = createClassSchema.safeParse({
         stage: grade?.stage,
         entryYear: grade?.entryYear,
@@ -70,8 +95,8 @@ export function classCreateSchema(grades: readonly ClassGradeOption[]) {
           typeof values.name === "string" && !values.name.trim()
             ? null
             : values.name,
-        collegeId: null,
-        majorId: null,
+        collegeId: grade?.stage === 4 ? values.collegeId : null,
+        majorId: grade?.stage === 4 ? values.majorId : null,
         status: 1,
       });
       if (result.success) return result;

@@ -4,10 +4,11 @@ import {
   type ClassCalendarQuery,
   type CreateClass,
   classCalendarQuerySchema,
-  classListQuerySchema,
   classMutationResultSchema,
   classOptionsQuerySchema,
   classOptionsSchema,
+  classWorkspaceListQuerySchema,
+  classWorkspaceOptionsSchema,
   createClassSchema,
   deleteClassSchema,
   type UpdateClass,
@@ -31,12 +32,14 @@ function path(scope: ClassScope, id?: string) {
 }
 const defaults = { retry: false, staleTime: 0, refetchOnWindowFocus: true };
 export const classesOptions = (scope: ClassScope, query: TableQuery) => {
-  const input = classListQuerySchema.parse({
+  const input = classWorkspaceListQuerySchema.parse({
     ...scope.period,
     page: query.page,
     pageSize: query.pageSize,
     keyword: query.keyword,
     ...(query.filters.grade ? { grade: query.filters.grade } : {}),
+    ...(query.filters.collegeId ? { collegeId: query.filters.collegeId } : {}),
+    ...(query.filters.majorId ? { majorId: query.filters.majorId } : {}),
   });
   return queryOptions({
     ...defaults,
@@ -90,7 +93,12 @@ export async function refreshClasses(client: QueryClient, scope: ClassScope) {
     queryKey: classKey(scope),
     refetchType: "none",
   });
-  await client.invalidateQueries({ queryKey: [...classKey(scope), "list"] });
+  await Promise.all([
+    client.invalidateQueries({ queryKey: [...classKey(scope), "list"] }),
+    client.invalidateQueries({
+      queryKey: [...classKey(scope), "workspace-options"],
+    }),
+  ]);
 }
 
 export const classCandidatesOptions = (
@@ -105,6 +113,22 @@ export const classCandidatesOptions = (
       apiClient.request(
         `/api/v1/schools/${scope.schoolId}/classes/options?${new URLSearchParams(query)}`,
         classOptionsSchema,
+        { signal, notify: false },
+      ),
+  });
+};
+export const classWorkspaceCandidatesOptions = (
+  scope: ClassScope,
+  action: "view" | "create",
+) => {
+  const query = classOptionsQuerySchema.parse({ ...scope.period, action });
+  return queryOptions({
+    ...defaults,
+    queryKey: [...classKey(scope), "workspace-options", action],
+    queryFn: ({ signal }) =>
+      apiClient.request(
+        `/api/v1/schools/${scope.schoolId}/classes/workspace-options?${new URLSearchParams(query)}`,
+        classWorkspaceOptionsSchema,
         { signal, notify: false },
       ),
   });

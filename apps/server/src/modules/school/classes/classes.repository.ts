@@ -1,14 +1,16 @@
 import { Injectable } from "@nestjs/common";
-import type { ClassListQuery } from "@smart-sport/contracts";
+import type { ClassWorkspaceListQuery } from "@smart-sport/contracts";
 import { calculateGrade, type SchoolStage } from "@smart-sport/domain";
 import {
   and,
   asc,
   count,
   eq,
+  exists,
   ilike,
   inArray,
   isNull,
+  or,
   type SQL,
   sql,
 } from "drizzle-orm";
@@ -20,6 +22,87 @@ import {
 
 @Injectable()
 export class ClassesRepository {
+  /** 候选沿用班级动作范围，不要求额外拥有院系维护权限。 */
+  async structure(
+    school: SchoolDatabase,
+    scope: SchoolRowScope,
+    action: "view" | "create",
+    allColleges: boolean,
+  ) {
+    const { db, t } = school;
+    if (!scope.stageYears["4"]) return { colleges: [], majors: [] };
+    const explicit = scope.selection.collegeIds;
+    const explicitCollege = explicit?.length
+      ? inArray(t.colleges.id, explicit)
+      : sql`false`;
+    const colleges = await db
+      .select({
+        id: t.colleges.id,
+        name: t.colleges.name,
+      })
+      .from(t.colleges)
+      .where(
+        and(
+          isNull(t.colleges.deletedAt),
+          or(
+            allColleges ? sql`true` : undefined,
+            explicitCollege,
+            action === "view"
+              ? exists(
+                  db
+                    .select({ id: t.classes.id })
+                    .from(t.classes)
+                    .where(
+                      and(
+                        classScopeFilter(school, scope),
+                        eq(t.classes.collegeId, t.colleges.id),
+                      ),
+                    ),
+                )
+              : undefined,
+          ),
+        ),
+      )
+      .orderBy(asc(t.colleges.sort), asc(t.colleges.name), asc(t.colleges.id));
+    const majors = colleges.length
+      ? await db
+          .select({
+            id: t.majors.id,
+            name: t.majors.name,
+            collegeId: t.majors.collegeId,
+          })
+          .from(t.majors)
+          .where(
+            and(
+              isNull(t.majors.deletedAt),
+              inArray(
+                t.majors.collegeId,
+                colleges.map((c) => c.id),
+              ),
+              action === "view" && !allColleges
+                ? or(
+                    explicit?.length
+                      ? inArray(t.majors.collegeId, explicit)
+                      : undefined,
+                    exists(
+                      db
+                        .select({ id: t.classes.id })
+                        .from(t.classes)
+                        .where(
+                          and(
+                            classScopeFilter(school, scope),
+                            eq(t.classes.majorId, t.majors.id),
+                          ),
+                        ),
+                    ),
+                  )
+                : undefined,
+            ),
+          )
+          .orderBy(asc(t.majors.name), asc(t.majors.id))
+      : [];
+    return { colleges, majors };
+  }
   /** SQL显示名与领域年级函数使用相同学制；关键字包含字面量匹配，不解释通配符。 */
   private displayName(school: SchoolDatabase, scope: SchoolRowScope) {
     const c = school.t.classes;
@@ -55,7 +138,7 @@ export class ClassesRepository {
   async list(
     school: SchoolDatabase,
     scope: SchoolRowScope,
-    query: ClassListQuery,
+    query: ClassWorkspaceListQuery,
     id?: string,
   ) {
     const { db, t } = school;
@@ -65,6 +148,10 @@ export class ClassesRepository {
       inArray(c.stage, Object.keys(scope.stageYears).map(Number)),
       id ? eq(c.id, id) : undefined,
       query.stage ? eq(c.stage, query.stage) : undefined,
+      query.collegeId
+        ? eq(c.collegeId, query.collegeId.toLowerCase())
+        : undefined,
+      query.majorId ? eq(c.majorId, query.majorId.toLowerCase()) : undefined,
       query.grade
         ? query.grade % 10 >
           (scope.stageYears[String(Math.floor(query.grade / 10))] ?? 0)

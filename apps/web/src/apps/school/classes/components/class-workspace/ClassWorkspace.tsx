@@ -41,6 +41,8 @@ export function ClassWorkspace({
         headingAccessory={schoolPicker}
         onOpen={setTarget}
         grades={data.candidates.isSuccess ? data.candidates.data.grades : []}
+        isUniversity={data.candidates.data?.isUniversity ?? false}
+        structure={data.candidates.isSuccess ? data.candidates.data : undefined}
         canCreate={data.candidates.isSuccess && data.candidates.data.canCreate}
         onCreate={() => setCreating(true)}
         status={{
@@ -50,7 +52,7 @@ export function ClassWorkspace({
         }}
       />
       <p className="classes-note">
-        当前展示行政班；大学新增、教学班、任课调整及导入导出暂未开放。
+        当前展示行政班；教学班、任课调整及导入导出暂未开放。
       </p>
       {data.candidates.isError && (
         <div className="classes-state" role="alert">

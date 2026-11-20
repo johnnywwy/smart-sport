@@ -1,3 +1,4 @@
+import { classWorkspaceOptionsExample } from "@smart-sport/contracts";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it } from "vitest";
 import { TableRowActions } from "../../../../../shared/components/data-table/components/table-row-actions/TableRowActions";
@@ -30,6 +31,22 @@ it("保留设计稿列和标题旁学校，未就绪操作不伪造入口", () =
   expect(markup).toMatch(/maxlength="100"/i);
   for (const name of ["新增班级", ">导入<", ">导出<", ">院系专业<"])
     expect(markup).not.toContain(name);
+});
+it("大学空列表仍有院系专业列和联动筛选，不因本页数据而丢列", () => {
+  const markup = renderToStaticMarkup(
+    <ClassList
+      scopeKey="大学"
+      isUniversity
+      structure={classWorkspaceOptionsExample}
+      data={{ items: [], total: 0, page: 1, pageSize: 20 }}
+      query={initialClassQuery()}
+      onQueryChange={() => {}}
+      onOpen={() => {}}
+    />,
+  );
+  for (const text of ["院系 / 专业", "全部年级", "全部学院", "全部专业"])
+    expect(markup).toContain(text);
+  expect(markup).not.toContain("新增班级");
 });
 it("行操作按服务端allowedActions显示，只读仍可查看详情", () => {
   const props = {

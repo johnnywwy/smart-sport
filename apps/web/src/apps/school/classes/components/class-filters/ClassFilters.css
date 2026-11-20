@@ -1,0 +1,7 @@
+.class-filters {
+  flex-wrap: wrap;
+}
+.class-filters .data-table-filter {
+  min-width: 100px;
+  max-width: 180px;
+}

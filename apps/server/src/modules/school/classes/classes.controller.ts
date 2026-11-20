@@ -13,16 +13,17 @@ import {
   administrativeClassListSchema,
   administrativeClassSchema,
   type ClassCalendarQuery,
-  type ClassListQuery,
   type ClassOptionsQuery,
+  type ClassWorkspaceListQuery,
   type CreateClass,
   classCalendarQuerySchema,
-  classListQuerySchema,
   classMutationResultSchema,
   classOptionsQuerySchema,
   classOptionsSchema,
   classParamsSchema,
   classSchoolParamsSchema,
+  classWorkspaceListQuerySchema,
+  classWorkspaceOptionsSchema,
   createClassSchema,
   type DeleteClass,
   deleteClassSchema,
@@ -64,7 +65,8 @@ export class ClassesController {
   )
   list(
     @ZodRequest("params", classSchoolParamsSchema) params: { schoolId: string },
-    @ZodRequest("query", classListQuerySchema) query: ClassListQuery,
+    @ZodRequest("query", classWorkspaceListQuerySchema)
+    query: ClassWorkspaceListQuery,
   ) {
     return this.service.list(
       params.schoolId,
@@ -84,6 +86,23 @@ export class ClassesController {
     @ZodRequest("query", classOptionsQuerySchema) query: ClassOptionsQuery,
   ) {
     return this.candidates.options(params.schoolId, query, this.actor());
+  }
+  @Get("workspace-options")
+  @RequireAnyPermissions("school:class:view", "school:class:create")
+  @ApiZodResponse(
+    200,
+    successResponseSchema(classWorkspaceOptionsSchema),
+    "行政班年级与院系候选",
+  )
+  workspaceOptions(
+    @ZodRequest("params", classSchoolParamsSchema) params: { schoolId: string },
+    @ZodRequest("query", classOptionsQuerySchema) query: ClassOptionsQuery,
+  ) {
+    return this.candidates.workspaceOptions(
+      params.schoolId,
+      query,
+      this.actor(),
+    );
   }
   @Get(":id")
   @RequirePermissions("school:class:view")

@@ -5,8 +5,8 @@ import type { FormSubmissionContext } from "../../../../shared/components/schema
 import { useApiEvents } from "../../../../shared/stores/api-events";
 import {
   type ClassScope,
-  classCandidatesOptions,
   classesOptions,
+  classWorkspaceCandidatesOptions,
   createClass,
   refreshClasses,
   removeClass,
@@ -15,7 +15,7 @@ import {
 
 export function useClasses(scope: ClassScope, query: TableQuery) {
   const items = useQuery(classesOptions(scope, query));
-  const candidates = useQuery(classCandidatesOptions(scope, "view"));
+  const candidates = useQuery(classWorkspaceCandidatesOptions(scope, "view"));
   const client = useQueryClient();
   const refresh = () => refreshClasses(client, scope);
   return {

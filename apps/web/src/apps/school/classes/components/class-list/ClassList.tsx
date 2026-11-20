@@ -1,9 +1,11 @@
 import type {
   AdministrativeClass,
   ClassGradeOption,
+  ClassWorkspaceOptions,
 } from "@smart-sport/contracts";
 import { DataTable } from "../../../../../shared/components/data-table/DataTable";
 import type { DataTableProps } from "../../../../../shared/components/data-table/types";
+import { ClassFilters } from "../class-filters/ClassFilters";
 import { ClassTeachers } from "../class-teachers/ClassTeachers";
 import "./ClassList.css";
 export type ClassTarget = { id: string; mode: "view" | "update" | "delete" };
@@ -12,12 +14,16 @@ export function ClassList({
   headingAccessory,
   onOpen,
   grades = [],
+  structure,
+  isUniversity = false,
   canCreate = false,
   onCreate = () => {},
   ...table
 }: Omit<DataTableProps<AdministrativeClass>, "config"> & {
   onOpen: (target: ClassTarget) => void;
   grades?: readonly ClassGradeOption[];
+  structure?: ClassWorkspaceOptions | undefined;
+  isUniversity?: boolean;
   canCreate?: boolean;
   onCreate?: () => void;
 }) {
@@ -25,7 +31,20 @@ export function ClassList({
     <div className="class-list">
       <DataTable
         {...table}
-        scopeKey={`${scopeKey}:${table.data.items.some((row) => row.stage === 4) ? "university" : "school"}`}
+        scopeKey={`${scopeKey}:${isUniversity ? "university" : "school"}`}
+        {...(isUniversity && structure
+          ? {
+              filterBar: (
+                <ClassFilters
+                  key={JSON.stringify(table.query)}
+                  query={table.query}
+                  candidates={structure}
+                  disabled={!!table.status?.loading}
+                  onChange={table.onQueryChange}
+                />
+              ),
+            }
+          : {})}
         {...(headingAccessory ? { headingAccessory } : {})}
         config={{
           title: "班级管理",
@@ -96,7 +115,7 @@ export function ClassList({
               label: "学生数",
               render: (row) => row.studentCount,
             },
-            ...(table.data.items.some((row) => row.stage === 4)
+            ...(isUniversity || table.data.items.some((row) => row.stage === 4)
               ? [
                   {
                     id: "major",

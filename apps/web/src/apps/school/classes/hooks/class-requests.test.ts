@@ -16,6 +16,7 @@ import {
   classCandidatesOptions,
   classesOptions,
   classOptions,
+  classWorkspaceCandidatesOptions,
   createClass,
   refreshClasses,
   removeClass,
@@ -32,6 +33,43 @@ const scope: ClassScope = {
 };
 beforeEach(() => {
   request.mockReset();
+});
+it("院系专业筛选传入真实列表；工作区候选按身份学校日历与动作隔离", async () => {
+  const query = {
+    ...initialClassQuery(),
+    filters: {
+      collegeId: administrativeClassExample.id,
+      majorId: classQueryExample.semesterId,
+    },
+  };
+  const client = new QueryClient();
+  request.mockResolvedValue({ items: [], total: 0, page: 1, pageSize: 20 });
+  await client.fetchQuery(classesOptions(scope, query));
+  const url = new URL(request.mock.calls[0]?.[0], "http://localhost");
+  expect(url.searchParams.get("collegeId")).toBe(query.filters.collegeId);
+  expect(url.searchParams.get("majorId")).toBe(query.filters.majorId);
+  expect(classesOptions(scope, query).queryKey).not.toEqual(
+    classesOptions(scope, initialClassQuery()).queryKey,
+  );
+  for (const other of [
+    { ...scope, identityId: "other" },
+    { ...scope, schoolId: "other" },
+    {
+      ...scope,
+      period: { ...scope.period, semesterId: administrativeClassExample.id },
+    },
+  ])
+    expect(
+      classWorkspaceCandidatesOptions(other, "create").queryKey,
+    ).not.toEqual(classWorkspaceCandidatesOptions(scope, "create").queryKey);
+  expect(classWorkspaceCandidatesOptions(scope, "view").queryKey).not.toEqual(
+    classWorkspaceCandidatesOptions(scope, "create").queryKey,
+  );
+  request.mockResolvedValue({});
+  await client.fetchQuery(classWorkspaceCandidatesOptions(scope, "create"));
+  expect(request.mock.calls[1]?.[0]).toContain("classes/workspace-options?");
+  expect(request.mock.calls[1]?.[0]).toContain("action=create");
+  client.clear();
 });
 it("缓存隔离身份、学校、学年、学期和查询；没有跨范围占位数据", async () => {
   const query = initialClassQuery(),

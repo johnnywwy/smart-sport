@@ -1,3 +1,4 @@
+import { classWorkspaceOptionsExample } from "@smart-sport/contracts";
 import { expect, it } from "vitest";
 import { row } from "./__tests__/fixtures";
 import {
@@ -127,5 +128,48 @@ it("空名称使用默认班名，候选清空或大学候选不能绕过本期�
     classCreateSchema([
       { code: 41, name: "大一", stage: 4, entryYear: 2026 },
     ]).safeParse({ grade: 41, classNo: 1 }).success,
+  ).toBe(false);
+});
+it("大学新增绑定候选年级学院专业，不接受跨学院或拼接越权组合", () => {
+  const structure = classWorkspaceOptionsExample;
+  const college = structure.colleges[0],
+    major = structure.majors[0];
+  if (!college || !major) throw new Error("缺少院系候选");
+  const schema = classCreateSchema(structure.grades, structure);
+  const values = {
+    grade: 41,
+    collegeId: college.id,
+    majorId: major.id,
+    classNo: 1,
+    name: "",
+    entryYear: 2000,
+    stage: 1,
+  };
+  const parsed = schema.safeParse(values);
+  expect(parsed.success && parsed.data).toMatchObject({
+    stage: 4,
+    entryYear: 2026,
+    collegeId: college.id,
+    majorId: major.id,
+    name: null,
+  });
+  for (const extra of [
+    { collegeId: row.id },
+    { majorId: row.id },
+    { grade: 42 },
+    { majorId: "" },
+  ])
+    expect(schema.safeParse({ ...values, ...extra }).success).toBe(false);
+  expect(
+    classCreateSchema(structure.grades, {
+      ...structure,
+      colleges: [{ ...college, gradeCodes: [42] }],
+    }).safeParse(values).success,
+  ).toBe(false);
+  expect(
+    classCreateSchema(structure.grades, {
+      ...structure,
+      majors: [{ ...major, collegeId: row.id }],
+    }).safeParse(values).success,
   ).toBe(false);
 });
