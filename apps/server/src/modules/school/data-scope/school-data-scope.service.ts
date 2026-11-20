@@ -124,12 +124,49 @@ export class SchoolDataScopeService {
     }
     throw new ServiceUnavailableException("数据范围正在变更，请重试");
   }
+  /** 院系结构不随学年变化；只按明确负责学院过滤，不把任教班级扩大为学院管理范围。 */
+  async resolveStructure(
+    identityId: string,
+    permission: DeclaredPermissionCode,
+    schoolId: string,
+  ): Promise<Pick<SchoolRowScope, "schoolId" | "stageYears" | "selection">> {
+    if (!idSchema.safeParse(schoolId).success) throw new ApiException(90004);
+    schoolId = schoolId.toLowerCase();
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const { context: actor, revision } =
+        await this.contexts.loadSnapshot(identityId);
+      const option = actor.permissions.get(permission);
+      if (!option || !permission.startsWith("school:college:"))
+        throw new ApiException(11101);
+      const own =
+        actor.orgType === "school" &&
+        ["school", "teacher"].includes(actor.identityType) &&
+        actor.orgId === schoolId;
+      if (!own) {
+        if (!["company", "bureau"].includes(actor.identityType))
+          throw new ApiException(90004);
+        await this.scopes.requireSchool(identityId, permission, schoolId);
+      }
+      await this.subscriptions.requireAccess(schoolId, permission, actor);
+      const school = await this.tenants.forSchool(schoolId);
+      const profile = await this.repository.profile(schoolId);
+      if (!profile) throw new ApiException(90004);
+      const stageYears = schoolStageYearsSchema.parse(profile.stageYears);
+      if (!stageYears["4"]) throw new ApiException(90004);
+      const { selection } = own
+        ? await this.ownScope(actor, option, school, stageYears)
+        : { selection: { kind: "school" as const, schoolId } };
+      if (await this.contexts.isCurrent(revision))
+        return { schoolId, stageYears, selection };
+    }
+    throw new ServiceUnavailableException("院系访问范围正在变更，请重试");
+  }
   private async ownScope(
     actor: IdentityContext,
     option: DataScopeOption,
     school: SchoolDatabase,
     stageYears: ReturnType<typeof schoolStageYearsSchema.parse>,
-    calendar: SchoolCalendar,
+    calendar?: SchoolCalendar,
   ) {
     const schoolId = school.schoolId;
     const selections = await this.repository.selections(
@@ -139,7 +176,7 @@ export class SchoolDataScopeService {
       option === "dept_and_below",
     );
     const teaching =
-      actor.identityType === "teacher" && option === "personal"
+      actor.identityType === "teacher" && option === "personal" && calendar
         ? await this.repository.teaching(
             school,
             actor.identityId,

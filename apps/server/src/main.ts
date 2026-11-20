@@ -208,6 +208,14 @@ import {
   ClassWriteGuard,
 } from "./modules/school/classes/index.js";
 import {
+  CollegeMutationsService,
+  CollegesController,
+  CollegesRepository,
+  CollegesService,
+  CollegeWriteGuard,
+  MajorsController,
+} from "./modules/school/colleges/index.js";
+import {
   SchoolDataScopeRepository,
   SchoolDataScopeService,
 } from "./modules/school/data-scope/index.js";
@@ -248,6 +256,8 @@ const databaseConfig = loadDatabaseConfig();
     }),
   ],
   controllers: [
+    CollegesController,
+    MajorsController,
     ClassesController,
     OnboardingController,
     TasksController,
@@ -357,6 +367,10 @@ const databaseConfig = loadDatabaseConfig();
     SchoolAccessService,
     ClassMutationsRepository,
     ClassMutationsService,
+    CollegesService,
+    CollegesRepository,
+    CollegeMutationsService,
+    CollegeWriteGuard,
     ClassWriteGuard,
     ClassesRepository,
     ClassesService,

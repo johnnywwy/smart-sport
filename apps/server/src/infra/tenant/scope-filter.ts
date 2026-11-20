@@ -178,3 +178,48 @@ export function teachingClassScopeFilter(
     ),
   ) as SQL;
 }
+
+/** 院系仅按全校或明确学院范围过滤；年级和任课班级不扩大成整院管理权限。 */
+export type SchoolStructureScope = Pick<
+  SchoolRowScope,
+  "schoolId" | "stageYears" | "selection"
+>;
+export function collegeScopeFilter(
+  school: SchoolDatabase,
+  scope: SchoolStructureScope,
+): SQL {
+  const c = school.t.colleges;
+  if (
+    scope.schoolId !== school.schoolId ||
+    scope.selection.schoolId !== school.schoolId
+  )
+    return sql`false`;
+  return and(
+    isNull(c.deletedAt),
+    wholeSchool(scope.selection)
+      ? sql`true`
+      : scope.selection.collegeIds?.length
+        ? inArray(c.id, scope.selection.collegeIds)
+        : sql`false`,
+  ) as SQL;
+}
+export function majorScopeFilter(
+  school: SchoolDatabase,
+  scope: SchoolStructureScope,
+): SQL {
+  const m = school.t.majors;
+  return and(
+    isNull(m.deletedAt),
+    exists(
+      school.db
+        .select({ id: school.t.colleges.id })
+        .from(school.t.colleges)
+        .where(
+          and(
+            eq(school.t.colleges.id, m.collegeId),
+            collegeScopeFilter(school, scope),
+          ),
+        ),
+    ),
+  ) as SQL;
+}

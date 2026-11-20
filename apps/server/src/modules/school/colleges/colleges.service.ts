@@ -1,0 +1,141 @@
+import {
+  Inject,
+  Injectable,
+  ServiceUnavailableException,
+} from "@nestjs/common";
+import {
+  collegeListSchema,
+  type MajorListQuery,
+  majorListSchema,
+} from "@smart-sport/contracts";
+import { ApiException } from "../../../api-response.js";
+import { TenantService } from "../../../infra/tenant/index.js";
+import {
+  type IdentityContext,
+  IdentityContextService,
+} from "../../platform/identity-context/index.js";
+import { SchoolDataScopeService } from "../data-scope/index.js";
+import { type CollegeKind, CollegesRepository } from "./colleges.repository.js";
+@Injectable()
+export class CollegesService {
+  constructor(
+    @Inject(CollegesRepository) private readonly repository: CollegesRepository,
+    @Inject(TenantService) private readonly tenants: TenantService,
+    @Inject(SchoolDataScopeService)
+    private readonly scopes: SchoolDataScopeService,
+    @Inject(IdentityContextService)
+    private readonly contexts: IdentityContextService,
+  ) {}
+  /** 详情遵循同一过滤入口，不额外暴露范围外学院或专业。 */
+  async read(
+    kind: CollegeKind,
+    schoolId: string,
+    id: string,
+    actor: IdentityContext,
+  ) {
+    const result = await this.list(
+      kind,
+      schoolId,
+      { page: 1, pageSize: 1 },
+      actor,
+      id,
+    );
+    const row = result.items[0];
+    if (!row) throw new ApiException(90004);
+    return row;
+  }
+  /** 查询与每行动作分别计算范围，结束时检查撤权。 */
+  async list(
+    kind: CollegeKind,
+    schoolId: string,
+    query: MajorListQuery,
+    actor: IdentityContext,
+    id?: string,
+  ) {
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const { context: fresh, revision } = await this.contexts.loadSnapshot(
+        actor.identityId,
+        actor.client,
+      );
+      if (
+        fresh.userId !== actor.userId ||
+        fresh.tokenVersion !== actor.tokenVersion
+      )
+        throw new ApiException(10005);
+      try {
+        const scope = await this.scopes.resolveStructure(
+          actor.identityId,
+          "school:college:view",
+          schoolId,
+        );
+        const school = await this.tenants.forSchool(scope.schoolId);
+        if (
+          query.collegeId &&
+          !(await this.repository.visible(
+            school.db,
+            school,
+            scope,
+            "college",
+            query.collegeId.toLowerCase(),
+          ))
+        )
+          throw new ApiException(90004);
+        const result = await this.repository.list(
+          school,
+          scope,
+          kind,
+          {
+            ...query,
+            ...(query.collegeId
+              ? { collegeId: query.collegeId.toLowerCase() }
+              : {}),
+          },
+          id?.toLowerCase(),
+        );
+        const actions = new Map<string, Set<string>>();
+        if (result.items.length && this.repository.isLocal(school))
+          for (const action of ["update", "delete"] as const) {
+            try {
+              const s = await this.scopes.resolveStructure(
+                actor.identityId,
+                `school:college:${action}`,
+                schoolId,
+              );
+              actions.set(
+                action,
+                await this.repository.allowed(
+                  school,
+                  s,
+                  kind,
+                  result.items.map((r) => r.id),
+                ),
+              );
+            } catch (error) {
+              if (
+                !(error instanceof ApiException) ||
+                ![11101, 90004, 13001, 13002, 13003].includes(error.code)
+              )
+                throw error;
+            }
+          }
+        if (await this.contexts.isCurrent(revision))
+          return (
+            kind === "college" ? collegeListSchema : majorListSchema
+          ).parse({
+            ...result,
+            page: query.page,
+            pageSize: query.pageSize,
+            items: result.items.map((row) => ({
+              ...row,
+              allowedActions: ["update", "delete"].filter((a) =>
+                actions.get(a)?.has(row.id),
+              ),
+            })),
+          });
+      } catch (error) {
+        if (await this.contexts.isCurrent(revision)) throw error;
+      }
+    }
+    throw new ServiceUnavailableException("院系访问权限正在变更，请重试");
+  }
+}

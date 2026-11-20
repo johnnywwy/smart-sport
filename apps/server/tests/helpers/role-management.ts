@@ -193,6 +193,14 @@ import {
   ClassWriteGuard,
 } from "../../src/modules/school/classes/index.js";
 import {
+  CollegeMutationsService,
+  CollegesController,
+  CollegesRepository,
+  CollegesService,
+  CollegeWriteGuard,
+  MajorsController,
+} from "../../src/modules/school/colleges/index.js";
+import {
   SchoolDataScopeRepository,
   SchoolDataScopeService,
 } from "../../src/modules/school/data-scope/index.js";
@@ -235,6 +243,8 @@ export async function roleManagementFixture(
   const module = await Test.createTestingModule({
     imports: [ClsModule.forRoot({ global: true })],
     controllers: [
+      CollegesController,
+      MajorsController,
       ClassesController,
       OnboardingController,
       TasksController,
@@ -328,6 +338,10 @@ export async function roleManagementFixture(
       SchoolDataScopeService,
       ClassMutationsRepository,
       ClassMutationsService,
+      CollegesService,
+      CollegesRepository,
+      CollegeMutationsService,
+      CollegeWriteGuard,
       ClassWriteGuard,
       ClassesRepository,
       ClassesService,

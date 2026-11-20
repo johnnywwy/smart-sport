@@ -1,50 +1,22 @@
 import { Inject, Injectable } from "@nestjs/common";
 import type { CreateClass } from "@smart-sport/contracts";
 import { and, eq, isNull, sql } from "drizzle-orm";
-import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { DataSourceRegistry } from "../../../database/registry.js";
-import { auditWriter } from "../../../infra/audit/audit-writer.js";
 import type { SchoolDatabase } from "../../../infra/tenant/index.js";
+import {
+  type SchoolTransaction,
+  SchoolWriteRepository,
+} from "../../../infra/tenant/school-write.repository.js";
 import {
   classScopeFilter,
   type SchoolRowScope,
 } from "../../../infra/tenant/scope-filter.js";
-import { type auditLogs, schoolTenants } from "../../../schema/public.js";
 
-export type ClassTransaction = Parameters<
-  Parameters<NodePgDatabase["transaction"]>[0]
->[0];
+export type ClassTransaction = SchoolTransaction;
 @Injectable()
-export class ClassMutationsRepository {
-  constructor(
-    @Inject(DataSourceRegistry) private readonly sources: DataSourceRegistry,
-  ) {}
-  transaction<T>(run: (tx: ClassTransaction) => Promise<T>) {
-    return this.sources.get().db.transaction(run);
-  }
-  /** 与平台权限和租户登记变更共用屏障，拿锁后才重读权限和路由。 */
-  async lock(tx: ClassTransaction, schoolId: string) {
-    await tx.execute(
-      sql`SELECT version FROM public.identity_context_revision WHERE singleton=true FOR SHARE`,
-    );
-    await tx.execute(
-      sql`SELECT version FROM public.tenant_registry_revision WHERE singleton=true FOR SHARE`,
-    );
-    const row = (
-      await tx
-        .select()
-        .from(schoolTenants)
-        .where(
-          and(
-            eq(schoolTenants.schoolId, schoolId),
-            isNull(schoolTenants.deletedAt),
-          ),
-        )
-    )[0];
-    return row;
-  }
-  isLocal(school: SchoolDatabase) {
-    return school.db === this.sources.get().db;
+export class ClassMutationsRepository extends SchoolWriteRepository {
+  constructor(@Inject(DataSourceRegistry) sources: DataSourceRegistry) {
+    super(sources);
   }
   async target(
     tx: ClassTransaction,
@@ -173,8 +145,5 @@ export class ClassMutationsRepository {
           )
       ).length > 0
     );
-  }
-  audit(tx: ClassTransaction, input: typeof auditLogs.$inferInsert) {
-    return auditWriter.write(tx, input);
   }
 }
