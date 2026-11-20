@@ -13,8 +13,10 @@ import { ApiError } from "../../../../shared/errors/api-error";
 import { initialClassQuery } from "../class-state";
 import {
   type ClassScope,
+  classCandidatesOptions,
   classesOptions,
   classOptions,
+  createClass,
   refreshClasses,
   removeClass,
   saveClass,
@@ -157,5 +159,44 @@ it("删除后刷新列表但不重查当前已删除详情，避免打断成功�
   expect(client.getQueryState(detail.queryKey)?.isInvalidated).toBe(true);
   stopList();
   stopDetail();
+  client.clear();
+});
+
+it("年级筛选进入真实查询；候选按动作与日历缓存，新增带完整契约及幂等键", async () => {
+  const client = new QueryClient(),
+    query = { ...initialClassQuery(), filters: { grade: "15" } };
+  request.mockResolvedValue({ items: [], total: 0, page: 1, pageSize: 20 });
+  await client.fetchQuery(classesOptions(scope, query));
+  expect(
+    new URL(request.mock.calls[0]?.[0], "http://localhost").searchParams.get(
+      "grade",
+    ),
+  ).toBe("15");
+  expect(() =>
+    classesOptions(scope, { ...query, filters: { grade: "17" } }),
+  ).toThrow();
+  request.mockResolvedValue({ grades: [], canCreate: false });
+  await client.fetchQuery(classCandidatesOptions(scope, "view"));
+  await client.fetchQuery(classCandidatesOptions(scope, "create"));
+  expect(request.mock.calls[1]?.[0]).toContain("classes/options?");
+  expect(request.mock.calls[1]?.[0]).toContain("action=view");
+  expect(request.mock.calls[2]?.[0]).toContain("action=create");
+  expect(
+    classCandidatesOptions({ ...scope, schoolId: "other" }, "view").queryKey,
+  ).not.toEqual(classCandidatesOptions(scope, "view").queryKey);
+  const context = {
+    idempotencyKey: "new-class-key",
+    signal: new AbortController().signal,
+  };
+  request.mockResolvedValue({ id: administrativeClassExample.id, version: 0 });
+  await createClass(scope, createClassExample, context);
+  expect(request.mock.calls[3]?.[2]).toEqual({
+    method: "POST",
+    body: createClassExample,
+    ...context,
+  });
+  expect(request.mock.calls[3]?.[0]).toContain(
+    `academicYearId=${scope.period.academicYearId}`,
+  );
   client.clear();
 });

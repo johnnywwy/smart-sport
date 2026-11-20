@@ -55,3 +55,20 @@ it("行操作按服务端allowedActions显示，只读仍可查看详情", () =>
   expect(editing).toContain("编辑");
   expect(editing).not.toContain("删除");
 });
+
+it("新增入口由服务端能力控制，年级筛选显示真实名称", () => {
+  const markup = renderToStaticMarkup(
+    <ClassList
+      scopeKey="school"
+      data={{ items: [], total: 0, page: 1, pageSize: 20 }}
+      query={initialClassQuery()}
+      onQueryChange={() => {}}
+      onOpen={() => {}}
+      canCreate
+      grades={[{ code: 15, name: "五年级", stage: 1, entryYear: 2022 }]}
+    />,
+  );
+  expect(markup).toContain("新增班级");
+  expect(markup).toContain("全部年级");
+  expect(markup).not.toContain("六年级");
+});

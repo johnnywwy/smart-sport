@@ -1,6 +1,11 @@
 import { expect, it } from "vitest";
 import { row } from "./__tests__/fixtures";
-import { classEditSchema, classEditValues, classNames } from "./class-state";
+import {
+  classCreateSchema,
+  classEditSchema,
+  classEditValues,
+  classNames,
+} from "./class-state";
 
 it("编辑只修改名称，忽略客户端传来的年级、班号和院系归属", () => {
   const schema = classEditSchema(row);
@@ -71,4 +76,56 @@ it("班主任与体育教师分别显示并去重，不混入其他任课", () =
   expect(classNames(record, "head")).toBe("班主任");
   expect(classNames(record, "pe")).toBe(teacher.name);
   expect(classNames({ ...record, teachers: [] }, "pe")).toBe("");
+});
+
+const grades = [
+  { code: 15, name: "五年级", stage: 1 as const, entryYear: 2022 },
+];
+it("新增从授权候选推导学段和入学年份，不接受篡改或候选外年级", () => {
+  const schema = classCreateSchema(grades);
+  const parsed = schema.safeParse({
+    grade: 15,
+    classNo: 5,
+    name: "  阳光班  ",
+    stage: 4,
+    entryYear: 2000,
+    collegeId: row.id,
+  });
+  expect(parsed.success && parsed.data).toEqual({
+    stage: 1,
+    entryYear: 2022,
+    classNo: 5,
+    name: "阳光班",
+    collegeId: null,
+    majorId: null,
+    status: 1,
+  });
+  for (const value of [
+    { grade: 16, classNo: 1, name: "" },
+    { grade: 15, classNo: 0, name: "" },
+    { grade: 15, classNo: 1.5, name: "" },
+    { grade: 15, classNo: 1, name: "字".repeat(101) },
+  ])
+    expect(schema.safeParse(value).success).toBe(false);
+  const absent = schema.safeParse({ grade: 16, classNo: 1, name: "" });
+  expect(
+    !absent.success &&
+      absent.error.issues.some((issue) => issue.path[0] === "grade"),
+  ).toBe(true);
+});
+it("空名称使用默认班名，候选清空或大学候选不能绕过本期开放范围", () => {
+  const result = classCreateSchema(grades).safeParse({
+    grade: 15,
+    classNo: 2,
+    name: " ",
+  });
+  expect(result.success && result.data.name).toBe(null);
+  expect(
+    classCreateSchema([]).safeParse({ grade: 15, classNo: 1 }).success,
+  ).toBe(false);
+  expect(
+    classCreateSchema([
+      { code: 41, name: "大一", stage: 4, entryYear: 2026 },
+    ]).safeParse({ grade: 41, classNo: 1 }).success,
+  ).toBe(false);
 });

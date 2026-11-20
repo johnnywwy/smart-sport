@@ -204,6 +204,7 @@ import {
   ClassesService,
   ClassMutationsRepository,
   ClassMutationsService,
+  ClassOptionsService,
   ClassWriteGuard,
 } from "./modules/school/classes/index.js";
 import {
@@ -359,6 +360,7 @@ const databaseConfig = loadDatabaseConfig();
     ClassWriteGuard,
     ClassesRepository,
     ClassesService,
+    ClassOptionsService,
     AuthContextService,
     { provide: AUTH_CONTEXT_LOADER, useExisting: AuthContextService },
     { provide: ACCESS_TOKEN_VERIFIER, useExisting: AccessTokenSigner },

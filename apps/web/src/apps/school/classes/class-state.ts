@@ -1,5 +1,7 @@
 import {
   type AdministrativeClass,
+  type ClassGradeOption,
+  createClassSchema,
   updateClassSchema,
 } from "@smart-sport/contracts";
 import type { TableQuery } from "../../../shared/components/data-table/types";
@@ -46,6 +48,45 @@ export function classEditSchema(row: AdministrativeClass) {
             : values.name,
         version: values.version,
       });
+    },
+  };
+}
+
+/** 年级选择只映射服务端候选，入学年份与学段不信任表单传值。 */
+export function classCreateSchema(grades: readonly ClassGradeOption[]) {
+  return {
+    safeParse(input: unknown) {
+      const values = (
+        typeof input === "object" && input !== null ? input : {}
+      ) as Record<string, unknown>;
+      const grade = grades.find(
+        (item) => item.code === values.grade && item.stage !== 4,
+      );
+      const result = createClassSchema.safeParse({
+        stage: grade?.stage,
+        entryYear: grade?.entryYear,
+        classNo: values.classNo,
+        name:
+          typeof values.name === "string" && !values.name.trim()
+            ? null
+            : values.name,
+        collegeId: null,
+        majorId: null,
+        status: 1,
+      });
+      if (result.success) return result;
+      return {
+        success: false as const,
+        error: {
+          issues: result.error.issues.map((issue) => ({
+            ...issue,
+            path:
+              issue.path[0] === "stage" || issue.path[0] === "entryYear"
+                ? ["grade"]
+                : issue.path,
+          })),
+        },
+      };
     },
   };
 }

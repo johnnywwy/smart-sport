@@ -2,9 +2,13 @@ import {
   administrativeClassListSchema,
   administrativeClassSchema,
   type ClassCalendarQuery,
+  type CreateClass,
   classCalendarQuerySchema,
   classListQuerySchema,
   classMutationResultSchema,
+  classOptionsQuerySchema,
+  classOptionsSchema,
+  createClassSchema,
   deleteClassSchema,
   type UpdateClass,
   updateClassSchema,
@@ -32,6 +36,7 @@ export const classesOptions = (scope: ClassScope, query: TableQuery) => {
     page: query.page,
     pageSize: query.pageSize,
     keyword: query.keyword,
+    ...(query.filters.grade ? { grade: query.filters.grade } : {}),
   });
   return queryOptions({
     ...defaults,
@@ -86,4 +91,32 @@ export async function refreshClasses(client: QueryClient, scope: ClassScope) {
     refetchType: "none",
   });
   await client.invalidateQueries({ queryKey: [...classKey(scope), "list"] });
+}
+
+export const classCandidatesOptions = (
+  scope: ClassScope,
+  action: "view" | "create",
+) => {
+  const query = classOptionsQuerySchema.parse({ ...scope.period, action });
+  return queryOptions({
+    ...defaults,
+    queryKey: [...classKey(scope), "options", action],
+    queryFn: ({ signal }) =>
+      apiClient.request(
+        `/api/v1/schools/${scope.schoolId}/classes/options?${new URLSearchParams(query)}`,
+        classOptionsSchema,
+        { signal, notify: false },
+      ),
+  });
+};
+export function createClass(
+  scope: ClassScope,
+  values: CreateClass,
+  context: FormSubmissionContext,
+) {
+  return apiClient.request(path(scope), classMutationResultSchema, {
+    method: "POST",
+    body: createClassSchema.parse(values),
+    ...context,
+  });
 }

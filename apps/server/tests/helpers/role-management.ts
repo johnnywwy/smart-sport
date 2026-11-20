@@ -189,6 +189,7 @@ import {
   ClassesService,
   ClassMutationsRepository,
   ClassMutationsService,
+  ClassOptionsService,
   ClassWriteGuard,
 } from "../../src/modules/school/classes/index.js";
 import {
@@ -330,6 +331,7 @@ export async function roleManagementFixture(
       ClassWriteGuard,
       ClassesRepository,
       ClassesService,
+      ClassOptionsService,
       ...(withAuth
         ? [AuthRepository, AuthService, IdentitiesRepository, IdentitiesService]
         : []),

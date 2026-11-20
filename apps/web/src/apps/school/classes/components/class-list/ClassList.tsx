@@ -1,4 +1,7 @@
-import type { AdministrativeClass } from "@smart-sport/contracts";
+import type {
+  AdministrativeClass,
+  ClassGradeOption,
+} from "@smart-sport/contracts";
 import { DataTable } from "../../../../../shared/components/data-table/DataTable";
 import type { DataTableProps } from "../../../../../shared/components/data-table/types";
 import { ClassTeachers } from "../class-teachers/ClassTeachers";
@@ -8,9 +11,15 @@ export function ClassList({
   scopeKey,
   headingAccessory,
   onOpen,
+  grades = [],
+  canCreate = false,
+  onCreate = () => {},
   ...table
 }: Omit<DataTableProps<AdministrativeClass>, "config"> & {
   onOpen: (target: ClassTarget) => void;
+  grades?: readonly ClassGradeOption[];
+  canCreate?: boolean;
+  onCreate?: () => void;
 }) {
   return (
     <div className="class-list">
@@ -22,7 +31,25 @@ export function ClassList({
           title: "班级管理",
           searchPlaceholder: "班级名称",
           searchMaxLength: 100,
-          permissions: [],
+          permissions: canCreate ? ["school:class:create"] : [],
+          actions: [
+            {
+              id: "create",
+              label: "新增班级",
+              permission: "school:class:create",
+              onPress: onCreate,
+            },
+          ],
+          filters: [
+            {
+              id: "grade",
+              label: "全部年级",
+              options: grades.map((grade) => ({
+                id: String(grade.code),
+                label: grade.name,
+              })),
+            },
+          ],
           rowLabel: (row) => row.displayName,
           rowDetails: {
             label: "详情",

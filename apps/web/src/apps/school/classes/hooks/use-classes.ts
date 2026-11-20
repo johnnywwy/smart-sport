@@ -1,11 +1,13 @@
-import type { UpdateClass } from "@smart-sport/contracts";
+import type { CreateClass, UpdateClass } from "@smart-sport/contracts";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { TableQuery } from "../../../../shared/components/data-table/types";
 import type { FormSubmissionContext } from "../../../../shared/components/schema-form/types";
 import { useApiEvents } from "../../../../shared/stores/api-events";
 import {
   type ClassScope,
+  classCandidatesOptions,
   classesOptions,
+  createClass,
   refreshClasses,
   removeClass,
   saveClass,
@@ -13,10 +15,21 @@ import {
 
 export function useClasses(scope: ClassScope, query: TableQuery) {
   const items = useQuery(classesOptions(scope, query));
+  const candidates = useQuery(classCandidatesOptions(scope, "view"));
   const client = useQueryClient();
   const refresh = () => refreshClasses(client, scope);
   return {
     items,
+    candidates,
+    create: async (values: CreateClass, context: FormSubmissionContext) => {
+      try {
+        await createClass(scope, values, context);
+        if (!context.signal.aborted)
+          useApiEvents.getState().notifySuccess("班级已新增。");
+      } finally {
+        await refresh();
+      }
+    },
     save: async (
       id: string,
       values: UpdateClass,

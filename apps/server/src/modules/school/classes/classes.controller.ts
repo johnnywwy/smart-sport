@@ -14,10 +14,13 @@ import {
   administrativeClassSchema,
   type ClassCalendarQuery,
   type ClassListQuery,
+  type ClassOptionsQuery,
   type CreateClass,
   classCalendarQuerySchema,
   classListQuerySchema,
   classMutationResultSchema,
+  classOptionsQuerySchema,
+  classOptionsSchema,
   classParamsSchema,
   classSchoolParamsSchema,
   createClassSchema,
@@ -28,12 +31,16 @@ import {
   updateClassSchema,
 } from "@smart-sport/contracts";
 import { ClsService } from "nestjs-cls";
-import { RequirePermissions } from "../../../core/permission.guard.js";
+import {
+  RequireAnyPermissions,
+  RequirePermissions,
+} from "../../../core/permission.guard.js";
 import { SchoolScoped } from "../../../core/school-scoped.js";
 import { Idempotent } from "../../../idempotency.js";
 import { ApiZodResponse, ZodRequest } from "../../../zod-route.js";
 import type { IdentityContext } from "../../platform/identity-context/index.js";
 import { ClassMutationsService } from "./class-mutations.service.js";
+import { ClassOptionsService } from "./class-options.service.js";
 import { ClassWriteGuard } from "./class-write.guard.js";
 import { ClassesService } from "./classes.service.js";
 
@@ -43,6 +50,8 @@ export class ClassesController {
   constructor(
     @Inject(ClassesService) private readonly service: ClassesService,
     @Inject(ClsService) private readonly cls: ClsService,
+    @Inject(ClassOptionsService)
+    private readonly candidates: ClassOptionsService,
     @Inject(ClassMutationsService)
     private readonly mutations: ClassMutationsService,
   ) {}
@@ -62,6 +71,19 @@ export class ClassesController {
       query,
       this.cls.get<IdentityContext>("identityContext"),
     );
+  }
+  @Get("options")
+  @RequireAnyPermissions("school:class:view", "school:class:create")
+  @ApiZodResponse(
+    200,
+    successResponseSchema(classOptionsSchema),
+    "行政班年级候选",
+  )
+  options(
+    @ZodRequest("params", classSchoolParamsSchema) params: { schoolId: string },
+    @ZodRequest("query", classOptionsQuerySchema) query: ClassOptionsQuery,
+  ) {
+    return this.candidates.options(params.schoolId, query, this.actor());
   }
   @Get(":id")
   @RequirePermissions("school:class:view")

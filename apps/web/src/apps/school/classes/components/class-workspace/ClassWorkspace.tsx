@@ -1,9 +1,11 @@
+import { Button } from "@heroui/react";
 import type { ClassCalendarQuery } from "@smart-sport/contracts";
 import { type ReactNode, useEffect, useState } from "react";
 import { initialClassQuery } from "../../class-state";
 import { useClasses } from "../../hooks/use-classes";
 import { ClassList, type ClassTarget } from "../class-list/ClassList";
 import { ClassRecord } from "../class-record/ClassRecord";
+import { CreateClassDialog } from "../create-class-dialog/CreateClassDialog";
 export function ClassWorkspace({
   identityId,
   schoolId,
@@ -16,6 +18,7 @@ export function ClassWorkspace({
   schoolPicker?: ReactNode;
 }) {
   const [query, setQuery] = useState(initialClassQuery);
+  const [creating, setCreating] = useState(false);
   const [target, setTarget] = useState<ClassTarget | null>(null);
   const scope = { identityId, schoolId, period };
   const data = useClasses(scope, query);
@@ -37,6 +40,9 @@ export function ClassWorkspace({
         onQueryChange={setQuery}
         headingAccessory={schoolPicker}
         onOpen={setTarget}
+        grades={data.candidates.isSuccess ? data.candidates.data.grades : []}
+        canCreate={data.candidates.isSuccess && data.candidates.data.canCreate}
+        onCreate={() => setCreating(true)}
         status={{
           loading: data.items.isPending,
           error: data.items.isError,
@@ -44,8 +50,26 @@ export function ClassWorkspace({
         }}
       />
       <p className="classes-note">
-        当前展示行政班。新增班级、年级筛选、教学班、任课调整及导入导出将在相应接口接入后开放。
+        当前展示行政班；大学新增、教学班、任课调整及导入导出暂未开放。
       </p>
+      {data.candidates.isError && (
+        <div className="classes-state" role="alert">
+          年级候选加载失败，新增暂不可用。
+          <Button
+            variant="secondary"
+            onPress={() => void data.candidates.refetch()}
+          >
+            重试年级候选
+          </Button>
+        </div>
+      )}
+      {creating && (
+        <CreateClassDialog
+          scope={scope}
+          onClose={() => setCreating(false)}
+          onSubmit={data.create}
+        />
+      )}
       {target && (
         <ClassRecord
           key={JSON.stringify(target)}

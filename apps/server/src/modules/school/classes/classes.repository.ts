@@ -44,6 +44,14 @@ export class ClassesRepository {
     const grade = sql`CASE WHEN ${c.entryYear} > ${scope.academicStartYear} THEN '未入学' ${sql.join(branches, sql` `)} ELSE '已毕业' END`;
     return sql<string>`coalesce(nullif(${c.name}, ''), (${grade}) || '(' || ${c.classNo}::text || ')班')`;
   }
+  /** 直接任教/学院范围内已有班级的年级，不查询范围外记录。 */
+  async gradeCandidates(school: SchoolDatabase, scope: SchoolRowScope) {
+    const c = school.t.classes;
+    return school.db
+      .selectDistinct({ stage: c.stage, entryYear: c.entryYear })
+      .from(c)
+      .where(classScopeFilter(school, scope));
+  }
   async list(
     school: SchoolDatabase,
     scope: SchoolRowScope,
