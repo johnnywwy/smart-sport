@@ -4,6 +4,7 @@ export * from "./apps/index.js";
 export * from "./audit-logs.js";
 export * from "./auth.js";
 export * from "./class-mutations.js";
+export * from "./class-options.js";
 export * from "./classes.js";
 export * from "./common.js";
 export * from "./department-scopes.js";
