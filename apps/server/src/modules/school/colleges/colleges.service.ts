@@ -4,6 +4,8 @@ import {
   ServiceUnavailableException,
 } from "@nestjs/common";
 import {
+  type CollegeCapabilitiesQuery,
+  collegeCapabilitiesSchema,
   collegeListSchema,
   type MajorListQuery,
   majorListSchema,
@@ -26,6 +28,83 @@ export class CollegesService {
     @Inject(IdentityContextService)
     private readonly contexts: IdentityContextService,
   ) {}
+  /** 查看与新增分别计算，前端不能从当前可见学院推断专业新增能力。 */
+  async capabilities(
+    schoolId: string,
+    query: CollegeCapabilitiesQuery,
+    actor: IdentityContext,
+  ) {
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const { context: fresh, revision } = await this.contexts.loadSnapshot(
+        actor.identityId,
+        actor.client,
+      );
+      if (
+        fresh.userId !== actor.userId ||
+        fresh.tokenVersion !== actor.tokenVersion
+      )
+        throw new ApiException(10005);
+      try {
+        const view = await this.scopes.resolveStructure(
+          actor.identityId,
+          "school:college:view",
+          schoolId,
+        );
+        const school = await this.tenants.forSchool(view.schoolId);
+        const collegeId = query.collegeId?.toLowerCase();
+        if (
+          collegeId &&
+          !(await this.repository.visible(
+            school.db,
+            school,
+            view,
+            "college",
+            collegeId,
+          ))
+        )
+          throw new ApiException(90004);
+        let canCreateCollege = false,
+          canCreateMajor = false;
+        if (this.repository.isLocal(school)) {
+          try {
+            const creation = await this.scopes.resolveStructure(
+              actor.identityId,
+              "school:college:create",
+              schoolId,
+            );
+            const selection = creation.selection;
+            canCreateCollege =
+              selection.grades === undefined &&
+              selection.collegeIds === undefined &&
+              selection.classIds === undefined;
+            canCreateMajor =
+              !!collegeId &&
+              !!(await this.repository.visible(
+                school.db,
+                school,
+                creation,
+                "college",
+                collegeId,
+              ));
+          } catch (error) {
+            if (
+              !(error instanceof ApiException) ||
+              ![11101, 90004, 13001, 13002, 13003].includes(error.code)
+            )
+              throw error;
+          }
+        }
+        if (await this.contexts.isCurrent(revision))
+          return collegeCapabilitiesSchema.parse({
+            canCreateCollege,
+            canCreateMajor,
+          });
+      } catch (error) {
+        if (await this.contexts.isCurrent(revision)) throw error;
+      }
+    }
+    throw new ServiceUnavailableException("院系新增权限正在变更，请重试");
+  }
   /** 详情遵循同一过滤入口，不额外暴露范围外学院或专业。 */
   async read(
     kind: CollegeKind,

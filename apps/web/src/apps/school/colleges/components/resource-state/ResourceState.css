@@ -1,0 +1,22 @@
+.college-resource-state {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 12px;
+  min-height: 160px;
+  padding: 24px;
+  border-radius: 16px;
+  background: var(--surface-secondary);
+  color: var(--muted);
+  text-align: center;
+}
+.college-resource-state p {
+  margin: 0;
+}
+
+.college-resource-compact {
+  min-height: 0;
+  padding: 12px;
+  font-size: 13px;
+}

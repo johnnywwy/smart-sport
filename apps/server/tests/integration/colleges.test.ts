@@ -760,3 +760,123 @@ it("学院部门范围即时生效，任教大学班级不扩大为整个学院�
     spy.mockRestore();
   }
 });
+it("页面新增能力区分全校查看和负责学院新增，撤权与跨校不放行", async () => {
+  const s = await f.school({ "4": 4 }),
+    a = await create(s.schoolId),
+    b = await create(s.schoolId, "无新增范围的学院");
+  const actor = await f.actor(s.schoolId);
+  await role(actor.identityId, s.schoolId, "all", "view");
+  await role(actor.identityId, s.schoolId, "personal");
+  await f.personal(actor.identityId, "college", a.id);
+  async function capabilities(id?: string, token = actor.token) {
+    const response = await f.request(
+      `${url(s.schoolId)}/options${id ? `?collegeId=${id}` : ""}`,
+      "GET",
+      undefined,
+      token,
+    );
+    expect(response.status).toBe(200);
+    return (await response.json()) as {
+      data: { canCreateCollege: boolean; canCreateMajor: boolean };
+    };
+  }
+  expect(await capabilities()).toMatchObject({
+    data: { canCreateCollege: false, canCreateMajor: false },
+  });
+  expect(await capabilities(a.id)).toMatchObject({
+    data: { canCreateCollege: false, canCreateMajor: true },
+  });
+  expect(await capabilities(b.id)).toMatchObject({
+    data: { canCreateCollege: false, canCreateMajor: false },
+  });
+  expect(await capabilities(a.id, f.admin.token)).toMatchObject({
+    data: { canCreateCollege: true, canCreateMajor: true },
+  });
+  const foreign = await f.school({ "4": 4 }),
+    foreignCollege = await create(foreign.schoolId);
+  await rejected(
+    await f.request(
+      `${url(s.schoolId)}/options?collegeId=${foreignCollege.id}`,
+      "GET",
+      undefined,
+      actor.token,
+    ),
+    404,
+    90004,
+  );
+  const repo = f.app.get(CollegesRepository),
+    original = repo.visible.bind(repo);
+  const revoke = vi
+    .spyOn(repo, "visible")
+    .mockImplementationOnce(async (...args) => {
+      const result = await original(...args);
+      await f.pool.query(
+        "DELETE FROM public.identity_scopes WHERE identity_id=$1",
+        [actor.identityId],
+      );
+      return result;
+    });
+  try {
+    expect(await capabilities(a.id)).toMatchObject({
+      data: { canCreateCollege: false, canCreateMajor: false },
+    });
+  } finally {
+    revoke.mockRestore();
+  }
+});
+it("院系页面在宽限与不可用跨源状态不提供新增能力，中小学不显示菜单", async () => {
+  const university = await f.school({ "4": 4 }),
+    basic = await f.school({ "1": 6 });
+  const a = await create(university.schoolId);
+  for (const [school, visible] of [
+    [university, true],
+    [basic, false],
+  ] as const) {
+    const actor = await f.actor(school.schoolId);
+    await role(actor.identityId, school.schoolId, "all", "view");
+    const response = await f.request(
+      "/menus/current?module=base",
+      "GET",
+      undefined,
+      actor.token,
+    );
+    expect(response.status).toBe(200);
+    const body = (await response.json()) as {
+      data: { children: { key: string }[] }[];
+    };
+    expect(
+      body.data.some((group) =>
+        group.children.some((menu) => menu.key === "colleges"),
+      ),
+    ).toBe(visible);
+  }
+  await rejected(await f.request(`${url(basic.schoolId)}/options`), 404, 90004);
+  const repo = f.app.get(CollegesRepository),
+    unavailable = vi.spyOn(repo, "isLocal").mockReturnValue(false);
+  try {
+    const r = await f.request(
+      `${url(university.schoolId)}/options?collegeId=${a.id}`,
+    );
+    expect(await r.json()).toMatchObject({
+      data: { canCreateCollege: false, canCreateMajor: false },
+    });
+  } finally {
+    unavailable.mockRestore();
+  }
+  const today = shanghaiDate(new Date());
+  await f.pool.query(
+    "UPDATE public.school_subscriptions SET service_start=$2,service_end=$3,grace_days=2 WHERE school_id=$1",
+    [
+      university.schoolId,
+      shanghaiInstant(calendarDays(today, -30)),
+      shanghaiInstant(calendarDays(today, -1)),
+    ],
+  );
+  const response = await f.request(
+    `${url(university.schoolId)}/options?collegeId=${a.id}`,
+  );
+  expect(response.status).toBe(200);
+  expect(await response.json()).toMatchObject({
+    data: { canCreateCollege: false, canCreateMajor: false },
+  });
+});

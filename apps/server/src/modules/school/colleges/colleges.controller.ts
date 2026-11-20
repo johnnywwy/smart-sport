@@ -11,8 +11,11 @@ import {
   UseGuards,
 } from "@nestjs/common";
 import {
+  type CollegeCapabilitiesQuery,
   type CollegeListQuery,
   type CreateCollege,
+  collegeCapabilitiesQuerySchema,
+  collegeCapabilitiesSchema,
   collegeListQuerySchema,
   collegeListSchema,
   collegeMutationResultSchema,
@@ -53,6 +56,20 @@ export class CollegesController {
     @ZodRequest("query", collegeListQuerySchema) q: CollegeListQuery,
   ) {
     return this.service.list("college", p.schoolId, q, this.actor());
+  }
+  @Get("options")
+  @RequirePermissions("school:college:view")
+  @ApiZodResponse(
+    200,
+    successResponseSchema(collegeCapabilitiesSchema),
+    "院系新增能力",
+  )
+  capabilities(
+    @ZodRequest("params", collegeSchoolParamsSchema) p: { schoolId: string },
+    @ZodRequest("query", collegeCapabilitiesQuerySchema)
+    query: CollegeCapabilitiesQuery,
+  ) {
+    return this.service.capabilities(p.schoolId, query, this.actor());
   }
   @Get(":id")
   @RequirePermissions("school:college:view")

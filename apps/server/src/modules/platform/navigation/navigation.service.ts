@@ -67,9 +67,15 @@ export class NavigationService {
       ({ code }) => code === query.app,
     );
     const rows = await this.repository.menus(query.app, context.client);
+    const collegeVisible =
+      context.orgType !== "school" ||
+      (await this.repository.isUniversity(context.orgId));
     const visible = rows.filter(
       ({ menu, override }) =>
         !override?.hidden &&
+        (query.app !== "school" ||
+          menu.featureCode !== "college" ||
+          collegeVisible) &&
         declared?.menus.some(
           (item) => item.key === menu.key && item.feature === menu.featureCode,
         ) &&
