@@ -48,6 +48,7 @@ export const organizationErrors = {
 
 export const classErrors = {
   20101: { status: 409, message: "班级已存在" },
+  20106: { status: 409, message: "学院下仍有专业，或专业下仍有班级" },
   20102: { status: 409, message: "班级下仍有在读学生，不能删除" },
 } as const;
 
