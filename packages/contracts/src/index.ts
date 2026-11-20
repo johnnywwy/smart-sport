@@ -5,6 +5,7 @@ export * from "./audit-logs.js";
 export * from "./auth.js";
 export * from "./class-mutations.js";
 export * from "./class-options.js";
+export * from "./class-workspace.js";
 export * from "./classes.js";
 export * from "./college-capabilities.js";
 export * from "./colleges.js";
