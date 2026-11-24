@@ -1,5 +1,6 @@
 import { v7 } from "uuid";
 import { DataSourceRegistry } from "../../src/database/registry.js";
+import { MemberCredentials } from "../../src/infra/crypto/member-credentials.js";
 import {
   TenantMigrator,
   TenantRepository,
@@ -26,6 +27,7 @@ export async function schoolDataScopeFixture() {
   const tenants = new TenantService(tenantRepository, sources);
   const migrator = new TenantMigrator(sources, tenantRepository);
   const scopeRepository = new SchoolDataScopeRepository(sources.get().db);
+  const credentials = f.app.get(MemberCredentials);
   const service = new SchoolDataScopeService(
     scopeRepository,
     f.app.get(IdentityContextService),
@@ -185,6 +187,7 @@ export async function schoolDataScopeFixture() {
     students,
     rows,
     service,
+    credentials,
     scopeRepository,
     tenants,
   };

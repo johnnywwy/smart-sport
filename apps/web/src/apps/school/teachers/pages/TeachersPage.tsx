@@ -1,0 +1,110 @@
+import { Button, Spinner } from "@heroui/react";
+import { type ReactNode, useState } from "react";
+import { useAcademicSelection } from "../../../../shared/hooks/use-academic-selection";
+import { AssignmentList } from "../components/assignment-list/AssignmentList";
+import { TeacherList } from "../components/teacher-list/TeacherList";
+import { initialTeacherQuery } from "../hooks/teacher-requests";
+import { useTeachers } from "../hooks/use-teachers";
+import "./TeachersPage.css";
+export function TeachersPage({
+  identityId,
+  schoolId,
+  schoolPicker,
+}: {
+  identityId: string;
+  schoolId: string;
+  schoolPicker?: ReactNode;
+}) {
+  const academic = useAcademicSelection(identityId);
+  if (academic.status.loading || academic.status.error || !academic.queryPeriod)
+    return (
+      <section className="teachers-page">
+        <header>
+          <h1>教师管理</h1>
+          {schoolPicker}
+        </header>
+        <div role={academic.status.error ? "alert" : "status"}>
+          {academic.status.loading ? (
+            <>
+              <Spinner size="sm" /> 正在加载学年学期…
+            </>
+          ) : academic.status.error ? (
+            <>
+              <span>学年学期加载失败。</span>
+              <Button variant="secondary" onPress={academic.status.retry}>
+                重试
+              </Button>
+            </>
+          ) : (
+            "尚未设置当前学年学期，请先由管理员配置。"
+          )}
+        </div>
+      </section>
+    );
+  return (
+    <TeacherWorkspace
+      identityId={identityId}
+      schoolId={schoolId}
+      period={academic.queryPeriod}
+      schoolPicker={schoolPicker}
+    />
+  );
+}
+function TeacherWorkspace({
+  identityId,
+  schoolId,
+  period,
+  schoolPicker,
+}: {
+  identityId: string;
+  schoolId: string;
+  period: NonNullable<ReturnType<typeof useAcademicSelection>["queryPeriod"]>;
+  schoolPicker?: ReactNode;
+}) {
+  const [teacherQuery, setTeacherQuery] = useState(initialTeacherQuery);
+  const [assignmentQuery, setAssignmentQuery] = useState(initialTeacherQuery);
+  const scope = { identityId, schoolId, period };
+  const data = useTeachers(scope, teacherQuery, assignmentQuery);
+  const teacherPage = data.teachers.data ?? {
+    items: [],
+    total: 0,
+    page: teacherQuery.page,
+    pageSize: teacherQuery.pageSize,
+  };
+  const assignmentPage = data.assignments.data ?? {
+    items: [],
+    total: 0,
+    page: assignmentQuery.page,
+    pageSize: assignmentQuery.pageSize,
+  };
+  return (
+    <section className="teachers-page">
+      <div className="teachers-heading">
+        <h1>教师管理</h1>
+        {schoolPicker}
+      </div>
+      <TeacherList
+        scopeKey={JSON.stringify([scope, "teachers"])}
+        data={teacherPage}
+        query={teacherQuery}
+        onQueryChange={setTeacherQuery}
+        status={{
+          loading: data.teachers.isPending,
+          error: data.teachers.isError,
+          onRetry: () => void data.teachers.refetch(),
+        }}
+      />
+      <AssignmentList
+        scopeKey={JSON.stringify([scope, "assignments"])}
+        data={assignmentPage}
+        query={assignmentQuery}
+        onQueryChange={setAssignmentQuery}
+        status={{
+          loading: data.assignments.isPending,
+          error: data.assignments.isError,
+          onRetry: () => void data.assignments.refetch(),
+        }}
+      />
+    </section>
+  );
+}

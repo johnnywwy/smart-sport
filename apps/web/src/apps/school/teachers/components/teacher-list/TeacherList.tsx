@@ -1,0 +1,33 @@
+import type { Teacher } from "@smart-sport/contracts";
+import { DataTable } from "../../../../../shared/components/data-table/DataTable";
+import type { DataTableProps } from "../../../../../shared/components/data-table/types";
+import "./TeacherList.css";
+export function TeacherList(props: Omit<DataTableProps<Teacher>, "config">) {
+  return (
+    <DataTable
+      {...props}
+      config={{
+        title: "教师管理",
+        description: "教师资料与任课安排；手机号默认脱敏。",
+        searchPlaceholder: "教师姓名",
+        searchMaxLength: 100,
+        permissions: [],
+        columns: [
+          {
+            id: "name",
+            label: "姓名",
+            required: true,
+            render: (row) => <strong>{row.name}</strong>,
+          },
+          {
+            id: "gender",
+            label: "性别",
+            render: (row) => (row.gender === 1 ? "男" : "女"),
+          },
+          { id: "phone", label: "手机号", render: (row) => row.phone ?? "—" },
+        ],
+        rowLabel: (row) => row.name,
+      }}
+    />
+  );
+}

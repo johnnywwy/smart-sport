@@ -219,6 +219,11 @@ import {
   SchoolDataScopeRepository,
   SchoolDataScopeService,
 } from "./modules/school/data-scope/index.js";
+import {
+  TeachersController,
+  TeachersRepository,
+  TeachersService,
+} from "./modules/school/teachers/index.js";
 import { RateLimitGuard } from "./rate-limit.js";
 import { requestContextMiddleware } from "./request-context.js";
 import { SERVER_CONFIG } from "./server-config.js";
@@ -259,6 +264,7 @@ const databaseConfig = loadDatabaseConfig();
     CollegesController,
     MajorsController,
     ClassesController,
+    TeachersController,
     OnboardingController,
     TasksController,
     FilesController,
@@ -375,6 +381,8 @@ const databaseConfig = loadDatabaseConfig();
     ClassesRepository,
     ClassesService,
     ClassOptionsService,
+    TeachersRepository,
+    TeachersService,
     AuthContextService,
     { provide: AUTH_CONTEXT_LOADER, useExisting: AuthContextService },
     { provide: ACCESS_TOKEN_VERIFIER, useExisting: AccessTokenSigner },

@@ -204,6 +204,11 @@ import {
   SchoolDataScopeRepository,
   SchoolDataScopeService,
 } from "../../src/modules/school/data-scope/index.js";
+import {
+  TeachersController,
+  TeachersRepository,
+  TeachersService,
+} from "../../src/modules/school/teachers/index.js";
 import { requestContextMiddleware } from "../../src/request-context.js";
 import { SERVER_CONFIG } from "../../src/server-config.js";
 import { authentication } from "./authentication.js";
@@ -246,6 +251,7 @@ export async function roleManagementFixture(
       CollegesController,
       MajorsController,
       ClassesController,
+      TeachersController,
       OnboardingController,
       TasksController,
       SubscriptionsController,
@@ -346,6 +352,8 @@ export async function roleManagementFixture(
       ClassesRepository,
       ClassesService,
       ClassOptionsService,
+      TeachersRepository,
+      TeachersService,
       ...(withAuth
         ? [AuthRepository, AuthService, IdentitiesRepository, IdentitiesService]
         : []),
