@@ -225,6 +225,13 @@ import {
   StudentIndexService,
 } from "./modules/school/student-index/index.js";
 import {
+  StudentMutationsService,
+  StudentsController,
+  StudentsRepository,
+  StudentsService,
+  StudentWriteGuard,
+} from "./modules/school/students/index.js";
+import {
   AssignmentMutationsService,
   AssignmentsRepository,
   AssignmentWriteGuard,
@@ -284,6 +291,7 @@ const databaseConfig = loadDatabaseConfig();
     TeachersController,
     TeachingClassesController,
     StudentIndexController,
+    StudentsController,
     OnboardingController,
     TasksController,
     FilesController,
@@ -413,6 +421,10 @@ const databaseConfig = loadDatabaseConfig();
     TeachingClassWriteGuard,
     StudentIndexRepository,
     StudentIndexService,
+    StudentsRepository,
+    StudentsService,
+    StudentMutationsService,
+    StudentWriteGuard,
     AuthContextService,
     { provide: AUTH_CONTEXT_LOADER, useExisting: AuthContextService },
     { provide: ACCESS_TOKEN_VERIFIER, useExisting: AccessTokenSigner },
