@@ -40,6 +40,7 @@ export * from "./role-management.js";
 export * from "./school-profiles.js";
 export * from "./scope.js";
 export * from "./scope-queries.js";
+export * from "./student-index.js";
 export * from "./subscriptions.js";
 export * from "./tasks.js";
 export * from "./teacher-mutations.js";

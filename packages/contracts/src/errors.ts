@@ -57,6 +57,16 @@ export const teacherErrors = {
   20105: { status: 409, message: "教师账号已存在，请确认追加本校教师身份" },
 } as const;
 
+export const studentErrors = {
+  20103: { status: 409, message: "学号或证件号在本校已存在" },
+} as const;
+
+export const transferErrors = {
+  20201: { status: 409, message: "该学生在其他学校在读，需发起转学" },
+  20202: { status: 409, message: "转学申请已存在" },
+  20203: { status: 409, message: "转学申请已处理" },
+} as const;
+
 export const academicErrors = {
   20001: { status: 409, message: "学年已存在" },
   20002: { status: 409, message: "学年已关闭，不能修改" },
@@ -99,6 +109,8 @@ export const apiErrors = {
   ...academicErrors,
   ...classErrors,
   ...teacherErrors,
+  ...studentErrors,
+  ...transferErrors,
   ...numberErrors,
   ...dictErrors,
   12008: { status: 409, message: "账号信息已存在，请使用追加身份" },
