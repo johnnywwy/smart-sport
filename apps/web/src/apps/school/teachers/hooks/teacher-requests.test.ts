@@ -1,12 +1,14 @@
 import { assignmentExample, teacherExample } from "@smart-sport/contracts";
 import { QueryClient } from "@tanstack/react-query";
 import { beforeEach, expect, it, vi } from "vitest";
+import { ApiError } from "../../../../shared/api/api-error";
 import { initialTeacherQuery } from "../hooks/teacher-requests";
 
 const { request } = vi.hoisted(() => ({ request: vi.fn() }));
 vi.mock("../../../../shared/api/client", () => ({ apiClient: { request } }));
 
 import {
+  assignmentEditorOptions,
   assignmentsOptions,
   batchSetAssignments,
   copyAssignmentsFromLastYear,
@@ -132,4 +134,20 @@ it("批量设置任课与复制上学年请求显式携带日历与幂等键", a
     method: "POST",
     body: { mode: "skip_existing" },
   });
+});
+
+it("加载任课编辑选项时无教学班查看权限会降级为空列表", async () => {
+  request
+    .mockResolvedValueOnce({
+      items: [assignmentExample],
+      total: 1,
+      page: 1,
+      pageSize: 100,
+    })
+    .mockResolvedValueOnce({ items: [], total: 0, page: 1, pageSize: 100 })
+    .mockRejectedValueOnce(new ApiError(403, 10002));
+  const result = await assignmentEditorOptions(scope, teacherExample.id);
+  expect(result.assignments).toHaveLength(1);
+  expect(result.classes).toEqual([]);
+  expect(result.teachingClasses).toEqual([]);
 });

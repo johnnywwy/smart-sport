@@ -3,7 +3,6 @@ import type {
   AdministrativeClass,
   AssignmentInputItem,
   Teacher,
-  TeacherAssignment,
 } from "@smart-sport/contracts";
 import { useEffect, useState } from "react";
 import {
@@ -39,7 +38,9 @@ export function AssignmentBatchDialog({
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [classes, setClasses] = useState<AdministrativeClass[]>([]);
-  const [teachings, setTeachings] = useState<TeacherAssignment[]>([]);
+  const [teachings, setTeachings] = useState<
+    Array<{ id: string; name: string }>
+  >([]);
   const [selection, setSelection] = useState<SelectionState>({});
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -51,9 +52,9 @@ export function AssignmentBatchDialog({
     setLoading(true);
     setLoadError(null);
     assignmentEditorOptions(scope, teacher.id, controller.signal)
-      .then(({ assignments, classes: classRows }) => {
+      .then(({ assignments, classes: classRows, teachingClasses }) => {
         const next: SelectionState = {};
-        const teachingItems: TeacherAssignment[] = [];
+        const teachingItems = new Map<string, { id: string; name: string }>();
         for (const cls of classRows) {
           next[itemKey("admin", cls.id)] = {
             selected: false,
@@ -62,8 +63,22 @@ export function AssignmentBatchDialog({
             subject: "pe",
           };
         }
+        for (const tc of teachingClasses) {
+          teachingItems.set(tc.id, { id: tc.id, name: tc.name });
+          next[itemKey("teaching", tc.id)] = {
+            selected: false,
+            isHead: false,
+            classKind: "teaching",
+            subject: "pe",
+          };
+        }
         for (const row of assignments) {
-          if (row.classKind === "teaching") teachingItems.push(row);
+          if (row.classKind === "teaching" && !teachingItems.has(row.classId)) {
+            teachingItems.set(row.classId, {
+              id: row.classId,
+              name: row.className,
+            });
+          }
           next[itemKey(row.classKind, row.classId)] = {
             selected: true,
             isHead: row.classKind === "admin" ? row.isHead : false,
@@ -72,7 +87,7 @@ export function AssignmentBatchDialog({
           };
         }
         setClasses(classRows);
-        setTeachings(teachingItems);
+        setTeachings(Array.from(teachingItems.values()));
         setSelection(next);
       })
       .catch((caught) => {
@@ -222,21 +237,21 @@ export function AssignmentBatchDialog({
                     );
                   })}
                   {teachings.map((row) => {
-                    const state = selection[itemKey("teaching", row.classId)];
+                    const state = selection[itemKey("teaching", row.id)];
                     return (
                       <div key={row.id} className="assignment-batch-row">
                         <Checkbox
                           isSelected={state?.selected ?? false}
                           isDisabled={saving}
                           onChange={(checked) =>
-                            toggleClass("teaching", row.classId, checked)
+                            toggleClass("teaching", row.id, checked)
                           }
                         >
                           <Checkbox.Content>
                             <Checkbox.Control>
                               <Checkbox.Indicator />
                             </Checkbox.Control>
-                            <Label>{row.className}（教学班）</Label>
+                            <Label>{row.name}（教学班）</Label>
                           </Checkbox.Content>
                         </Checkbox>
                       </div>

@@ -17,10 +17,13 @@ import {
   teacherListQuerySchema,
   teacherListSchema,
   teacherMutationResultSchema,
+  teachingClassListQuerySchema,
+  teachingClassListSchema,
   type UpdateTeacher,
   updateTeacherSchema,
 } from "@smart-sport/contracts";
 import { queryOptions } from "@tanstack/react-query";
+import { ApiError } from "../../../../shared/api/api-error";
 import { apiClient } from "../../../../shared/api/client";
 import type { TableQuery } from "../../../../shared/components/data-table/types";
 import type { FormSubmissionContext } from "../../../../shared/components/schema-form/types";
@@ -131,11 +134,16 @@ export async function assignmentEditorOptions(
     page: 1,
     pageSize: 100,
   });
+  const teachingClassInput = teachingClassListQuerySchema.parse({
+    ...scope.period,
+    page: 1,
+    pageSize: 100,
+  });
   const requestOptions = {
     ...(signal ? { signal } : {}),
     notify: false as const,
   };
-  const [assignments, classes] = await Promise.all([
+  const [assignments, classes, teachingClasses] = await Promise.all([
     apiClient.request(
       `/api/v1/schools/${scope.schoolId}/assignments?${params(assignmentInput)}`,
       assignmentListSchema,
@@ -146,8 +154,23 @@ export async function assignmentEditorOptions(
       administrativeClassListSchema,
       requestOptions,
     ),
+    apiClient
+      .request(
+        `/api/v1/schools/${scope.schoolId}/teaching-classes?${params(teachingClassInput)}`,
+        teachingClassListSchema,
+        requestOptions,
+      )
+      .then((result) => result.items)
+      .catch((caught) => {
+        if (caught instanceof ApiError && caught.status === 403) return [];
+        throw caught;
+      }),
   ]);
-  return { assignments: assignments.items, classes: classes.items };
+  return {
+    assignments: assignments.items,
+    classes: classes.items,
+    teachingClasses,
+  };
 }
 export function batchSetAssignments(
   scope: TeacherScope,

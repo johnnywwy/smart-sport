@@ -1,5 +1,12 @@
 # 地基 M1 进度记录
 
+## 2026-11-25 · T-093 教学班管理与选修学生名单（阶段完成）
+
+- 默认数据源新增教学班读写与选修学生名单接口：`GET /schools/:schoolId/teaching-classes`、`GET /teaching-classes/options`、`GET /teaching-classes/student-candidates`、`GET /teaching-classes/:id`、`GET /teaching-classes/:id/students`、`POST /teaching-classes`、`PATCH /teaching-classes/:id`、`DELETE /teaching-classes/:id`、`PUT /teaching-classes/:id/students`，接入 `TeachingClassWriteGuard` 在幂等之前校验参数、学年学期、`school:teaching-class:*` 动作范围与默认数据源可写性；错误码表补充 `20104`（学生不在本校或不在读）。
+- 删除教学班在有在读学生时返回 `20102` 拦截；`PUT /teaching-classes/:id/students` 校验 `version` 乐观锁与本校在读学生集合，并在事务内同步成员关联与审计日志。
+- 前端新增 `/m/base/teaching-class` 教学班管理页（支持关键字搜索、启停状态筛选、新增/编辑/删除弹窗及在读学生名单选择弹窗，按 `canCreate` 与 `allowedActions` 控制入口），同时在教师管理“设置任课”弹窗接入教学班列表加载（无 `school:teaching-class:view` 权限时降级为空列表），沿用 HeroUI 组件、分目录独立 CSS 与统一右上角提示。
+- 验证：契约 100 项（`98ca670`）、全仓类型检查、Biome 与 HeroUI 约束检查、模块依赖检查（17 项规则）、Web 62 文件 341 项测试及构建、后端单元 21 文件 86 项与集成 57 文件 468 项全量回归全部通过。T-093 仍未整体完成：教学班导入导出与独立数据源写入待做。
+
 ## 2026-11-25 · T-095 任课批量设置与复制上学年（阶段完成）
 
 - 默认数据源新增 `PUT /schools/:schoolId/assignments` 与 `POST /schools/:schoolId/assignments/copy-from-last-year`，接入 `AssignmentWriteGuard` 在幂等之前校验参数、学年学期、`school:teacher:update` 动作范围与默认数据源可写性（独立数据源返回 13004）。

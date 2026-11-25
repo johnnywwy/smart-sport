@@ -158,3 +158,9 @@ T-090 只提供存储约束；学校类型、在读状态、数据范围、平�
 - `PUT /schools/:schoolId/assignments` 与 `POST /schools/:schoolId/assignments/copy-from-last-year` 通过 `AssignmentWriteGuard` 在幂等前校验日历、`school:teacher:update` 范围与默认数据源可写性。
 - 批量设置按目标教师及操作人范围内的行政班（同学年）与教学班（同学年学期）差量同步，禁止教学班设为班主任，并在设置新班主任时清除同班同学年其他教师的班主任标记；操作人范围外的任课不会被修改或清除。
 - 复制上学年按上一学年起始年份匹配未毕业行政班与未停用教师任课，默认 `skip_existing` 幂等跳过已有记录并保持单班主任唯一，`replace` 模式先清理当前操作人范围内的目标学年行政班任课后复制；两接口均记录审计日志。
+
+## 18. T-093 教学班与选修学生名单阶段（2026-11-25）
+
+- `GET /schools/:schoolId/teaching-classes`、`GET /teaching-classes/options`、`GET /teaching-classes/:id` 与 `GET /teaching-classes/:id/students` 使用 `school:teaching-class:view`，显式要求学年与学期参数；`GET /teaching-classes/student-candidates` 使用 `school:teaching-class:update` 仅返回本校在读学生最小脱敏信息（姓名、学号、性别、行政班名称）。
+- `POST`、`PATCH`、`DELETE` 与 `PUT /teaching-classes/:id/students` 通过 `TeachingClassWriteGuard` 在幂等前校验日历、动作范围与默认数据源可写性；教学班下仍有在读学生时删除返回 `20102`，名单写入包含非本校或非在读学生时返回 `20104`，编辑与名单保存均校验 `version` 乐观锁并记录审计日志。
+- 前端接入 `/m/base/teaching-class` 教学班管理与学生名单弹窗，并同步在教师“设置任课”弹窗展示当前学年学期可选教学班（无教学班查看权限时降级为空列表）。教学班导入导出及独立数据源写入仍待后续阶段。

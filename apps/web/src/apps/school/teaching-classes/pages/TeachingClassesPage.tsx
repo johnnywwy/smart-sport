@@ -1,0 +1,127 @@
+import { Button, Spinner } from "@heroui/react";
+import type { TeachingClass } from "@smart-sport/contracts";
+import { type ReactNode, useState } from "react";
+import { useAcademicSelection } from "../../../../shared/hooks/use-academic-selection";
+import { TeachingClassForm } from "../components/teaching-class-form/TeachingClassForm";
+import { TeachingClassList } from "../components/teaching-class-list/TeachingClassList";
+import { TeachingClassStudentsDialog } from "../components/teaching-class-students-dialog/TeachingClassStudentsDialog";
+import {
+  initialTeachingClassQuery,
+  type TeachingClassScope,
+} from "../hooks/teaching-class-requests";
+import { useTeachingClassMutations } from "../hooks/use-teaching-class-mutations";
+import { useTeachingClasses } from "../hooks/use-teaching-classes";
+import type { TeachingClassTarget } from "../teaching-class-state";
+import "./TeachingClassesPage.css";
+
+export function TeachingClassesPage({
+  identityId,
+  schoolId,
+  schoolPicker,
+}: {
+  identityId: string;
+  schoolId: string;
+  schoolPicker?: ReactNode;
+}) {
+  const academic = useAcademicSelection(identityId);
+  if (
+    academic.status.loading ||
+    academic.status.error ||
+    !academic.queryPeriod
+  ) {
+    return (
+      <section className="teaching-classes-page">
+        <header className="teaching-classes-heading">
+          <h1>教学班管理</h1>
+          {schoolPicker}
+        </header>
+        <div
+          className="teaching-classes-state"
+          role={academic.status.error ? "alert" : "status"}
+        >
+          {academic.status.loading ? (
+            <>
+              <Spinner size="sm" /> 正在加载学年学期…
+            </>
+          ) : academic.status.error ? (
+            <>
+              <span>学年学期加载失败。</span>
+              <Button variant="secondary" onPress={academic.status.retry}>
+                重试
+              </Button>
+            </>
+          ) : (
+            "尚未设置当前学年学期，请先由管理员配置。"
+          )}
+        </div>
+      </section>
+    );
+  }
+  return (
+    <TeachingClassWorkspace
+      key={JSON.stringify([identityId, schoolId, academic.queryPeriod])}
+      scope={{ identityId, schoolId, period: academic.queryPeriod }}
+      schoolPicker={schoolPicker}
+    />
+  );
+}
+
+function TeachingClassWorkspace({
+  scope,
+  schoolPicker,
+}: {
+  scope: TeachingClassScope;
+  schoolPicker?: ReactNode;
+}) {
+  const [query, setQuery] = useState(initialTeachingClassQuery);
+  const [target, setTarget] = useState<TeachingClassTarget | null>(null);
+  const [rosterTarget, setRosterTarget] = useState<TeachingClass | null>(null);
+  const data = useTeachingClasses(scope, query);
+  const mutations = useTeachingClassMutations(scope);
+  const page = data.list.data ?? {
+    items: [],
+    total: 0,
+    page: query.page,
+    pageSize: query.pageSize,
+  };
+  return (
+    <section className="teaching-classes-page">
+      <TeachingClassList
+        scopeKey={JSON.stringify(scope)}
+        headingAccessory={schoolPicker}
+        data={page}
+        query={query}
+        onQueryChange={setQuery}
+        status={{
+          loading: data.list.isPending,
+          error: data.list.isError,
+          onRetry: () => void data.list.refetch(),
+        }}
+        canCreate={data.capabilities.data?.canCreate ?? false}
+        onOpen={setTarget}
+        onManageStudents={setRosterTarget}
+      />
+      {target && (
+        <TeachingClassForm
+          scope={scope}
+          scopeKey={JSON.stringify([
+            scope,
+            target.mode,
+            target.mode === "create" ? "create" : target.row.id,
+          ])}
+          target={target}
+          mutations={mutations}
+          onClose={() => setTarget(null)}
+        />
+      )}
+      {rosterTarget && (
+        <TeachingClassStudentsDialog
+          teachingClass={rosterTarget}
+          scope={scope}
+          mutations={mutations}
+          onClose={() => setRosterTarget(null)}
+        />
+      )}
+    </section>
+  );
+}
