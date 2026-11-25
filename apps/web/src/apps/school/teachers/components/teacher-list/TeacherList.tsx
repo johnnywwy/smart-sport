@@ -7,12 +7,16 @@ export function TeacherList(
     canCreate?: boolean;
     onCreate?: () => void;
     onAppend?: () => void;
+    onEdit?: (row: Teacher) => void;
+    onDelete?: (row: Teacher) => void;
   },
 ) {
   const {
     canCreate = false,
     onCreate = () => {},
     onAppend = () => {},
+    onEdit = () => {},
+    onDelete = () => {},
     ...table
   } = props;
   return (
@@ -51,6 +55,20 @@ export function TeacherList(
             render: (row) => (row.gender === 1 ? "男" : "女"),
           },
           { id: "phone", label: "手机号", render: (row) => row.phone ?? "—" },
+        ],
+        rowActions: [
+          {
+            action: "update",
+            label: "编辑",
+            onPress: onEdit,
+          },
+          {
+            action: "delete",
+            label: "停用",
+            danger: true,
+            opensDialog: true,
+            onPress: onDelete,
+          },
         ],
         rowLabel: (row) => row.name,
       }}

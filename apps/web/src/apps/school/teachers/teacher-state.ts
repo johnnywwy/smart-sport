@@ -1,4 +1,8 @@
-import { createTeacherSchema } from "@smart-sport/contracts";
+import {
+  createTeacherSchema,
+  type Teacher,
+  updateTeacherSchema,
+} from "@smart-sport/contracts";
 export type TeacherCreateMode = "new" | "existing";
 export function teacherCreateSchema(mode: TeacherCreateMode) {
   return {
@@ -44,4 +48,30 @@ export function teacherCreateValues(
         title: "",
         confirmed: false,
       };
+}
+export function teacherUpdateSchema(version: number) {
+  return {
+    safeParse(input: unknown) {
+      const values =
+        typeof input === "object" && input !== null
+          ? (input as Record<string, unknown>)
+          : {};
+      return updateTeacherSchema.safeParse({
+        version,
+        name: values.name,
+        gender: values.gender,
+        phone: values.clearPhone ? null : values.phone || undefined,
+        title: values.title === "" ? undefined : (values.title ?? undefined),
+      });
+    },
+  };
+}
+export function teacherUpdateValues(teacher: Teacher): Record<string, unknown> {
+  return {
+    name: teacher.name,
+    gender: teacher.gender,
+    phone: "",
+    clearPhone: false,
+    title: "",
+  };
 }

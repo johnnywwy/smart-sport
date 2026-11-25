@@ -4,13 +4,19 @@ import {
   ServiceUnavailableException,
 } from "@nestjs/common";
 import {
+  type ClassCalendarQuery,
   type CreateTeacher,
+  type DeleteTeacher,
   teacherMutationResultSchema,
+  type UpdateTeacher,
 } from "@smart-sport/contracts";
 import { v7 } from "uuid";
 import { ApiException } from "../../../api-response.js";
 import { MemberCredentials } from "../../../infra/crypto/member-credentials.js";
-import { TenantService } from "../../../infra/tenant/index.js";
+import {
+  type SchoolDatabase,
+  TenantService,
+} from "../../../infra/tenant/index.js";
 import {
   type IdentityContext,
   IdentityContextService,
@@ -20,6 +26,7 @@ import {
   MemberPolicy,
   MembersRepository,
 } from "../../platform/members/index.js";
+import { SchoolDataScopeService } from "../data-scope/index.js";
 import { TeachersRepository } from "./teachers.repository.js";
 
 type Metadata = { traceId: string; ip: string; userAgent: string };
@@ -39,7 +46,36 @@ export class TeacherMutationsService {
     private readonly credentials: MemberCredentials,
     @Inject(IdentityContextService)
     private readonly contexts: IdentityContextService,
+    @Inject(SchoolDataScopeService)
+    private readonly scopes: SchoolDataScopeService,
   ) {}
+
+  supports(school: SchoolDatabase) {
+    return this.teachers.isLocal(school);
+  }
+
+  async authorize(
+    action: "update" | "delete",
+    schoolId: string,
+    id: string,
+    calendar: ClassCalendarQuery,
+    actor: IdentityContext,
+  ) {
+    const scope = await this.scopes.resolve(
+      actor.identityId,
+      `school:teacher:${action}`,
+      schoolId,
+      calendar,
+    );
+    const school = await this.tenants.forSchool(scope.schoolId);
+    if (!this.supports(school)) throw new ApiException(13004);
+    const target = await this.teachers.findScoped(
+      school,
+      scope,
+      id.toLowerCase(),
+    );
+    if (!target) throw new ApiException(90004);
+  }
 
   async create(
     schoolId: string,
@@ -129,6 +165,192 @@ export class TeacherMutationsService {
         memberId: identity.id,
         accountCreated: account.accountCreated,
         initialPassword: account.initialPassword,
+      });
+    });
+    await this.contexts.invalidate();
+    return result;
+  }
+
+  async update(
+    schoolId: string,
+    id: string,
+    calendar: ClassCalendarQuery,
+    input: UpdateTeacher,
+    actor: IdentityContext,
+    metadata: Metadata,
+  ) {
+    const result = await this.members.transaction(async (tx) => {
+      actor = await this.policy.actor(tx, actor, "school:teacher:update");
+      const { target } = await this.policy.organization(
+        tx,
+        actor,
+        schoolId,
+        true,
+      );
+      if (target.type !== "school") throw new ApiException(90004);
+      const school = await this.tenants.forSchoolTransaction(tx, schoolId);
+      const scope = await this.scopes.resolve(
+        actor.identityId,
+        "school:teacher:update",
+        schoolId,
+        calendar,
+      );
+      const profile = await this.teachers.lockTarget(
+        tx,
+        school,
+        scope,
+        id.toLowerCase(),
+      );
+      if (!profile) throw new ApiException(90004);
+      if (profile.version !== input.version) throw new ApiException(90002);
+      const member = await this.members.find(
+        tx,
+        schoolId,
+        profile.identityId,
+        true,
+      );
+      if (!member) throw new ApiException(90004);
+      const phoneUpdate =
+        input.phone === undefined
+          ? {}
+          : input.phone === null
+            ? { phoneEnc: null, phoneHash: null }
+            : {
+                phoneEnc: this.credentials.encryptPhone(input.phone),
+                phoneHash: this.credentials.phoneHash(input.phone),
+              };
+      const updated = await this.teachers.updateProfile(
+        tx,
+        school,
+        profile.id,
+        input.version,
+        actor.identityId,
+        {
+          ...(input.name !== undefined ? { name: input.name } : {}),
+          ...(input.gender !== undefined ? { gender: input.gender } : {}),
+          ...phoneUpdate,
+        },
+      );
+      if (!updated) throw new ApiException(90002);
+      if (input.title !== undefined && input.title !== member.identity.title) {
+        const updatedIdentity = await this.members.update(
+          tx,
+          member.identity,
+          member.identity.version,
+          actor.identityId,
+          { title: input.title },
+        );
+        if (!updatedIdentity) throw new ApiException(90002);
+      }
+      await this.members.audit(tx, {
+        userId: actor.userId,
+        identityId: actor.identityId,
+        orgId: schoolId,
+        action: "teacher.update",
+        targetType: "teacher",
+        targetId: profile.id,
+        changes: {
+          before: {
+            name: profile.name,
+            gender: profile.gender,
+            hasPhone: profile.phoneEnc !== null,
+            title: member.identity.title,
+          },
+          after: {
+            name: updated.name,
+            gender: updated.gender,
+            hasPhone: updated.phoneEnc !== null,
+            title:
+              input.title !== undefined ? input.title : member.identity.title,
+          },
+        },
+        ...metadata,
+        createdAt: new Date(),
+      });
+      return teacherMutationResultSchema.parse({
+        teacherId: profile.id,
+        memberId: profile.identityId,
+        accountCreated: false,
+        initialPassword: null,
+      });
+    });
+    await this.contexts.invalidate();
+    return result;
+  }
+
+  async delete(
+    schoolId: string,
+    id: string,
+    calendar: ClassCalendarQuery,
+    input: DeleteTeacher,
+    actor: IdentityContext,
+    metadata: Metadata,
+  ) {
+    const result = await this.members.transaction(async (tx) => {
+      actor = await this.policy.actor(tx, actor, "school:teacher:delete");
+      const { target } = await this.policy.organization(
+        tx,
+        actor,
+        schoolId,
+        true,
+      );
+      if (target.type !== "school") throw new ApiException(90004);
+      const school = await this.tenants.forSchoolTransaction(tx, schoolId);
+      const scope = await this.scopes.resolve(
+        actor.identityId,
+        "school:teacher:delete",
+        schoolId,
+        calendar,
+      );
+      const profile = await this.teachers.lockTarget(
+        tx,
+        school,
+        scope,
+        id.toLowerCase(),
+      );
+      if (!profile) throw new ApiException(90004);
+      if (profile.version !== input.version) throw new ApiException(90002);
+      const member = await this.members.find(
+        tx,
+        schoolId,
+        profile.identityId,
+        true,
+      );
+      if (!member) throw new ApiException(90004);
+      const deleted = await this.teachers.softDeleteProfile(
+        tx,
+        school,
+        profile.id,
+        input.version,
+        actor.identityId,
+      );
+      if (!deleted) throw new ApiException(90002);
+      await this.members.softDelete(
+        tx,
+        member.identity.id,
+        schoolId,
+        actor.identityId,
+      );
+      await this.members.revokeSessions(tx, member.identity.id);
+      await this.members.audit(tx, {
+        userId: actor.userId,
+        identityId: actor.identityId,
+        orgId: schoolId,
+        action: "teacher.delete",
+        targetType: "teacher",
+        targetId: profile.id,
+        changes: {
+          name: profile.name,
+          memberId: profile.identityId,
+        },
+        ...metadata,
+        createdAt: new Date(),
+      });
+      return teacherMutationResultSchema.parse({
+        teacherId: profile.id,
+        memberId: profile.identityId,
+        accountCreated: false,
+        initialPassword: null,
       });
     });
     await this.contexts.invalidate();

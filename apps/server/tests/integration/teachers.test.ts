@@ -71,7 +71,7 @@ it("教师列表脱敏手机号，任课列表按所选学年学期和教师范�
   expect(list.items[0]).toMatchObject({
     name: "张老师",
     phone: "138****0000",
-    allowedActions: [],
+    allowedActions: ["update", "delete"],
   });
   const assignments = await f.request(
     `/schools/${s.schoolId}/assignments?${query(term)}`,

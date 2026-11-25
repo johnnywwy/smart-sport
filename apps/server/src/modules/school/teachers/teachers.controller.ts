@@ -1,5 +1,15 @@
 import type { IncomingMessage } from "node:http";
-import { Controller, Get, Header, Inject, Post, Req } from "@nestjs/common";
+import {
+  Controller,
+  Delete,
+  Get,
+  Header,
+  Inject,
+  Patch,
+  Post,
+  Req,
+  UseGuards,
+} from "@nestjs/common";
 import {
   type AssignmentListQuery,
   assignmentListQuerySchema,
@@ -9,6 +19,8 @@ import {
   classCalendarQuerySchema,
   classSchoolParamsSchema,
   createTeacherSchema,
+  type DeleteTeacher,
+  deleteTeacherSchema,
   successResponseSchema,
   type TeacherListQuery,
   teacherListQuerySchema,
@@ -16,6 +28,8 @@ import {
   teacherMutationResultSchema,
   teacherParamsSchema,
   teacherSchema,
+  type UpdateTeacher,
+  updateTeacherSchema,
 } from "@smart-sport/contracts";
 import { ClsService } from "nestjs-cls";
 import { RequirePermissions } from "../../../core/permission.guard.js";
@@ -24,6 +38,7 @@ import { Idempotent } from "../../../idempotency.js";
 import { ApiZodResponse, ZodRequest } from "../../../zod-route.js";
 import type { IdentityContext } from "../../platform/identity-context/index.js";
 import { TeacherMutationsService } from "./teacher-mutations.service.js";
+import { TeacherWriteGuard } from "./teacher-write.guard.js";
 import { TeachersService } from "./teachers.service.js";
 
 @Controller("api/v1/schools/:schoolId")
@@ -94,6 +109,73 @@ export class TeachersController {
       params.id,
       query,
       this.cls.get<IdentityContext>("identityContext"),
+    );
+  }
+  @Patch("teachers/:id")
+  @RequirePermissions("school:teacher:update")
+  @UseGuards(TeacherWriteGuard)
+  @Idempotent("school.teacher.update", (context) => {
+    const request = context.switchToHttp().getRequest<{
+      auth: { identityId: string };
+      params: { schoolId: string; id: string };
+    }>();
+    return `${request.auth.identityId}:${request.params.schoolId.toLowerCase()}:${request.params.id.toLowerCase()}`;
+  })
+  @ApiZodResponse(
+    200,
+    successResponseSchema(teacherMutationResultSchema),
+    "修改教师资料",
+  )
+  update(
+    @ZodRequest("params", teacherParamsSchema) params: {
+      schoolId: string;
+      id: string;
+    },
+    @ZodRequest("query", classCalendarQuerySchema) calendar: ClassCalendarQuery,
+    @ZodRequest("body", updateTeacherSchema) input: UpdateTeacher,
+    @Req() request: IncomingMessage,
+  ) {
+    return this.mutations.update(
+      params.schoolId,
+      params.id,
+      calendar,
+      input,
+      this.cls.get<IdentityContext>("identityContext"),
+      {
+        traceId: this.cls.getId(),
+        ip: request.socket.remoteAddress ?? "unknown",
+        userAgent: request.headers["user-agent"] ?? "",
+      },
+    );
+  }
+  @Delete("teachers/:id")
+  @RequirePermissions("school:teacher:delete")
+  @UseGuards(TeacherWriteGuard)
+  @ApiZodResponse(
+    200,
+    successResponseSchema(teacherMutationResultSchema),
+    "停用教师",
+  )
+  delete(
+    @ZodRequest("params", teacherParamsSchema) params: {
+      schoolId: string;
+      id: string;
+    },
+    @ZodRequest("query", classCalendarQuerySchema) calendar: ClassCalendarQuery,
+    @ZodRequest("body", deleteTeacherSchema) input: DeleteTeacher,
+    @Req() request: IncomingMessage,
+  ) {
+    return this.mutations.delete(
+      params.schoolId,
+      params.id,
+      calendar,
+      input,
+      this.cls.get<IdentityContext>("identityContext"),
+      {
+        traceId: this.cls.getId(),
+        ip: request.socket.remoteAddress ?? "unknown",
+        userAgent: request.headers["user-agent"] ?? "",
+      },
     );
   }
   @Get("assignments")

@@ -4,9 +4,13 @@ import {
   type ClassCalendarQuery,
   type CreateTeacher,
   createTeacherSchema,
+  type DeleteTeacher,
+  deleteTeacherSchema,
   teacherListQuerySchema,
   teacherListSchema,
   teacherMutationResultSchema,
+  type UpdateTeacher,
+  updateTeacherSchema,
 } from "@smart-sport/contracts";
 import { queryOptions } from "@tanstack/react-query";
 import { apiClient } from "../../../../shared/api/client";
@@ -73,5 +77,33 @@ export function createTeacher(
     `/api/v1/schools/${scope.schoolId}/teachers`,
     teacherMutationResultSchema,
     { method: "POST", body: createTeacherSchema.parse(input), ...context },
+  );
+}
+export function updateTeacher(
+  scope: TeacherScope,
+  id: string,
+  input: UpdateTeacher,
+  context: FormSubmissionContext,
+) {
+  return apiClient.request(
+    `/api/v1/schools/${scope.schoolId}/teachers/${id}?${params(scope.period)}`,
+    teacherMutationResultSchema,
+    { method: "PATCH", body: updateTeacherSchema.parse(input), ...context },
+  );
+}
+export function deleteTeacher(
+  scope: TeacherScope,
+  id: string,
+  input: DeleteTeacher,
+  signal?: AbortSignal,
+) {
+  return apiClient.request(
+    `/api/v1/schools/${scope.schoolId}/teachers/${id}?${params(scope.period)}`,
+    teacherMutationResultSchema,
+    {
+      method: "DELETE",
+      body: deleteTeacherSchema.parse(input),
+      ...(signal ? { signal } : {}),
+    },
   );
 }

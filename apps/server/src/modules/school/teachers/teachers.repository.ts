@@ -1,10 +1,15 @@
-import { Injectable } from "@nestjs/common";
+import { Inject, Injectable } from "@nestjs/common";
 import type {
   AssignmentListQuery,
   TeacherListQuery,
 } from "@smart-sport/contracts";
-import { and, asc, count, eq, ilike } from "drizzle-orm";
+import { and, asc, count, eq, ilike, inArray, isNull, sql } from "drizzle-orm";
+import { DataSourceRegistry } from "../../../database/registry.js";
 import type { SchoolDatabase } from "../../../infra/tenant/index.js";
+import {
+  type SchoolTransaction,
+  SchoolWriteRepository,
+} from "../../../infra/tenant/school-write.repository.js";
 import type { SchoolRowScope } from "../../../infra/tenant/scope-filter.js";
 import {
   assignmentScopeFilter,
@@ -12,7 +17,108 @@ import {
 } from "../../../infra/tenant/teacher-scope-filter.js";
 
 @Injectable()
-export class TeachersRepository {
+export class TeachersRepository extends SchoolWriteRepository {
+  constructor(@Inject(DataSourceRegistry) sources: DataSourceRegistry) {
+    super(sources);
+  }
+  async allowedTeachers(
+    school: SchoolDatabase,
+    scope: SchoolRowScope,
+    ids: string[],
+  ) {
+    if (!ids.length) return new Set<string>();
+    const rows = await school.db
+      .select({ id: school.t.teacherProfiles.id })
+      .from(school.t.teacherProfiles)
+      .where(
+        and(
+          inArray(school.t.teacherProfiles.id, ids),
+          teacherScopeFilter(school, scope),
+        ),
+      );
+    return new Set(rows.map((row) => row.id));
+  }
+  async findScoped(school: SchoolDatabase, scope: SchoolRowScope, id: string) {
+    return (
+      await school.db
+        .select({ id: school.t.teacherProfiles.id })
+        .from(school.t.teacherProfiles)
+        .where(
+          and(
+            eq(school.t.teacherProfiles.id, id),
+            teacherScopeFilter(school, scope),
+          ),
+        )
+    )[0];
+  }
+  async lockTarget(
+    tx: SchoolTransaction,
+    school: SchoolDatabase,
+    scope: SchoolRowScope,
+    id: string,
+  ) {
+    return (
+      await tx
+        .select()
+        .from(school.t.teacherProfiles)
+        .where(
+          and(
+            eq(school.t.teacherProfiles.id, id),
+            teacherScopeFilter(school, scope),
+          ),
+        )
+        .for("update")
+    )[0];
+  }
+  async updateProfile(
+    tx: SchoolTransaction,
+    school: SchoolDatabase,
+    id: string,
+    version: number,
+    actorId: string,
+    changes: {
+      name?: string;
+      gender?: number;
+      phoneEnc?: string | null;
+      phoneHash?: string | null;
+    },
+  ) {
+    const p = school.t.teacherProfiles;
+    return (
+      await tx
+        .update(p)
+        .set({
+          ...changes,
+          version: sql`${p.version}+1`,
+          updatedAt: new Date(),
+          updatedBy: actorId,
+        })
+        .where(and(eq(p.id, id), eq(p.version, version), isNull(p.deletedAt)))
+        .returning()
+    )[0];
+  }
+  async softDeleteProfile(
+    tx: SchoolTransaction,
+    school: SchoolDatabase,
+    id: string,
+    version: number,
+    actorId: string,
+  ) {
+    const p = school.t.teacherProfiles;
+    const now = new Date();
+    return (
+      await tx
+        .update(p)
+        .set({
+          deletedAt: now,
+          version: sql`${p.version}+1`,
+          updatedAt: now,
+          updatedBy: actorId,
+        })
+        .where(and(eq(p.id, id), eq(p.version, version), isNull(p.deletedAt)))
+        .returning()
+    )[0];
+  }
   async profileByIdentity(school: SchoolDatabase, identityId: string) {
     return (
       await school.db

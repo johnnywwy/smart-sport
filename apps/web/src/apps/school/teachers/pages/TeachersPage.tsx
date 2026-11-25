@@ -1,7 +1,10 @@
 import { Button, Spinner } from "@heroui/react";
+import type { Teacher } from "@smart-sport/contracts";
 import { type ReactNode, useState } from "react";
 import { useAcademicSelection } from "../../../../shared/hooks/use-academic-selection";
 import { AssignmentList } from "../components/assignment-list/AssignmentList";
+import { TeacherDeleteDialog } from "../components/teacher-delete-dialog/TeacherDeleteDialog";
+import { TeacherEditDialog } from "../components/teacher-edit-dialog/TeacherEditDialog";
 import { TeacherForm } from "../components/teacher-form/TeacherForm";
 import { TeacherList } from "../components/teacher-list/TeacherList";
 import { initialTeacherQuery } from "../hooks/teacher-requests";
@@ -67,6 +70,8 @@ function TeacherWorkspace({
   const [teacherQuery, setTeacherQuery] = useState(initialTeacherQuery);
   const [assignmentQuery, setAssignmentQuery] = useState(initialTeacherQuery);
   const [createMode, setCreateMode] = useState<TeacherCreateMode | null>(null);
+  const [editingTeacher, setEditingTeacher] = useState<Teacher | null>(null);
+  const [deletingTeacher, setDeletingTeacher] = useState<Teacher | null>(null);
   const scope = { identityId, schoolId, period };
   const data = useTeachers(scope, teacherQuery, assignmentQuery);
   const mutations = useTeacherMutations(scope);
@@ -101,6 +106,8 @@ function TeacherWorkspace({
         canCreate
         onCreate={() => setCreateMode("new")}
         onAppend={() => setCreateMode("existing")}
+        onEdit={setEditingTeacher}
+        onDelete={setDeletingTeacher}
       />
       <AssignmentList
         scopeKey={JSON.stringify([scope, "assignments"])}
@@ -119,6 +126,21 @@ function TeacherWorkspace({
           scopeKey={JSON.stringify([scope, createMode])}
           mutations={mutations}
           onClose={() => setCreateMode(null)}
+        />
+      )}
+      {editingTeacher && (
+        <TeacherEditDialog
+          teacher={editingTeacher}
+          scopeKey={JSON.stringify([scope, "edit"])}
+          mutations={mutations}
+          onClose={() => setEditingTeacher(null)}
+        />
+      )}
+      {deletingTeacher && (
+        <TeacherDeleteDialog
+          teacher={deletingTeacher}
+          mutations={mutations}
+          onClose={() => setDeletingTeacher(null)}
         />
       )}
     </section>

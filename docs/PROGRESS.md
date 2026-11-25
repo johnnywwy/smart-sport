@@ -1,5 +1,12 @@
 # 地基 M1 进度记录
 
+## 2026-11-25 · T-095 教师资料修改与停用（阶段完成）
+
+- 默认数据源新增 `PATCH /schools/:schoolId/teachers/:id` 和 `DELETE /schools/:schoolId/teachers/:id`，接入 `TeacherWriteGuard` 位于 `@Idempotent` 之前校验参数、日历与动作范围；列表及详情同步按动作范围与数据源可写性返回 `allowedActions`（`update` / `delete`）。
+- 修改支持姓名、性别、手机号（留空保留、传 `null` 清空）和职务，严格校验 `version` 乐观锁与目标范围并写入审计日志（不记录明文或密文手机号）；停用同时软删除教师档案与学校 `teacher` 身份、吊销会话并失效上下文缓存，停用后可重新追加。
+- 前端教师管理页接入“编辑”和“停用”行操作及弹窗，按每行 `allowedActions` 显示，成功后提示并刷新教师与任课查询缓存。
+- 验证：Biome、UI 约束、893+ 模块依赖方向与 17 项依赖规则、contracts/server/web 类型检查、Web 全量 60 文件 335 项测试、后端 21 文件 86 项单元与教师 2 文件 8 项集成测试全部通过。T-095 仍未整体完成：任课批量设置、复制上学年与导入导出待做。下一步实现 `PUT /schools/:schoolId/assignments` 与 `POST /schools/:schoolId/assignments/copy-from-last-year`。
+
 ## 2026-11-25 · T-095 教师账号与档案原子创建（阶段完成）
 
 - 默认数据源新增 `POST /schools/:schoolId/teachers`。账号、学校 teacher 身份、默认“体育教师”角色和教师档案在同一成员写事务中完成；独立数据源拒绝写入，避免跨库半成功。已有账号追加必须明确确认，已有本校教师身份返回重复错误。

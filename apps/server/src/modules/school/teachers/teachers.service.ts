@@ -19,12 +19,15 @@ import {
   IdentityContextService,
 } from "../../platform/identity-context/index.js";
 import { SchoolDataScopeService } from "../data-scope/index.js";
+import { TeacherMutationsService } from "./teacher-mutations.service.js";
 import { TeachersRepository } from "./teachers.repository.js";
 
 @Injectable()
 export class TeachersService {
   constructor(
     @Inject(TeachersRepository) private readonly repository: TeachersRepository,
+    @Inject(TeacherMutationsService)
+    private readonly mutations: TeacherMutationsService,
     @Inject(TenantService) private readonly tenants: TenantService,
     @Inject(SchoolDataScopeService)
     private readonly scopes: SchoolDataScopeService,
@@ -48,7 +51,7 @@ export class TeachersService {
     if (!row) throw new ApiException(90004);
     return row;
   }
-  /** 不额外绑定班级/档案查看权限；写动作待真实写接口实现后再提供。 */
+  /** 不额外绑定班级/档案查看权限；按实际动作范围计算 update/delete。 */
   teachers(
     schoolId: string,
     query: TeacherListQuery,
@@ -62,6 +65,29 @@ export class TeachersService {
         query,
         id?.toLowerCase(),
       );
+      const ids = result.items.map((row) => row.id);
+      const actions = new Map<string, Set<string>>();
+      if (ids.length && this.mutations.supports(school))
+        for (const action of ["update", "delete"] as const) {
+          try {
+            const actionScope = await this.scopes.resolve(
+              actor.identityId,
+              `school:teacher:${action}`,
+              schoolId,
+              query,
+            );
+            actions.set(
+              action,
+              await this.repository.allowedTeachers(school, actionScope, ids),
+            );
+          } catch (error) {
+            if (
+              !(error instanceof ApiException) ||
+              ![11101, 90004, 13001, 13002, 13003].includes(error.code)
+            )
+              throw error;
+          }
+        }
       return teacherListSchema.parse({
         ...result,
         page: query.page,
@@ -69,7 +95,9 @@ export class TeachersService {
         items: result.items.map(({ phoneEnc, ...row }) => ({
           ...row,
           phone: this.credentials.maskedPhone(phoneEnc),
-          allowedActions: [],
+          allowedActions: ["update", "delete"].filter((action) =>
+            actions.get(action)?.has(row.id),
+          ),
         })),
       });
     });

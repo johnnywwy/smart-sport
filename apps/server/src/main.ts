@@ -224,6 +224,7 @@ import {
   TeachersController,
   TeachersRepository,
   TeachersService,
+  TeacherWriteGuard,
 } from "./modules/school/teachers/index.js";
 import { RateLimitGuard } from "./rate-limit.js";
 import { requestContextMiddleware } from "./request-context.js";
@@ -385,6 +386,7 @@ const databaseConfig = loadDatabaseConfig();
     TeachersRepository,
     TeachersService,
     TeacherMutationsService,
+    TeacherWriteGuard,
     AuthContextService,
     { provide: AUTH_CONTEXT_LOADER, useExisting: AuthContextService },
     { provide: ACCESS_TOKEN_VERIFIER, useExisting: AccessTokenSigner },

@@ -243,6 +243,33 @@ export class MembersRepository {
   audit(tx: MemberTransaction, input: typeof auditLogs.$inferInsert) {
     return auditWriter.write(tx, input);
   }
+  async softDelete(
+    tx: MemberTransaction,
+    id: string,
+    orgId: string,
+    actorId: string,
+  ) {
+    const now = new Date();
+    return (
+      await tx
+        .update(identities)
+        .set({
+          status: 0,
+          deletedAt: now,
+          updatedAt: now,
+          updatedBy: actorId,
+          version: sql`${identities.version}+1`,
+        })
+        .where(
+          and(
+            eq(identities.id, id),
+            eq(identities.orgId, orgId),
+            isNull(identities.deletedAt),
+          ),
+        )
+        .returning()
+    )[0];
+  }
   revokeSessions(tx: MemberTransaction, identityId: string) {
     return tx
       .update(userSessions)
