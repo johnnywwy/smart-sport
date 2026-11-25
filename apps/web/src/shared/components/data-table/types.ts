@@ -29,7 +29,7 @@ export type TableFilter = {
   options: readonly { id: string; label: string }[];
 };
 export type TableAction = {
-  id: "create" | "import" | "export";
+  id: "create" | "secondary" | "import" | "export";
   label: string;
   permission: PermissionCode;
   onPress: () => void;

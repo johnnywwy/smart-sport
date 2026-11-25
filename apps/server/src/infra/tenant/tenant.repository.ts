@@ -40,8 +40,12 @@ export class TenantRepository {
   }
 
   async snapshot(schoolId: string) {
+    return this.snapshotFrom(this.db, schoolId);
+  }
+
+  async snapshotFrom(db: NodePgDatabase, schoolId: string) {
     // 登记与版本必须来自同一个快照，避免并发停用被缓存到新版本下。
-    const [row] = await this.db
+    const [row] = await db
       .select({
         tenant: schoolTenants,
         revision: tenantRegistryRevision.version,

@@ -84,6 +84,27 @@ export class MembersRepository {
       lock ? await query.for("update", { of: identities }) : await query
     )[0];
   }
+  async identityByUser(
+    tx: MemberTransaction,
+    orgId: string,
+    userId: string,
+    type: "teacher" | "school",
+  ) {
+    return (
+      await tx
+        .select({ identity: identities })
+        .from(identities)
+        .where(
+          and(
+            eq(identities.orgId, orgId),
+            eq(identities.userId, userId),
+            eq(identities.type, type),
+            isNull(identities.deletedAt),
+          ),
+        )
+        .for("update", { of: identities })
+    )[0]?.identity;
+  }
   async department(tx: MemberTransaction, orgId: string, id: string) {
     return (
       await tx

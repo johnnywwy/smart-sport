@@ -67,6 +67,26 @@ export class TenantService {
     return value;
   }
 
+  /** 默认数据源写事务使用同一连接；独立数据源由调用方拒绝写入。 */
+  async forSchoolTransaction(
+    db: NodePgDatabase,
+    schoolId: string,
+  ): Promise<SchoolDatabase> {
+    if (!validate(schoolId)) throw new ApiException(90004);
+    const snapshot = await this.repository.snapshotFrom(db, schoolId);
+    if (
+      snapshot?.tenant?.status !== "active" ||
+      snapshot.tenant.schemaName !== schoolSchemaName(schoolId)
+    )
+      throw new ApiException(90004);
+    if (snapshot.tenant.datasource !== "default") throw new ApiException(13004);
+    return Object.freeze({
+      schoolId: schoolId.toLowerCase(),
+      db,
+      t: createSchoolTables(snapshot.tenant.schemaName),
+    });
+  }
+
   onApplicationShutdown() {
     this.cache.clear();
   }

@@ -2,9 +2,12 @@ import { Button, Spinner } from "@heroui/react";
 import { type ReactNode, useState } from "react";
 import { useAcademicSelection } from "../../../../shared/hooks/use-academic-selection";
 import { AssignmentList } from "../components/assignment-list/AssignmentList";
+import { TeacherForm } from "../components/teacher-form/TeacherForm";
 import { TeacherList } from "../components/teacher-list/TeacherList";
 import { initialTeacherQuery } from "../hooks/teacher-requests";
+import { useTeacherMutations } from "../hooks/use-teacher-mutations";
 import { useTeachers } from "../hooks/use-teachers";
+import type { TeacherCreateMode } from "../teacher-state";
 import "./TeachersPage.css";
 export function TeachersPage({
   identityId,
@@ -63,8 +66,10 @@ function TeacherWorkspace({
 }) {
   const [teacherQuery, setTeacherQuery] = useState(initialTeacherQuery);
   const [assignmentQuery, setAssignmentQuery] = useState(initialTeacherQuery);
+  const [createMode, setCreateMode] = useState<TeacherCreateMode | null>(null);
   const scope = { identityId, schoolId, period };
   const data = useTeachers(scope, teacherQuery, assignmentQuery);
+  const mutations = useTeacherMutations(scope);
   const teacherPage = data.teachers.data ?? {
     items: [],
     total: 0,
@@ -93,6 +98,9 @@ function TeacherWorkspace({
           error: data.teachers.isError,
           onRetry: () => void data.teachers.refetch(),
         }}
+        canCreate
+        onCreate={() => setCreateMode("new")}
+        onAppend={() => setCreateMode("existing")}
       />
       <AssignmentList
         scopeKey={JSON.stringify([scope, "assignments"])}
@@ -105,6 +113,14 @@ function TeacherWorkspace({
           onRetry: () => void data.assignments.refetch(),
         }}
       />
+      {createMode && (
+        <TeacherForm
+          mode={createMode}
+          scopeKey={JSON.stringify([scope, createMode])}
+          mutations={mutations}
+          onClose={() => setCreateMode(null)}
+        />
+      )}
     </section>
   );
 }

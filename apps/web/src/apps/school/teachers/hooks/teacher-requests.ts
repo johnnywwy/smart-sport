@@ -1,13 +1,17 @@
-import type { ClassCalendarQuery } from "@smart-sport/contracts";
 import {
   assignmentListQuerySchema,
   assignmentListSchema,
+  type ClassCalendarQuery,
+  type CreateTeacher,
+  createTeacherSchema,
   teacherListQuerySchema,
   teacherListSchema,
+  teacherMutationResultSchema,
 } from "@smart-sport/contracts";
 import { queryOptions } from "@tanstack/react-query";
 import { apiClient } from "../../../../shared/api/client";
 import type { TableQuery } from "../../../../shared/components/data-table/types";
+import type { FormSubmissionContext } from "../../../../shared/components/schema-form/types";
 
 export type TeacherScope = {
   identityId: string;
@@ -59,4 +63,15 @@ export const assignmentsOptions = (scope: TeacherScope, query: TableQuery) => {
 };
 export function initialTeacherQuery(): TableQuery {
   return { page: 1, pageSize: 20, keyword: "", filters: {}, deleted: false };
+}
+export function createTeacher(
+  scope: TeacherScope,
+  input: CreateTeacher,
+  context: FormSubmissionContext,
+) {
+  return apiClient.request(
+    `/api/v1/schools/${scope.schoolId}/teachers`,
+    teacherMutationResultSchema,
+    { method: "POST", body: createTeacherSchema.parse(input), ...context },
+  );
 }

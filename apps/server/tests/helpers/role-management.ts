@@ -205,6 +205,7 @@ import {
   SchoolDataScopeService,
 } from "../../src/modules/school/data-scope/index.js";
 import {
+  TeacherMutationsService,
   TeachersController,
   TeachersRepository,
   TeachersService,
@@ -354,6 +355,7 @@ export async function roleManagementFixture(
       ClassOptionsService,
       TeachersRepository,
       TeachersService,
+      TeacherMutationsService,
       ...(withAuth
         ? [AuthRepository, AuthService, IdentitiesRepository, IdentitiesService]
         : []),

@@ -2,16 +2,42 @@ import type { Teacher } from "@smart-sport/contracts";
 import { DataTable } from "../../../../../shared/components/data-table/DataTable";
 import type { DataTableProps } from "../../../../../shared/components/data-table/types";
 import "./TeacherList.css";
-export function TeacherList(props: Omit<DataTableProps<Teacher>, "config">) {
+export function TeacherList(
+  props: Omit<DataTableProps<Teacher>, "config"> & {
+    canCreate?: boolean;
+    onCreate?: () => void;
+    onAppend?: () => void;
+  },
+) {
+  const {
+    canCreate = false,
+    onCreate = () => {},
+    onAppend = () => {},
+    ...table
+  } = props;
   return (
     <DataTable
-      {...props}
+      {...table}
       config={{
         title: "教师管理",
         description: "教师资料与任课安排；手机号默认脱敏。",
         searchPlaceholder: "教师姓名",
         searchMaxLength: 100,
-        permissions: [],
+        permissions: canCreate ? ["school:teacher:create"] : [],
+        actions: [
+          {
+            id: "secondary",
+            label: "新增教师",
+            permission: "school:teacher:create",
+            onPress: onCreate,
+          },
+          {
+            id: "create",
+            label: "追加已有账号",
+            permission: "school:teacher:create",
+            onPress: onAppend,
+          },
+        ],
         columns: [
           {
             id: "name",

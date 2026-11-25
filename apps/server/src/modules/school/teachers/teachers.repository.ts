@@ -13,6 +13,22 @@ import {
 
 @Injectable()
 export class TeachersRepository {
+  async profileByIdentity(school: SchoolDatabase, identityId: string) {
+    return (
+      await school.db
+        .select()
+        .from(school.t.teacherProfiles)
+        .where(eq(school.t.teacherProfiles.identityId, identityId))
+    )[0];
+  }
+  async insertProfile(
+    school: SchoolDatabase,
+    input: typeof school.t.teacherProfiles.$inferInsert,
+  ) {
+    return (
+      await school.db.insert(school.t.teacherProfiles).values(input).returning()
+    )[0];
+  }
   async teachers(
     school: SchoolDatabase,
     scope: SchoolRowScope,

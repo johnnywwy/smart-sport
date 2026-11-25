@@ -220,6 +220,7 @@ import {
   SchoolDataScopeService,
 } from "./modules/school/data-scope/index.js";
 import {
+  TeacherMutationsService,
   TeachersController,
   TeachersRepository,
   TeachersService,
@@ -383,6 +384,7 @@ const databaseConfig = loadDatabaseConfig();
     ClassOptionsService,
     TeachersRepository,
     TeachersService,
+    TeacherMutationsService,
     AuthContextService,
     { provide: AUTH_CONTEXT_LOADER, useExisting: AuthContextService },
     { provide: ACCESS_TOKEN_VERIFIER, useExisting: AccessTokenSigner },
