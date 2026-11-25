@@ -1,0 +1,43 @@
+.student-detail-dialog {
+  width: min(560px, calc(100vw - 32px));
+}
+
+.student-detail-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 16px;
+  margin: 0;
+}
+
+.student-detail-item {
+  display: grid;
+  gap: 4px;
+}
+
+.student-detail-item dt {
+  font-size: 12px;
+  color: var(--color-text-muted);
+}
+
+.student-detail-item dd {
+  margin: 0;
+  font-size: 14px;
+  color: var(--color-text);
+}
+
+.student-detail-full {
+  grid-column: 1 / -1;
+}
+
+.student-detail-sensitive {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.student-detail-error {
+  margin-top: 8px;
+  color: var(--color-danger);
+  font-size: 13px;
+}
