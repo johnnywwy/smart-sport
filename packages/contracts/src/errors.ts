@@ -52,6 +52,10 @@ export const classErrors = {
   20102: { status: 409, message: "班级下仍有在读学生，不能删除" },
 } as const;
 
+export const teacherErrors = {
+  20105: { status: 409, message: "教师账号已存在，请确认追加本校教师身份" },
+} as const;
+
 export const academicErrors = {
   20001: { status: 409, message: "学年已存在" },
   20002: { status: 409, message: "学年已关闭，不能修改" },
@@ -93,6 +97,7 @@ export const apiErrors = {
   ...organizationErrors,
   ...academicErrors,
   ...classErrors,
+  ...teacherErrors,
   ...numberErrors,
   ...dictErrors,
   12008: { status: 409, message: "账号信息已存在，请使用追加身份" },
