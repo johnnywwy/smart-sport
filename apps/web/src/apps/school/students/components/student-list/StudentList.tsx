@@ -1,0 +1,136 @@
+import type { Student } from "@smart-sport/contracts";
+import { DataTable } from "../../../../../shared/components/data-table/DataTable";
+import type { DataTableProps } from "../../../../../shared/components/data-table/types";
+import type { StudentFilterOption } from "../../hooks/student-requests";
+import {
+  type StudentTarget,
+  studentGenderLabel,
+  studentStatusLabel,
+} from "../../student-state";
+import "./StudentList.css";
+
+export function StudentList({
+  canCreate,
+  classOptions,
+  teachingClassOptions,
+  onOpen,
+  onInspect,
+  ...table
+}: Omit<DataTableProps<Student>, "config"> & {
+  canCreate: boolean;
+  classOptions: readonly StudentFilterOption[];
+  teachingClassOptions: readonly StudentFilterOption[];
+  onOpen: (target: StudentTarget) => void;
+  onInspect: (row: Student) => void;
+}) {
+  return (
+    <div className="student-list">
+      <DataTable
+        {...table}
+        config={{
+          title: "学生管理",
+          description: "管理当前学年本校学生档案，证件号默认脱敏展示",
+          searchPlaceholder: "姓名或学号",
+          searchMaxLength: 100,
+          permissions: canCreate ? ["school:student:create"] : [],
+          filters: [
+            {
+              id: "status",
+              label: "学籍状态",
+              options: [
+                { id: "studying", label: "在读" },
+                { id: "suspended", label: "休学" },
+                { id: "graduated", label: "毕业" },
+                { id: "transferred_out", label: "转出" },
+              ],
+            },
+            ...(classOptions.length > 0
+              ? [
+                  {
+                    id: "classId",
+                    label: "行政班",
+                    options: [...classOptions],
+                  },
+                ]
+              : []),
+            ...(teachingClassOptions.length > 0
+              ? [
+                  {
+                    id: "teachingClassId",
+                    label: "教学班",
+                    options: [...teachingClassOptions],
+                  },
+                ]
+              : []),
+          ],
+          actions: [
+            {
+              id: "create",
+              label: "新增学生",
+              permission: "school:student:create",
+              onPress: () => onOpen({ mode: "create" }),
+            },
+          ],
+          columns: [
+            {
+              id: "studentNo",
+              label: "学号",
+              required: true,
+              render: (row) => row.studentNo,
+            },
+            {
+              id: "name",
+              label: "姓名",
+              required: true,
+              render: (row) => row.name,
+            },
+            {
+              id: "gender",
+              label: "性别",
+              render: (row) => studentGenderLabel(row.gender),
+            },
+            {
+              id: "className",
+              label: "行政班",
+              render: (row) => row.className,
+            },
+            {
+              id: "teachingClasses",
+              label: "所在教学班",
+              render: (row) =>
+                row.teachingClasses.length > 0
+                  ? row.teachingClasses.join("、")
+                  : "未分班",
+            },
+            {
+              id: "maskedIdNo",
+              label: "证件号",
+              render: (row) => row.maskedIdNo,
+            },
+            {
+              id: "status",
+              label: "状态",
+              render: (row) => studentStatusLabel(row.status),
+            },
+          ],
+          rowLabel: (row) => `${row.name}（${row.studentNo}）`,
+          rowDetails: { label: "详情", onPress: onInspect },
+          rowActions: [
+            {
+              action: "update",
+              label: "编辑",
+              onPress: (row) => onOpen({ mode: "update", row }),
+            },
+            {
+              action: "delete",
+              label: "删除",
+              danger: true,
+              opensDialog: true,
+              onPress: (row) => onOpen({ mode: "delete", row }),
+            },
+          ],
+        }}
+      />
+    </div>
+  );
+}

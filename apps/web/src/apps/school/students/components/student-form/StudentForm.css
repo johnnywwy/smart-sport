@@ -1,0 +1,24 @@
+.student-form {
+  width: min(620px, calc(100vw - 32px));
+}
+
+.student-check-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--color-surface-muted);
+  font-size: 13px;
+}
+
+.student-check-message {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+.student-check-error {
+  margin: 0;
+  color: var(--color-danger);
+}

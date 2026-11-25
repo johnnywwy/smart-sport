@@ -164,3 +164,10 @@ T-090 只提供存储约束；学校类型、在读状态、数据范围、平�
 - `GET /schools/:schoolId/teaching-classes`、`GET /teaching-classes/options`、`GET /teaching-classes/:id` 与 `GET /teaching-classes/:id/students` 使用 `school:teaching-class:view`，显式要求学年与学期参数；`GET /teaching-classes/student-candidates` 使用 `school:teaching-class:update` 仅返回本校在读学生最小脱敏信息（姓名、学号、性别、行政班名称）。
 - `POST`、`PATCH`、`DELETE` 与 `PUT /teaching-classes/:id/students` 通过 `TeachingClassWriteGuard` 在幂等前校验日历、动作范围与默认数据源可写性；教学班下仍有在读学生时删除返回 `20102`，名单写入包含非本校或非在读学生时返回 `20104`，编辑与名单保存均校验 `version` 乐观锁并记录审计日志。
 - 前端接入 `/m/base/teaching-class` 教学班管理与学生名单弹窗，并同步在教师“设置任课”弹窗展示当前学年学期可选教学班（无教学班查看权限时降级为空列表）。教学班导入导出及独立数据源写入仍待后续阶段。
+
+## 19. T-094 学生档案管理与敏感信息查看阶段（2026-11-26）
+
+- `GET /schools/:schoolId/students/options`、`GET /students`、`GET /students/:id` 使用 `school:student:view`，显式要求学年与学期参数；按 `studentScopeFilter` 严格隔离年级组长与体育教师可见学生，行政班显示名结合当前学年学制格式化，证件号默认脱敏。
+- `GET /schools/:schoolId/students/:id/sensitive` 使用 `school:student:sensitive`，解密返回明文证件号并写入 `student.sensitive.view` 审计日志（审计内容不记录明文或密文）。
+- `POST`、`PATCH`、`DELETE` 通过 `StudentWriteGuard` 在幂等前校验日历、动作范围与默认数据源可写性；建档在事务内完成证件加密哈希、学号查重（`20103`）、跨校索引查重（本校在读 `20103`、他校在读 `20201`、他校毕业复用原索引并追加历史）、写入学年学籍与审计日志；编辑与删除校验 `version` 乐观锁并同步维护学年学籍与索引状态。
+- 前端接入 `/m/base/students` 学生管理页，支持列表筛选、新增前证件查重、增删改及详情页按权限查看明文证件号。学生导入导出及独立数据源写入仍待后续阶段。

@@ -1,5 +1,13 @@
 # 地基 M1 进度记录
 
+## 2026-11-26 · T-094 学生档案管理与敏感信息查看（阶段完成）
+
+- 补齐学生契约与默认数据源全量读写接口：`GET /schools/:schoolId/students/options`、`GET /students`、`GET /students/:id`、`GET /students/:id/sensitive`、`POST /students`、`PATCH /students/:id`、`DELETE /students/:id`。
+- 新增与修改经 `StudentWriteGuard` 在幂等前校验日历、动作范围与默认数据源可写性；证件号使用 AES-256-GCM 加密与 HMAC-SHA256 哈希落库，建档前按 `student_index` 查重（本校在读或学号重复返回 `20103`，他校在读返回 `20201`，他校毕业升学自动复用原索引并追加历史），同事务写入学年学籍与脱敏审计日志；删除校验 `version` 乐观锁并级联软删除学籍、教学班关联及在读索引。
+- 列表与详情默认仅返回脱敏证件号与当前学年格式化行政班名称、所在教学班列表；`GET /students/:id/sensitive` 要求 `school:student:sensitive` 权限，返回明文证件号并记录 `student.sensitive.view` 审计日志（不记录明文）。
+- 前端新增 `/m/base/students` 学生管理页面（搜索姓名/学号、按学籍状态/行政班/教学班筛选、新增学生弹窗内置证件查重交互、编辑/删除乐观锁弹窗、学生详情弹窗支持按权限点击查看明文证件号），接入 `WorkbenchPage`。
+- 验证：契约 107 项、全仓 10 项 `typecheck`、Biome 与 HeroUI 组件约束、`check:deps`（947 模块无违规）、`test:deps`（17 项规则）、Web 63 文件 344 项测试及构建、后端单元 21 文件 87 项与学生/索引/教学班/数据范围 4 文件 12 项集成测试全部通过。T-094 仍余学生导入导出与独立数据源写入待后续推进。
+
 ## 2026-11-25 · T-100 学生索引与证件号查重接口（阶段完成）
 
 - 新增公共库迁移 `0039_create_student_index.sql` 与 Drizzle 表定义 `student_index`，包含 `id_hash`、`school_id`、`student_id`、`user_id`、`status`、`history` 及部分唯一索引 `student_index_studying_hash_unique`，在数据库层保证同一 `id_hash` 同时最多一条 `studying` 记录。

@@ -210,6 +210,13 @@ import {
   StudentIndexService,
 } from "../../src/modules/school/student-index/index.js";
 import {
+  StudentMutationsService,
+  StudentsController,
+  StudentsRepository,
+  StudentsService,
+  StudentWriteGuard,
+} from "../../src/modules/school/students/index.js";
+import {
   AssignmentMutationsService,
   AssignmentsRepository,
   AssignmentWriteGuard,
@@ -270,6 +277,7 @@ export async function roleManagementFixture(
       TeachersController,
       TeachingClassesController,
       StudentIndexController,
+      StudentsController,
       OnboardingController,
       TasksController,
       SubscriptionsController,
@@ -382,6 +390,10 @@ export async function roleManagementFixture(
       TeachingClassWriteGuard,
       StudentIndexRepository,
       StudentIndexService,
+      StudentsRepository,
+      StudentsService,
+      StudentMutationsService,
+      StudentWriteGuard,
       ...(withAuth
         ? [AuthRepository, AuthService, IdentitiesRepository, IdentitiesService]
         : []),

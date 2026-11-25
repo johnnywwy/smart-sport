@@ -1,0 +1,254 @@
+import {
+  Inject,
+  Injectable,
+  ServiceUnavailableException,
+} from "@nestjs/common";
+import {
+  type ClassCalendarQuery,
+  type StudentListQuery,
+  studentCapabilitiesSchema,
+  studentListSchema,
+  studentSchema,
+  studentSensitiveSchema,
+} from "@smart-sport/contracts";
+import { ApiException } from "../../../api-response.js";
+import { MemberCredentials } from "../../../infra/crypto/member-credentials.js";
+import { TenantService } from "../../../infra/tenant/index.js";
+import {
+  type IdentityContext,
+  IdentityContextService,
+} from "../../platform/identity-context/index.js";
+import { SchoolDataScopeService } from "../data-scope/index.js";
+import { StudentsRepository } from "./students.repository.js";
+
+type Metadata = { traceId: string; ip: string; userAgent: string };
+const deniedCapabilityCodes = [11101, 90004, 13001, 13002, 13003];
+
+@Injectable()
+export class StudentsService {
+  constructor(
+    @Inject(StudentsRepository) private readonly repository: StudentsRepository,
+    @Inject(TenantService) private readonly tenants: TenantService,
+    @Inject(SchoolDataScopeService)
+    private readonly scopes: SchoolDataScopeService,
+    @Inject(IdentityContextService)
+    private readonly contexts: IdentityContextService,
+    @Inject(MemberCredentials) private readonly credentials: MemberCredentials,
+  ) {}
+
+  capabilities(
+    schoolId: string,
+    query: ClassCalendarQuery,
+    actor: IdentityContext,
+  ) {
+    return this.withScope(
+      schoolId,
+      query,
+      actor,
+      "school:student:view",
+      async (school) => {
+        let canCreate = false;
+        if (this.repository.isLocal(school)) {
+          try {
+            await this.scopes.resolve(
+              actor.identityId,
+              "school:student:create",
+              schoolId,
+              query,
+            );
+            canCreate = true;
+          } catch (error) {
+            if (
+              !(error instanceof ApiException) ||
+              !deniedCapabilityCodes.includes(error.code)
+            )
+              throw error;
+          }
+        }
+        let canViewSensitive = false;
+        try {
+          await this.scopes.resolve(
+            actor.identityId,
+            "school:student:sensitive",
+            schoolId,
+            query,
+          );
+          canViewSensitive = true;
+        } catch (error) {
+          if (
+            !(error instanceof ApiException) ||
+            !deniedCapabilityCodes.includes(error.code)
+          )
+            throw error;
+        }
+        const documentTypes = await this.repository.listDocumentTypes();
+        return studentCapabilitiesSchema.parse({
+          canCreate,
+          canViewSensitive,
+          documentTypes,
+        });
+      },
+    );
+  }
+
+  list(
+    schoolId: string,
+    query: StudentListQuery,
+    actor: IdentityContext,
+    id?: string,
+  ) {
+    return this.withScope(
+      schoolId,
+      query,
+      actor,
+      "school:student:view",
+      async (school, scope) => {
+        const result = await this.repository.list(
+          school,
+          scope,
+          query,
+          id?.toLowerCase(),
+        );
+        const ids = result.items.map((item) => item.id);
+        const actions = new Map<string, Set<string>>();
+        if (ids.length && this.repository.isLocal(school)) {
+          for (const action of ["update", "delete"] as const) {
+            try {
+              const actionScope = await this.scopes.resolve(
+                actor.identityId,
+                `school:student:${action}`,
+                schoolId,
+                query,
+              );
+              actions.set(
+                action,
+                await this.repository.allowedIds(school, actionScope, ids),
+              );
+            } catch (error) {
+              if (
+                !(error instanceof ApiException) ||
+                !deniedCapabilityCodes.includes(error.code)
+              )
+                throw error;
+            }
+          }
+        }
+        return studentListSchema.parse({
+          ...result,
+          page: query.page,
+          pageSize: query.pageSize,
+          items: result.items.map(({ idCardEnc, birthday, ...row }) => ({
+            ...row,
+            birthday: birthday.toISOString(),
+            maskedIdNo: this.credentials.maskedIdCard(idCardEnc),
+            allowedActions: ["update", "delete"].filter((action) =>
+              actions.get(action)?.has(row.id),
+            ),
+          })),
+        });
+      },
+    );
+  }
+
+  async read(
+    schoolId: string,
+    id: string,
+    query: ClassCalendarQuery,
+    actor: IdentityContext,
+  ) {
+    const result = await this.list(
+      schoolId,
+      { ...query, page: 1, pageSize: 1 },
+      actor,
+      id,
+    );
+    const row = result.items[0];
+    if (!row) throw new ApiException(90004);
+    return studentSchema.parse(row);
+  }
+
+  async readSensitive(
+    schoolId: string,
+    id: string,
+    query: ClassCalendarQuery,
+    actor: IdentityContext,
+    metadata: Metadata,
+  ) {
+    const found = await this.withScope(
+      schoolId,
+      query,
+      actor,
+      "school:student:sensitive",
+      async (school, scope) => {
+        const row = await this.repository.findScoped(
+          school,
+          scope,
+          id.toLowerCase(),
+        );
+        if (!row) throw new ApiException(90004);
+        return {
+          schoolId: scope.schoolId,
+          id: row.id,
+          idType: row.idType,
+          idNo: this.credentials.decryptIdCard(row.idCardEnc),
+        };
+      },
+    );
+    await this.repository.transaction(async (tx) => {
+      await this.repository.audit(tx, {
+        orgId: found.schoolId,
+        schoolId: found.schoolId,
+        userId: actor.userId,
+        identityId: actor.identityId,
+        action: "student.sensitive.view",
+        targetType: "student",
+        targetId: found.id,
+        changes: { field: "idNo", idType: found.idType },
+        ...metadata,
+        createdAt: new Date(),
+      });
+    });
+    return studentSensitiveSchema.parse({
+      id: found.id,
+      idType: found.idType,
+      idNo: found.idNo,
+    });
+  }
+
+  private async withScope<T>(
+    schoolId: string,
+    query: ClassCalendarQuery,
+    actor: IdentityContext,
+    permission: "school:student:view" | "school:student:sensitive",
+    run: (
+      school: Awaited<ReturnType<TenantService["forSchool"]>>,
+      scope: Awaited<ReturnType<SchoolDataScopeService["resolve"]>>,
+    ) => Promise<T>,
+  ): Promise<T> {
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const { context: fresh, revision } = await this.contexts.loadSnapshot(
+        actor.identityId,
+        actor.client,
+      );
+      if (
+        fresh.userId !== actor.userId ||
+        fresh.tokenVersion !== actor.tokenVersion
+      )
+        throw new ApiException(10005);
+      try {
+        const scope = await this.scopes.resolve(
+          actor.identityId,
+          permission,
+          schoolId,
+          query,
+        );
+        const school = await this.tenants.forSchool(scope.schoolId);
+        const result = await run(school, scope);
+        if (await this.contexts.isCurrent(revision)) return result;
+      } catch (error) {
+        if (await this.contexts.isCurrent(revision)) throw error;
+      }
+    }
+    throw new ServiceUnavailableException("学生访问权限正在变更，请重试");
+  }
+}
