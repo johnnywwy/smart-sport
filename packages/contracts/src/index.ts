@@ -1,6 +1,7 @@
 export * from "./academic.js";
 export * from "./academic-options.js";
 export * from "./apps/index.js";
+export * from "./assignment-mutations.js";
 export * from "./audit-logs.js";
 export * from "./auth.js";
 export * from "./class-mutations.js";
