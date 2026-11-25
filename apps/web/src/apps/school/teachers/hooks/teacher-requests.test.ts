@@ -8,6 +8,8 @@ vi.mock("../../../../shared/api/client", () => ({ apiClient: { request } }));
 
 import {
   assignmentsOptions,
+  batchSetAssignments,
+  copyAssignmentsFromLastYear,
   deleteTeacher,
   teacherKey,
   teachersOptions,
@@ -78,5 +80,56 @@ it("修改与停用教师请求显式携带学年学期与版本", async () => {
   expect(request.mock.calls[1]?.[2]).toMatchObject({
     method: "DELETE",
     body: { version: 2 },
+  });
+});
+
+it("批量设置任课与复制上学年请求显式携带日历与幂等键", async () => {
+  request.mockResolvedValueOnce({
+    teacherId: teacherExample.id,
+    createdCount: 1,
+    updatedCount: 0,
+    deletedCount: 0,
+  });
+  const controller = new AbortController();
+  await batchSetAssignments(
+    scope,
+    {
+      teacherId: teacherExample.id,
+      items: [
+        {
+          classKind: "admin",
+          classId: teacherExample.id,
+          subject: "pe",
+          isHead: true,
+        },
+      ],
+    },
+    { idempotencyKey: teacherExample.id, signal: controller.signal },
+  );
+  expect(request.mock.calls[0]?.[0]).toContain(
+    `/api/v1/schools/${scope.schoolId}/assignments?`,
+  );
+  expect(request.mock.calls[0]?.[2]).toMatchObject({
+    method: "PUT",
+    idempotencyKey: teacherExample.id,
+  });
+
+  request.mockResolvedValueOnce({
+    sourceAcademicYearId: scope.period.academicYearId,
+    targetAcademicYearId: scope.period.academicYearId,
+    copiedCount: 2,
+    skippedCount: 1,
+  });
+  await copyAssignmentsFromLastYear(
+    scope,
+    { mode: "skip_existing" },
+    { idempotencyKey: teacherExample.id, signal: controller.signal },
+  );
+  expect(request.mock.calls[1]?.[0]).toContain(
+    `/api/v1/schools/${scope.schoolId}/assignments/copy-from-last-year?`,
+  );
+  expect(request.mock.calls[1]?.[2]).toMatchObject({
+    method: "POST",
+    body: { mode: "skip_existing" },
   });
 });

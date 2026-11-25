@@ -7,6 +7,7 @@ export function TeacherList(
     canCreate?: boolean;
     onCreate?: () => void;
     onAppend?: () => void;
+    onAssign?: (row: Teacher) => void;
     onEdit?: (row: Teacher) => void;
     onDelete?: (row: Teacher) => void;
   },
@@ -15,6 +16,7 @@ export function TeacherList(
     canCreate = false,
     onCreate = () => {},
     onAppend = () => {},
+    onAssign = () => {},
     onEdit = () => {},
     onDelete = () => {},
     ...table
@@ -57,6 +59,12 @@ export function TeacherList(
           { id: "phone", label: "手机号", render: (row) => row.phone ?? "—" },
         ],
         rowActions: [
+          {
+            action: "update",
+            label: "设置任课",
+            opensDialog: true,
+            onPress: onAssign,
+          },
           {
             action: "update",
             label: "编辑",

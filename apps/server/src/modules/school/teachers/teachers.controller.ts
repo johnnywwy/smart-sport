@@ -7,6 +7,7 @@ import {
   Inject,
   Patch,
   Post,
+  Put,
   Req,
   UseGuards,
 } from "@nestjs/common";
@@ -14,10 +15,16 @@ import {
   type AssignmentListQuery,
   assignmentListQuerySchema,
   assignmentListSchema,
+  type BatchSetAssignments,
+  batchSetAssignmentsResultSchema,
+  batchSetAssignmentsSchema,
   type ClassCalendarQuery,
+  type CopyAssignmentsFromLastYear,
   type CreateTeacher,
   classCalendarQuerySchema,
   classSchoolParamsSchema,
+  copyAssignmentsFromLastYearSchema,
+  copyAssignmentsResultSchema,
   createTeacherSchema,
   type DeleteTeacher,
   deleteTeacherSchema,
@@ -37,6 +44,8 @@ import { SchoolScoped } from "../../../core/school-scoped.js";
 import { Idempotent } from "../../../idempotency.js";
 import { ApiZodResponse, ZodRequest } from "../../../zod-route.js";
 import type { IdentityContext } from "../../platform/identity-context/index.js";
+import { AssignmentMutationsService } from "./assignment-mutations.service.js";
+import { AssignmentWriteGuard } from "./assignment-write.guard.js";
 import { TeacherMutationsService } from "./teacher-mutations.service.js";
 import { TeacherWriteGuard } from "./teacher-write.guard.js";
 import { TeachersService } from "./teachers.service.js";
@@ -48,6 +57,8 @@ export class TeachersController {
     @Inject(TeachersService) private readonly service: TeachersService,
     @Inject(TeacherMutationsService)
     private readonly mutations: TeacherMutationsService,
+    @Inject(AssignmentMutationsService)
+    private readonly assignmentMutations: AssignmentMutationsService,
     @Inject(ClsService) private readonly cls: ClsService,
   ) {}
   @Post("teachers")
@@ -189,6 +200,73 @@ export class TeachersController {
       params.schoolId,
       query,
       this.cls.get<IdentityContext>("identityContext"),
+    );
+  }
+  @Put("assignments")
+  @RequirePermissions("school:teacher:update")
+  @UseGuards(AssignmentWriteGuard)
+  @Idempotent("school.teacher.assignments.batch-set", (context) => {
+    const request = context.switchToHttp().getRequest<{
+      auth: { identityId: string };
+      params: { schoolId: string };
+    }>();
+    return `${request.auth.identityId}:${request.params.schoolId.toLowerCase()}`;
+  })
+  @ApiZodResponse(
+    200,
+    successResponseSchema(batchSetAssignmentsResultSchema),
+    "批量设置任课",
+  )
+  batchSetAssignments(
+    @ZodRequest("params", classSchoolParamsSchema) params: { schoolId: string },
+    @ZodRequest("query", classCalendarQuerySchema) calendar: ClassCalendarQuery,
+    @ZodRequest("body", batchSetAssignmentsSchema) input: BatchSetAssignments,
+    @Req() request: IncomingMessage,
+  ) {
+    return this.assignmentMutations.batchSet(
+      params.schoolId,
+      calendar,
+      input,
+      this.cls.get<IdentityContext>("identityContext"),
+      {
+        traceId: this.cls.getId(),
+        ip: request.socket.remoteAddress ?? "unknown",
+        userAgent: request.headers["user-agent"] ?? "",
+      },
+    );
+  }
+  @Post("assignments/copy-from-last-year")
+  @RequirePermissions("school:teacher:update")
+  @UseGuards(AssignmentWriteGuard)
+  @Idempotent("school.teacher.assignments.copy-last-year", (context) => {
+    const request = context.switchToHttp().getRequest<{
+      auth: { identityId: string };
+      params: { schoolId: string };
+    }>();
+    return `${request.auth.identityId}:${request.params.schoolId.toLowerCase()}`;
+  })
+  @ApiZodResponse(
+    201,
+    successResponseSchema(copyAssignmentsResultSchema),
+    "复制上学年任课",
+  )
+  copyAssignmentsFromLastYear(
+    @ZodRequest("params", classSchoolParamsSchema) params: { schoolId: string },
+    @ZodRequest("query", classCalendarQuerySchema) calendar: ClassCalendarQuery,
+    @ZodRequest("body", copyAssignmentsFromLastYearSchema)
+    input: CopyAssignmentsFromLastYear,
+    @Req() request: IncomingMessage,
+  ) {
+    return this.assignmentMutations.copyFromLastYear(
+      params.schoolId,
+      calendar,
+      input,
+      this.cls.get<IdentityContext>("identityContext"),
+      {
+        traceId: this.cls.getId(),
+        ip: request.socket.remoteAddress ?? "unknown",
+        userAgent: request.headers["user-agent"] ?? "",
+      },
     );
   }
 }

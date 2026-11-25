@@ -152,3 +152,9 @@ T-090 只提供存储约束；学校类型、在读状态、数据范围、平�
 - `PATCH /schools/:schoolId/teachers/:id` 和 `DELETE /schools/:schoolId/teachers/:id` 通过 `TeacherWriteGuard` 在幂等之前校验日历与写动作范围，并在默认数据源事务内重新校验版本乐观锁、组织身份与 `teacherScopeFilter`。
 - 修改支持姓名、性别、手机号（可传 `null` 清空）和职务，审计日志仅记录脱敏摘要或是否绑定手机号，不记录明文或密文；停用同时软删除教师档案与学校 `teacher` 身份、吊销该身份会话并失效权限上下文缓存。
 - 教师列表与详情按 `school:teacher:update` / `school:teacher:delete` 数据范围与默认数据源可写性计算 `allowedActions`，前端按行显示编辑与停用弹窗；任课批量设置、复制上学年与导入导出待后续阶段。
+
+## 17. T-095 任课批量设置与复制上学年阶段（2026-11-25）
+
+- `PUT /schools/:schoolId/assignments` 与 `POST /schools/:schoolId/assignments/copy-from-last-year` 通过 `AssignmentWriteGuard` 在幂等前校验日历、`school:teacher:update` 范围与默认数据源可写性。
+- 批量设置按目标教师及操作人范围内的行政班（同学年）与教学班（同学年学期）差量同步，禁止教学班设为班主任，并在设置新班主任时清除同班同学年其他教师的班主任标记；操作人范围外的任课不会被修改或清除。
+- 复制上学年按上一学年起始年份匹配未毕业行政班与未停用教师任课，默认 `skip_existing` 幂等跳过已有记录并保持单班主任唯一，`replace` 模式先清理当前操作人范围内的目标学年行政班任课后复制；两接口均记录审计日志。

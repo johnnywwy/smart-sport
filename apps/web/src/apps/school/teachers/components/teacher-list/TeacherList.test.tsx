@@ -16,6 +16,7 @@ it("教师列表展示脱敏号码且不伪造写操作", () => {
   expect(html).toContain("138****0000");
   expect(html).toContain("教师管理");
   expect(html).not.toContain("新增教师");
+  expect(html).not.toContain("设置任课");
   expect(html).not.toContain("编辑");
 });
 
@@ -33,6 +34,7 @@ it("教师列表按 allowedActions 显示编辑和停用按钮", () => {
       onQueryChange={() => {}}
     />,
   );
+  expect(html).toContain("设置任课");
   expect(html).toContain("编辑");
   expect(html).toContain("停用");
 });

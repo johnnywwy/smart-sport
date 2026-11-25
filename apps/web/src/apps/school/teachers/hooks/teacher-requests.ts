@@ -1,8 +1,16 @@
 import {
+  administrativeClassListSchema,
   assignmentListQuerySchema,
   assignmentListSchema,
+  type BatchSetAssignments,
+  batchSetAssignmentsResultSchema,
+  batchSetAssignmentsSchema,
   type ClassCalendarQuery,
+  type CopyAssignmentsFromLastYear,
   type CreateTeacher,
+  classListQuerySchema,
+  copyAssignmentsFromLastYearSchema,
+  copyAssignmentsResultSchema,
   createTeacherSchema,
   type DeleteTeacher,
   deleteTeacherSchema,
@@ -104,6 +112,66 @@ export function deleteTeacher(
       method: "DELETE",
       body: deleteTeacherSchema.parse(input),
       ...(signal ? { signal } : {}),
+    },
+  );
+}
+export async function assignmentEditorOptions(
+  scope: TeacherScope,
+  teacherId: string,
+  signal?: AbortSignal,
+) {
+  const assignmentInput = assignmentListQuerySchema.parse({
+    ...scope.period,
+    teacherId,
+    page: 1,
+    pageSize: 100,
+  });
+  const classInput = classListQuerySchema.parse({
+    ...scope.period,
+    page: 1,
+    pageSize: 100,
+  });
+  const requestOptions = {
+    ...(signal ? { signal } : {}),
+    notify: false as const,
+  };
+  const [assignments, classes] = await Promise.all([
+    apiClient.request(
+      `/api/v1/schools/${scope.schoolId}/assignments?${params(assignmentInput)}`,
+      assignmentListSchema,
+      requestOptions,
+    ),
+    apiClient.request(
+      `/api/v1/schools/${scope.schoolId}/classes?${params(classInput)}`,
+      administrativeClassListSchema,
+      requestOptions,
+    ),
+  ]);
+  return { assignments: assignments.items, classes: classes.items };
+}
+export function batchSetAssignments(
+  scope: TeacherScope,
+  input: BatchSetAssignments,
+  context: FormSubmissionContext,
+) {
+  return apiClient.request(
+    `/api/v1/schools/${scope.schoolId}/assignments?${params(scope.period)}`,
+    batchSetAssignmentsResultSchema,
+    { method: "PUT", body: batchSetAssignmentsSchema.parse(input), ...context },
+  );
+}
+export function copyAssignmentsFromLastYear(
+  scope: TeacherScope,
+  input: CopyAssignmentsFromLastYear,
+  context: FormSubmissionContext,
+) {
+  return apiClient.request(
+    `/api/v1/schools/${scope.schoolId}/assignments/copy-from-last-year?${params(scope.period)}`,
+    copyAssignmentsResultSchema,
+    {
+      method: "POST",
+      body: copyAssignmentsFromLastYearSchema.parse(input),
+      ...context,
     },
   );
 }

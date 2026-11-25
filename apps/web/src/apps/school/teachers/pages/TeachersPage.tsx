@@ -2,6 +2,8 @@ import { Button, Spinner } from "@heroui/react";
 import type { Teacher } from "@smart-sport/contracts";
 import { type ReactNode, useState } from "react";
 import { useAcademicSelection } from "../../../../shared/hooks/use-academic-selection";
+import { AssignmentBatchDialog } from "../components/assignment-batch-dialog/AssignmentBatchDialog";
+import { AssignmentCopyDialog } from "../components/assignment-copy-dialog/AssignmentCopyDialog";
 import { AssignmentList } from "../components/assignment-list/AssignmentList";
 import { TeacherDeleteDialog } from "../components/teacher-delete-dialog/TeacherDeleteDialog";
 import { TeacherEditDialog } from "../components/teacher-edit-dialog/TeacherEditDialog";
@@ -72,6 +74,10 @@ function TeacherWorkspace({
   const [createMode, setCreateMode] = useState<TeacherCreateMode | null>(null);
   const [editingTeacher, setEditingTeacher] = useState<Teacher | null>(null);
   const [deletingTeacher, setDeletingTeacher] = useState<Teacher | null>(null);
+  const [assigningTeacher, setAssigningTeacher] = useState<Teacher | null>(
+    null,
+  );
+  const [copyingAssignments, setCopyingAssignments] = useState(false);
   const scope = { identityId, schoolId, period };
   const data = useTeachers(scope, teacherQuery, assignmentQuery);
   const mutations = useTeacherMutations(scope);
@@ -106,6 +112,7 @@ function TeacherWorkspace({
         canCreate
         onCreate={() => setCreateMode("new")}
         onAppend={() => setCreateMode("existing")}
+        onAssign={setAssigningTeacher}
         onEdit={setEditingTeacher}
         onDelete={setDeletingTeacher}
       />
@@ -114,6 +121,7 @@ function TeacherWorkspace({
         data={assignmentPage}
         query={assignmentQuery}
         onQueryChange={setAssignmentQuery}
+        onCopyLastYear={() => setCopyingAssignments(true)}
         status={{
           loading: data.assignments.isPending,
           error: data.assignments.isError,
@@ -141,6 +149,20 @@ function TeacherWorkspace({
           teacher={deletingTeacher}
           mutations={mutations}
           onClose={() => setDeletingTeacher(null)}
+        />
+      )}
+      {assigningTeacher && (
+        <AssignmentBatchDialog
+          teacher={assigningTeacher}
+          scope={scope}
+          mutations={mutations}
+          onClose={() => setAssigningTeacher(null)}
+        />
+      )}
+      {copyingAssignments && (
+        <AssignmentCopyDialog
+          mutations={mutations}
+          onClose={() => setCopyingAssignments(false)}
         />
       )}
     </section>

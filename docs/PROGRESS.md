@@ -1,5 +1,12 @@
 # 地基 M1 进度记录
 
+## 2026-11-25 · T-095 任课批量设置与复制上学年（阶段完成）
+
+- 默认数据源新增 `PUT /schools/:schoolId/assignments` 与 `POST /schools/:schoolId/assignments/copy-from-last-year`，接入 `AssignmentWriteGuard` 在幂等之前校验参数、学年学期、`school:teacher:update` 动作范围与默认数据源可写性（独立数据源返回 13004）。
+- 批量设置任课按目标教师与操作人管理范围内的班级集合原子完成增删改，禁止教学班设为班主任并自动保持同一行政班同学年单班主任唯一，不误删范围外已有任课；复制上学年按上海时区定位上一学年，仅复制未毕业行政班与在职教师的任课，支持 `skip_existing` 与 `replace` 两种模式并写入审计日志。
+- 前端教师管理页接入“设置任课”行操作弹窗（按真实班级列表与当前任课初始化，支持勾选行政班/教学班及班主任）和任课列表“复制上学年”确认弹窗，使用 HeroUI 组件、分目录独立 CSS 及统一右上角提示，成功后同步失效教师与班级查询缓存。
+- 验证：契约 98 项（`e9826b0`）、全仓类型检查、Biome 与 HeroUI 约束检查、模块依赖检查、Web 60 文件 336 项测试及构建、后端单元与集成全量回归全部通过。T-095 仍未整体完成：教师导入导出及独立数据源写入待做，下一步推进 T-095 导入导出或 T-093 教学班。
+
 ## 2026-11-25 · T-095 教师资料修改与停用（阶段完成）
 
 - 默认数据源新增 `PATCH /schools/:schoolId/teachers/:id` 和 `DELETE /schools/:schoolId/teachers/:id`，接入 `TeacherWriteGuard` 位于 `@Idempotent` 之前校验参数、日历与动作范围；列表及详情同步按动作范围与数据源可写性返回 `allowedActions`（`update` / `delete`）。

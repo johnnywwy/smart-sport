@@ -1,4 +1,5 @@
 import {
+  apiResponseSchema,
   successResponseSchema,
   teacherListSchema,
   teacherMutationResultSchema,
@@ -208,7 +209,7 @@ it("修改教师资料校验版本、脱敏返回、幂等重放与审计留痕"
     idemKey,
   );
   expect(replayResponse.status).toBe(409);
-  expect((await replayResponse.json()).code).toBe(90003);
+  expect(apiResponseSchema.parse(await replayResponse.json()).code).toBe(90003);
 
   const conflict = await f.request(
     `/schools/${school.schoolId}/teachers/${teacherId}?${query}`,

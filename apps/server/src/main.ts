@@ -220,6 +220,9 @@ import {
   SchoolDataScopeService,
 } from "./modules/school/data-scope/index.js";
 import {
+  AssignmentMutationsService,
+  AssignmentsRepository,
+  AssignmentWriteGuard,
   TeacherMutationsService,
   TeachersController,
   TeachersRepository,
@@ -383,6 +386,9 @@ const databaseConfig = loadDatabaseConfig();
     ClassesRepository,
     ClassesService,
     ClassOptionsService,
+    AssignmentsRepository,
+    AssignmentMutationsService,
+    AssignmentWriteGuard,
     TeachersRepository,
     TeachersService,
     TeacherMutationsService,

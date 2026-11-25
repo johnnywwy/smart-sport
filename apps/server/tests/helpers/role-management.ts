@@ -205,6 +205,9 @@ import {
   SchoolDataScopeService,
 } from "../../src/modules/school/data-scope/index.js";
 import {
+  AssignmentMutationsService,
+  AssignmentsRepository,
+  AssignmentWriteGuard,
   TeacherMutationsService,
   TeachersController,
   TeachersRepository,
@@ -353,6 +356,9 @@ export async function roleManagementFixture(
       ClassesRepository,
       ClassesService,
       ClassOptionsService,
+      AssignmentsRepository,
+      AssignmentMutationsService,
+      AssignmentWriteGuard,
       TeachersRepository,
       TeachersService,
       TeacherMutationsService,

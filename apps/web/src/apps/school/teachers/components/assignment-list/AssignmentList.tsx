@@ -2,16 +2,27 @@ import type { TeacherAssignment } from "@smart-sport/contracts";
 import { DataTable } from "../../../../../shared/components/data-table/DataTable";
 import type { DataTableProps } from "../../../../../shared/components/data-table/types";
 export function AssignmentList(
-  props: Omit<DataTableProps<TeacherAssignment>, "config">,
+  props: Omit<DataTableProps<TeacherAssignment>, "config"> & {
+    onCopyLastYear?: () => void;
+  },
 ) {
+  const { onCopyLastYear = () => {}, ...table } = props;
   return (
     <DataTable
-      {...props}
+      {...table}
       config={{
         title: "任课安排",
         description: "按当前学年学期展示有效任课关系。",
         searchable: false,
         permissions: [],
+        actions: [
+          {
+            id: "secondary",
+            label: "复制上学年",
+            permission: "school:teacher:update",
+            onPress: onCopyLastYear,
+          },
+        ],
         filters: [
           {
             id: "classKind",
