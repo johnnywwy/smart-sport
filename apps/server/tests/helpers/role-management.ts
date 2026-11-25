@@ -205,6 +205,11 @@ import {
   SchoolDataScopeService,
 } from "../../src/modules/school/data-scope/index.js";
 import {
+  StudentIndexController,
+  StudentIndexRepository,
+  StudentIndexService,
+} from "../../src/modules/school/student-index/index.js";
+import {
   AssignmentMutationsService,
   AssignmentsRepository,
   AssignmentWriteGuard,
@@ -264,6 +269,7 @@ export async function roleManagementFixture(
       ClassesController,
       TeachersController,
       TeachingClassesController,
+      StudentIndexController,
       OnboardingController,
       TasksController,
       SubscriptionsController,
@@ -374,6 +380,8 @@ export async function roleManagementFixture(
       TeachingClassesService,
       TeachingClassMutationsService,
       TeachingClassWriteGuard,
+      StudentIndexRepository,
+      StudentIndexService,
       ...(withAuth
         ? [AuthRepository, AuthService, IdentitiesRepository, IdentitiesService]
         : []),

@@ -60,4 +60,28 @@ describe("成员初始凭证", () => {
     parts[2] = Buffer.from("tampered").toString("base64");
     expect(() => credentials.maskedPhone(parts.join(":"))).toThrow();
   });
+
+  it("证件号加密解密、默认脱敏与归一化HMAC哈希", () => {
+    const credentials = new MemberCredentials(config);
+    const idNo = "33010220120101123x";
+    const encOne = credentials.encryptIdCard(idNo);
+    const encTwo = credentials.encryptIdCard(idNo);
+    expect(encOne).not.toBe(encTwo);
+    expect(encOne).not.toContain(idNo);
+    expect(credentials.decryptIdCard(encOne)).toBe(idNo);
+    expect(credentials.maskedIdCard(encOne)).toBe("330***********123x");
+    expect(credentials.maskedIdCard(null)).toBeNull();
+    expect(credentials.maskedIdCard(credentials.encryptIdCard("A12345"))).toBe(
+      "A****5",
+    );
+    expect(credentials.idCardHash("resident_id", idNo)).toMatch(
+      /^[0-9a-f]{64}$/,
+    );
+    expect(
+      credentials.idCardHash(" resident_id ", " 33010220120101123X "),
+    ).toBe(credentials.idCardHash("resident_id", idNo));
+    expect(credentials.idCardHash("passport", idNo)).not.toBe(
+      credentials.idCardHash("resident_id", idNo),
+    );
+  });
 });

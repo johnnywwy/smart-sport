@@ -63,3 +63,8 @@
 - 同一证件号无法在两所学校同时在读。
 - 原学校同意后，新学校可建档，原学校学生变为转出。
 - 查重接口不会返回其他学校学生的姓名、班级等信息。
+
+## 8. T-100 学生索引与查重实施记录（2026-11-25）
+
+- `public.student_index` 通过 `student_index_studying_hash_unique` 部分唯一索引保证同一 `id_hash` 同时最多一条在读记录；`id_hash` 对 `document_type` 去空白小写化与证件号去空白大写化后使用 `STUDENT_HMAC_KEY` 计算 HMAC-SHA256。
+- `POST /api/v1/schools/:schoolId/students/check` 使用 `school:student:create`，并在 `RateLimitGuard` 中按身份维度限制每分钟最多 30 次；仅返回 `new`、`studying_here`、`studying_elsewhere`、`graduated_elsewhere` 及对应 `schoolName`，不返回学生姓名、班级或证件号。

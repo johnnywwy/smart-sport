@@ -29,7 +29,56 @@ export class MemberCredentials {
       .digest("hex");
   }
 
+  idCardHash(idType: string, idNo: string) {
+    return createHmac(
+      "sha256",
+      Buffer.from(this.config.STUDENT_HMAC_KEY, "base64"),
+    )
+      .update(`id:${idType.trim().toLowerCase()}:${idNo.trim().toUpperCase()}`)
+      .digest("hex");
+  }
+
   encryptPhone(value: string) {
+    return this.encryptField(value);
+  }
+
+  encryptIdCard(value: string) {
+    return this.encryptField(value);
+  }
+
+  decryptIdCard(value: string) {
+    const decrypted = this.decryptField(value, "证件号密文格式无效");
+    if (decrypted === null) throw new Error("证件号密文不能为空");
+    return decrypted;
+  }
+
+  maskedIdCard(value: string | null) {
+    const idCard = this.decryptField(value, "证件号密文格式无效");
+    if (idCard === null) return null;
+    if (idCard.length <= 7) {
+      if (idCard.length <= 2) return "*".repeat(idCard.length);
+      return `${idCard.slice(0, 1)}${"*".repeat(idCard.length - 2)}${idCard.slice(-1)}`;
+    }
+    return `${idCard.slice(0, 3)}${"*".repeat(idCard.length - 7)}${idCard.slice(-4)}`;
+  }
+
+  maskedPhone(value: string | null) {
+    const phone = this.decryptField(value, "手机号密文格式无效");
+    return phone === null ? null : `${phone.slice(0, 3)}****${phone.slice(-4)}`;
+  }
+
+  maskedContactPhone(value: string | null) {
+    const phone = this.decryptField(value, "手机号密文格式无效")?.replace(
+      /\D/g,
+      "",
+    );
+    if (!phone) return null;
+    return phone.length <= 7
+      ? `****${phone.slice(-2)}`
+      : `${phone.slice(0, 3)}****${phone.slice(-4)}`;
+  }
+
+  private encryptField(value: string) {
     const iv = randomBytes(12);
     const cipher = createCipheriv(
       "aes-256-gcm",
@@ -43,34 +92,20 @@ export class MemberCredentials {
     return `v1:${iv.toString("base64")}:${encrypted.toString("base64")}:${cipher.getAuthTag().toString("base64")}`;
   }
 
-  maskedPhone(value: string | null) {
-    const phone = this.decryptPhone(value);
-    return phone === null ? null : `${phone.slice(0, 3)}****${phone.slice(-4)}`;
-  }
-
-  maskedContactPhone(value: string | null) {
-    const phone = this.decryptPhone(value)?.replace(/\D/g, "");
-    if (!phone) return null;
-    return phone.length <= 7
-      ? `****${phone.slice(-2)}`
-      : `${phone.slice(0, 3)}****${phone.slice(-4)}`;
-  }
-
-  private decryptPhone(value: string | null) {
+  private decryptField(value: string | null, invalidMessage: string) {
     if (value === null) return null;
     const [version, iv, ciphertext, tag] = value.split(":");
     if (version !== "v1" || !iv || !ciphertext || !tag)
-      throw new Error("手机号密文格式无效");
+      throw new Error(invalidMessage);
     const decipher = createDecipheriv(
       "aes-256-gcm",
       Buffer.from(this.config.FIELD_ENCRYPTION_KEY, "base64"),
       Buffer.from(iv, "base64"),
     );
     decipher.setAuthTag(Buffer.from(tag, "base64"));
-    const phone = Buffer.concat([
+    return Buffer.concat([
       decipher.update(Buffer.from(ciphertext, "base64")),
       decipher.final(),
     ]).toString("utf8");
-    return phone;
   }
 }

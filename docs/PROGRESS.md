@@ -1,5 +1,12 @@
 # 地基 M1 进度记录
 
+## 2026-11-25 · T-100 学生索引与证件号查重接口（阶段完成）
+
+- 新增公共库迁移 `0039_create_student_index.sql` 与 Drizzle 表定义 `student_index`，包含 `id_hash`、`school_id`、`student_id`、`user_id`、`status`、`history` 及部分唯一索引 `student_index_studying_hash_unique`，在数据库层保证同一 `id_hash` 同时最多一条 `studying` 记录。
+- 在 `MemberCredentials` 中复用 AES-256-GCM 与 HMAC-SHA256 实现证件号加密、解密、脱敏（如 `330***********123x`）与归一化哈希计算；在 `RateLimitGuard` 为 `POST /api/v1/schools/:schoolId/students/check` 接入每身份每分钟 30 次限流。
+- 新增 `POST /api/v1/schools/:schoolId/students/check`（需 `school:student:create` 权限），校验 `document_type` 启用状态并按 `id_hash` 返回 `new`、`studying_here`、`studying_elsewhere` 或 `graduated_elsewhere` 及对应学校名称，绝不泄露原校学生明细。
+- 验证：契约 102 项（`ffd3a9b`）、服务端单元测试 87 项、学生索引集成测试 1 项及全仓 `typecheck` / `lint` / `check:deps` / `test:deps` 均已通过。T-100 已具备支持 T-094 学生建档前置查重的能力，T-101 转学申请流程待后续推进。
+
 ## 2026-11-25 · T-093 教学班管理与选修学生名单（阶段完成）
 
 - 默认数据源新增教学班读写与选修学生名单接口：`GET /schools/:schoolId/teaching-classes`、`GET /teaching-classes/options`、`GET /teaching-classes/student-candidates`、`GET /teaching-classes/:id`、`GET /teaching-classes/:id/students`、`POST /teaching-classes`、`PATCH /teaching-classes/:id`、`DELETE /teaching-classes/:id`、`PUT /teaching-classes/:id/students`，接入 `TeachingClassWriteGuard` 在幂等之前校验参数、学年学期、`school:teaching-class:*` 动作范围与默认数据源可写性；错误码表补充 `20104`（学生不在本校或不在读）。

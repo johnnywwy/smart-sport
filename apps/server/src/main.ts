@@ -220,6 +220,11 @@ import {
   SchoolDataScopeService,
 } from "./modules/school/data-scope/index.js";
 import {
+  StudentIndexController,
+  StudentIndexRepository,
+  StudentIndexService,
+} from "./modules/school/student-index/index.js";
+import {
   AssignmentMutationsService,
   AssignmentsRepository,
   AssignmentWriteGuard,
@@ -278,6 +283,7 @@ const databaseConfig = loadDatabaseConfig();
     ClassesController,
     TeachersController,
     TeachingClassesController,
+    StudentIndexController,
     OnboardingController,
     TasksController,
     FilesController,
@@ -405,6 +411,8 @@ const databaseConfig = loadDatabaseConfig();
     TeachingClassesService,
     TeachingClassMutationsService,
     TeachingClassWriteGuard,
+    StudentIndexRepository,
+    StudentIndexService,
     AuthContextService,
     { provide: AUTH_CONTEXT_LOADER, useExisting: AuthContextService },
     { provide: ACCESS_TOKEN_VERIFIER, useExisting: AccessTokenSigner },

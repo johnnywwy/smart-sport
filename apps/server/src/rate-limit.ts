@@ -77,6 +77,17 @@ export class RateLimitGuard implements CanActivate {
     ) {
       await this.check("login", ip, 10, response);
     }
+    if (
+      request.method === "POST" &&
+      /^\/api\/v1\/schools\/[^/]+\/students\/check\/?$/i.test(request.path)
+    ) {
+      await this.check(
+        "student-check",
+        identityId ? `identity:${identityId}` : `ip:${ip}`,
+        30,
+        response,
+      );
+    }
     return true;
   }
 
