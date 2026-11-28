@@ -1,7 +1,10 @@
-import { Controller, Get, Inject } from "@nestjs/common";
+import { Controller, Get, Inject, Post } from "@nestjs/common";
 import {
   classSchoolParamsSchema,
+  type ImportConfirm,
+  importConfirmSchema,
   importFeatureSchema,
+  importMutationResultSchema,
   importPreviewQuerySchema,
   importPreviewSchema,
   successResponseSchema,
@@ -45,6 +48,29 @@ export class ImportsController {
       params.schoolId,
       importFeatureSchema.parse(query.feature),
       query.fileId,
+    );
+  }
+
+  @Post("confirm")
+  @RequireAnyPermissions(
+    "school:class:import",
+    "school:student:import",
+    "school:teacher:import",
+    "school:teaching-class:import",
+  )
+  @ApiZodResponse(
+    201,
+    successResponseSchema(importMutationResultSchema),
+    "确认Excel导入批次",
+  )
+  confirm(
+    @ZodRequest("params", classSchoolParamsSchema) params: { schoolId: string },
+    @ZodRequest("body", importConfirmSchema) input: ImportConfirm,
+  ) {
+    return this.service.confirm(
+      this.cls.get<IdentityContext>("identityContext"),
+      params.schoolId,
+      input,
     );
   }
 }

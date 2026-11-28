@@ -56,6 +56,7 @@ import {
 } from "./modules/foundation/files/index.js";
 import {
   ImportsController,
+  ImportsRepository,
   ImportsService,
 } from "./modules/foundation/imports/index.js";
 import {
@@ -350,6 +351,7 @@ const databaseConfig = loadDatabaseConfig();
     FilesRepository,
     FilesService,
     ImportsService,
+    ImportsRepository,
     AuditQueryRepository,
     AuditQueryService,
     AuditPartitionsRepository,

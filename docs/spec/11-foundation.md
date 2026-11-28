@@ -26,6 +26,12 @@
 - 撤销在 worker 中执行，写审计；接口 `POST /schools/:schoolId/imports/:id/undo`，权限为该功能模块的 `import`，带幂等键。
 - 错误码：20301 已超过可撤销时间；20302 该批次已撤销或正在撤销。
 
+### T-113 当前实现边界（2026-11-28）
+
+- `GET /api/v1/schools/:schoolId/imports/preview?feature=&fileId=` 已接入真实暂存文件读取。服务端按 feature 精确检查导入权限，再解析首个工作表并返回逐行状态；不能用其他身份、其他学校或过期文件的 fileId 绕过归属校验。
+- `POST /api/v1/schools/:schoolId/imports/confirm` 要求 `feature`、`fileId` 和版本字段。确认时重新从私有对象读取并解析，不接受客户端提交的行内容；存在错误或重复行时返回参数错误。合法预览会创建 `import_batches` 批次并保存 `DR-` 编号、计数、确认身份与24小时截止时间。
+- 业务行落库、失败行文件、撤销 worker、任务中心投递和 ImportWizard 前端仍在 T-113 后续阶段实现；当前确认接口只建立批次持久化基础。
+
 ## 2. 导出
 
 - 按当前筛选条件异步生成 .xlsx；只导出可见范围内的数据。

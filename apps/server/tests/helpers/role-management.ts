@@ -65,6 +65,7 @@ import {
 } from "../../src/modules/foundation/files/index.js";
 import {
   ImportsController,
+  ImportsRepository,
   ImportsService,
 } from "../../src/modules/foundation/imports/index.js";
 import {
@@ -338,6 +339,7 @@ export async function roleManagementFixture(
             FilesRepository,
             FilesService,
             ImportsService,
+            ImportsRepository,
           ]
         : []),
       AuditQueryRepository,

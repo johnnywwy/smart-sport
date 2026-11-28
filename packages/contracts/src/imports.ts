@@ -56,7 +56,11 @@ export const importPreviewQuerySchema = z.strictObject({
   feature: importFeatureSchema,
   fileId: idSchema,
 });
-export const importConfirmSchema = z.strictObject({ version: versionSchema });
+export const importConfirmSchema = z.strictObject({
+  feature: importFeatureSchema.optional(),
+  fileId: idSchema.optional(),
+  version: versionSchema,
+});
 export const importUndoSchema = z.strictObject({ version: versionSchema });
 export const importMutationResultSchema = z.strictObject({
   id: idSchema,
