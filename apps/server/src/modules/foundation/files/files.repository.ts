@@ -33,6 +33,14 @@ export class FilesRepository {
       );
     return row;
   }
+  async ownedById(
+    id: string,
+    identityId: string,
+    orgId: string,
+    schoolId: string | null,
+  ) {
+    return this.owned(id, identityId, orgId, schoolId);
+  }
   async abandon(id: string, identityId: string) {
     await this.database
       .update(files)

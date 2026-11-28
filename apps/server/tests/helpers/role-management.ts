@@ -64,6 +64,10 @@ import {
   SchoolFilesController,
 } from "../../src/modules/foundation/files/index.js";
 import {
+  ImportsController,
+  ImportsService,
+} from "../../src/modules/foundation/imports/index.js";
+import {
   NumberRulesController,
   NumberRulesService,
   NumbersRepository,
@@ -282,7 +286,9 @@ export async function roleManagementFixture(
       TasksController,
       SubscriptionsController,
       SchoolAppsController,
-      ...(storage ? [FilesController, SchoolFilesController] : []),
+      ...(storage
+        ? [FilesController, SchoolFilesController, ImportsController]
+        : []),
       AuditQueryController,
       MenuManagementController,
       NavigationController,
@@ -331,6 +337,7 @@ export async function roleManagementFixture(
             FileBoundaryGuard,
             FilesRepository,
             FilesService,
+            ImportsService,
           ]
         : []),
       AuditQueryRepository,

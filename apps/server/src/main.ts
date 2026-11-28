@@ -55,6 +55,10 @@ import {
   SchoolFilesController,
 } from "./modules/foundation/files/index.js";
 import {
+  ImportsController,
+  ImportsService,
+} from "./modules/foundation/imports/index.js";
+import {
   NumberRulesController,
   NumberRulesService,
   NumbersRepository,
@@ -296,6 +300,7 @@ const databaseConfig = loadDatabaseConfig();
     TasksController,
     FilesController,
     SchoolFilesController,
+    ImportsController,
     AuditQueryController,
     MenuManagementController,
     ParamsController,
@@ -344,6 +349,7 @@ const databaseConfig = loadDatabaseConfig();
     FileBoundaryGuard,
     FilesRepository,
     FilesService,
+    ImportsService,
     AuditQueryRepository,
     AuditQueryService,
     AuditPartitionsRepository,
