@@ -12,6 +12,7 @@ import {
 import { ClsService } from "nestjs-cls";
 import { RequireAnyPermissions } from "../../../core/permission.guard.js";
 import { SchoolScoped } from "../../../core/school-scoped.js";
+import { Idempotent } from "../../../idempotency.js";
 import { ApiZodResponse, ZodRequest } from "../../../zod-route.js";
 import type { IdentityContext } from "../../platform/identity-context/index.js";
 import { ImportsService } from "./imports.service.js";
@@ -58,6 +59,14 @@ export class ImportsController {
     "school:teacher:import",
     "school:teaching-class:import",
   )
+  @Idempotent("school.import.confirm", (context) => {
+    const request = context.switchToHttp().getRequest<{
+      auth: { identityId: string };
+      params: { schoolId: string };
+      body?: { fileId?: string };
+    }>();
+    return `${request.auth.identityId}:${request.params.schoolId.toLowerCase()}:${request.body?.fileId ?? ""}`;
+  })
   @ApiZodResponse(
     201,
     successResponseSchema(importMutationResultSchema),
