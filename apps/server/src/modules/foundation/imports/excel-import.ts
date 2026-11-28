@@ -58,6 +58,18 @@ export function parseImportWorkbook(
   const missing = requiredHeaders[feature].filter(
     (header) => !headerIndex.has(header),
   );
+  if (
+    feature === "student" &&
+    !(
+      headerIndex.has("班级显示名") ||
+      (headerIndex.has("学段") &&
+        headerIndex.has("入学年份") &&
+        headerIndex.has("班号"))
+    )
+  )
+    throw new Error(
+      "缺少必填列：学生导入需提供班级显示名，或学段、入学年份、班号",
+    );
   if (missing.length > 0) throw new Error(`缺少必填列：${missing.join("、")}`);
   if (rows.length > MAX_IMPORT_ROWS)
     throw new Error(`导入行数不能超过 ${MAX_IMPORT_ROWS} 行`);
@@ -71,6 +83,13 @@ export function parseImportWorkbook(
     const errors: string[] = [];
     for (const header of requiredHeaders[feature]) {
       if (!values[header]) errors.push(`${header}不能为空`);
+    }
+    if (feature === "student") {
+      const byName = values.班级显示名 ?? "";
+      const byParts = [values.学段, values.入学年份, values.班号].every(
+        Boolean,
+      );
+      if (!byName && !byParts) errors.push("班级信息不能为空");
     }
     const duplicateValue = duplicateColumn
       ? (values[duplicateColumn] ?? "")
