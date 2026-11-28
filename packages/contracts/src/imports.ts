@@ -59,6 +59,8 @@ export const importPreviewQuerySchema = z.strictObject({
 export const importConfirmSchema = z.strictObject({
   feature: importFeatureSchema.optional(),
   fileId: idSchema.optional(),
+  academicYearId: idSchema.optional(),
+  semesterId: idSchema.optional(),
   version: versionSchema,
 });
 export const importUndoSchema = z.strictObject({ version: versionSchema });

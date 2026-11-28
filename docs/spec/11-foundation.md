@@ -30,7 +30,7 @@
 
 - `GET /api/v1/schools/:schoolId/imports/preview?feature=&fileId=` 已接入真实暂存文件读取。服务端按 feature 精确检查导入权限，再解析首个工作表并返回逐行状态；不能用其他身份、其他学校或过期文件的 fileId 绕过归属校验。
 - `POST /api/v1/schools/:schoolId/imports/confirm` 要求 `feature`、`fileId` 和版本字段。确认时重新从私有对象读取并解析，不接受客户端提交的行内容；存在错误或重复行时返回参数错误。合法预览会创建 `import_batches` 批次并保存 `DR-` 编号、计数、确认身份与24小时截止时间。
-- 业务行落库、失败行文件、撤销 worker、任务中心投递和 ImportWizard 前端仍在 T-113 后续阶段实现；当前确认接口只建立批次持久化基础。
+- 学生导入确认已接入真实学生创建服务，要求学年/学期上下文并按班级显示名或学段、入学年份、班号匹配班级；查重、证件加密、student_index 和审计沿用学生写入事务。行政班、教师、教学班、失败行文件、撤销 worker、任务中心投递和 ImportWizard 前端仍在 T-113 后续阶段实现。
 
 ## 2. 导出
 
