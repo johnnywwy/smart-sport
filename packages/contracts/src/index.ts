@@ -20,6 +20,7 @@ export * from "./files.js";
 export * from "./identities.js";
 export * from "./identity-scope-details.js";
 export * from "./identity-scopes.js";
+export * from "./imports.js";
 export * from "./member-options.js";
 export * from "./members.js";
 export * from "./menu-overrides.js";
