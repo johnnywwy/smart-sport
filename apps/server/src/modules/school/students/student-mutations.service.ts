@@ -303,6 +303,19 @@ export class StudentMutationsService {
           tx,
           target.studentIndexId,
         );
+        const ownsIndex =
+          indexRow?.schoolId.toLowerCase() === scope.schoolId.toLowerCase() &&
+          indexRow?.studentId === target.id;
+        if (
+          !ownsIndex &&
+          (nextIndexStatus !== mapStudentStatusToIndex(target.status) ||
+            (nextIdCardHash !== undefined &&
+              nextIdCardHash !== target.idCardHash))
+        ) {
+          if (nextIndexStatus === "studying" && indexRow?.status === "studying")
+            throw new ApiException(20201);
+          throw new ApiException(90004);
+        }
         if (
           indexRow &&
           indexRow.schoolId.toLowerCase() === scope.schoolId.toLowerCase() &&

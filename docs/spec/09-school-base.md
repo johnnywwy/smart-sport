@@ -167,6 +167,8 @@ T-090 只提供存储约束；学校类型、在读状态、数据范围、平�
 
 ## 19. T-094 学生档案管理与敏感信息查看阶段（2026-11-26）
 
+- 升学后索引已归新学校时，旧校历史档案不能修改索引状态或证件哈希；他校在读时恢复在读、休学返回20201，其他失效归属返回404。历史档案的普通资料更正不改动新学校索引。
+
 - `GET /schools/:schoolId/students/options`、`GET /students`、`GET /students/:id` 使用 `school:student:view`，显式要求学年与学期参数；按 `studentScopeFilter` 严格隔离年级组长与体育教师可见学生，行政班显示名结合当前学年学制格式化，证件号默认脱敏。
 - `GET /schools/:schoolId/students/:id/sensitive` 使用 `school:student:sensitive`，解密返回明文证件号并写入 `student.sensitive.view` 审计日志（审计内容不记录明文或密文）。
 - `POST`、`PATCH`、`DELETE` 通过 `StudentWriteGuard` 在幂等前校验日历、动作范围与默认数据源可写性；建档在事务内完成证件加密哈希、学号查重（`20103`）、跨校索引查重（本校在读 `20103`、他校在读 `20201`、他校毕业复用原索引并追加历史）、写入学年学籍与审计日志；编辑与删除校验 `version` 乐观锁并同步维护学年学籍与索引状态。

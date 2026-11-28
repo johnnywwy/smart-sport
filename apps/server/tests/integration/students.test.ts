@@ -280,6 +280,37 @@ it("学生建档加密存储、脱敏展示、索引查重与升学复用、敏�
     .where(eq(schoolB.t.students.id, promoted.id));
   expect(promotedRow?.studentIndexId).toBe(dbRow.studentIndexId);
 
+  for (const status of ["studying", "suspended"] as const) {
+    const restore = await f.request(
+      `/schools/${schoolA.schoolId}/students/${created.id}?${cal}`,
+      "PATCH",
+      { version: patched.version, status },
+      adminA.token,
+      v7(),
+    );
+    expect(restore.status).toBe(409);
+    expect(apiResponseSchema.parse(await restore.json()).code).toBe(20201);
+  }
+  const historicalEdit = await f.request(
+    `/schools/${schoolA.schoolId}/students/${created.id}?${cal}`,
+    "PATCH",
+    { version: patched.version, name: "旧校姓名更正" },
+    adminA.token,
+    v7(),
+  );
+  expect(historicalEdit.status).toBe(200);
+  const oldDetail = await f.request(
+    `/schools/${schoolA.schoolId}/students/${created.id}?${cal}`,
+    "GET",
+    undefined,
+    adminA.token,
+  );
+  const oldStudent = successResponseSchema(studentSchema).parse(
+    await oldDetail.json(),
+  ).data;
+  expect(oldStudent.status).toBe("graduated");
+  expect(oldStudent.version).toBe(patched.version + 1);
+
   // 6. 删除学生：校验乐观锁，软删除学生、学籍与索引
   const delRes = await f.request(
     `/schools/${schoolB.schoolId}/students/${promoted.id}?${cal}`,
