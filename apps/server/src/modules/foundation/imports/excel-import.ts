@@ -9,7 +9,7 @@ import * as XLSX from "xlsx";
 const requiredHeaders: Record<ImportFeature, readonly string[]> = {
   class: ["学段", "入学年份", "班号"],
   student: ["学号", "姓名", "性别", "出生日期", "证件类型", "证件号"],
-  teacher: ["姓名", "性别"],
+  teacher: ["姓名", "性别", "手机号", "任教班级"],
   "teaching-class": ["教学班名称"],
 };
 

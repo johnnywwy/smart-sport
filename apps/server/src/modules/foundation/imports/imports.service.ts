@@ -15,6 +15,7 @@ import {
   ClassMutationsService,
 } from "../../school/classes/index.js";
 import { StudentMutationsService } from "../../school/students/index.js";
+import { TeacherMutationsService } from "../../school/teachers/index.js";
 import { FileAccessService } from "../files/file-access.service.js";
 import { FilesRepository } from "../files/files.repository.js";
 import { NumbersService } from "../numbers/index.js";
@@ -41,6 +42,8 @@ export class ImportsService {
     private readonly studentMutations: StudentMutationsService,
     @Inject(ClassMutationsService)
     private readonly classMutations: ClassMutationsService,
+    @Inject(TeacherMutationsService)
+    private readonly teacherMutations: TeacherMutationsService,
   ) {}
 
   async preview(
@@ -125,7 +128,7 @@ export class ImportsService {
             ip: "import",
             userAgent: "import",
           };
-          let result: { id: string };
+          let resultId: string;
           if (feature === "student") {
             const className =
               values.班级显示名 ||
@@ -134,7 +137,7 @@ export class ImportsService {
             if (!classId) throw new ApiException(90004);
             const birthday = new Date(values.出生日期 ?? "");
             if (Number.isNaN(birthday.getTime())) throw new ApiException(90001);
-            result = await this.studentMutations.create(
+            const result = await this.studentMutations.create(
               schoolId,
               calendar,
               {
@@ -149,8 +152,9 @@ export class ImportsService {
               actor,
               metadata,
             );
-          } else {
-            result = await this.classMutations.create(
+            resultId = result.id;
+          } else if (feature === "class") {
+            const result = await this.classMutations.create(
               schoolId,
               calendar,
               {
@@ -165,8 +169,28 @@ export class ImportsService {
               actor,
               metadata,
             );
+            resultId = result.id;
+          } else {
+            const result = await this.teacherMutations.create(
+              schoolId,
+              {
+                account: {
+                  mode: "new",
+                  username: values.用户名 || `teacher_${values.手机号 ?? ""}`,
+                  realName: values.姓名 ?? "",
+                  phone: values.手机号,
+                },
+                name: values.姓名 ?? "",
+                gender: values.性别 === "男" || values.性别 === "1" ? 1 : 2,
+                phone: values.手机号,
+                title: values.职务 || null,
+              },
+              actor,
+              metadata,
+            );
+            resultId = result.teacherId;
           }
-          createdIds.push(result.id);
+          createdIds.push(resultId);
         } catch {
           skippedCount += 1;
         }
