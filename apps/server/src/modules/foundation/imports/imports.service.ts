@@ -10,7 +10,10 @@ import type {
 import { ApiException } from "../../../api-response.js";
 import { ObjectStorage } from "../../../infra/storage/object-storage.js";
 import type { IdentityContext } from "../../platform/identity-context/index.js";
-import { ClassesService } from "../../school/classes/index.js";
+import {
+  ClassesService,
+  ClassMutationsService,
+} from "../../school/classes/index.js";
 import { StudentMutationsService } from "../../school/students/index.js";
 import { FileAccessService } from "../files/file-access.service.js";
 import { FilesRepository } from "../files/files.repository.js";
@@ -36,6 +39,8 @@ export class ImportsService {
     @Inject(ClassesService) private readonly classes: ClassesService,
     @Inject(StudentMutationsService)
     private readonly studentMutations: StudentMutationsService,
+    @Inject(ClassMutationsService)
+    private readonly classMutations: ClassMutationsService,
   ) {}
 
   async preview(
@@ -91,58 +96,76 @@ export class ImportsService {
       });
     const createdIds: string[] = [];
     let skippedCount = preview.invalid + preview.duplicate;
-    if (feature === "student") {
+    if (feature === "student" || feature === "class") {
       if (!input.academicYearId || !input.semesterId)
         throw new ApiException(90001, {
-          fields: { academicYearId: ["学生导入必须指定学年和学期"] },
+          fields: { academicYearId: ["导入必须指定学年和学期"] },
         });
       const calendar: ClassCalendarQuery = {
         academicYearId: input.academicYearId,
         semesterId: input.semesterId,
       };
-      const classes = await this.classes.list(
-        schoolId,
-        { ...calendar, page: 1, pageSize: 100 },
-        actor,
-      );
-      const classByName = new Map(
-        classes.items.map((item) => [item.displayName, item.id]),
-      );
+      const classByName = new Map<string, string>();
+      if (feature === "student") {
+        const classes = await this.classes.list(
+          schoolId,
+          { ...calendar, page: 1, pageSize: 100 },
+          actor,
+        );
+        for (const item of classes.items)
+          classByName.set(item.displayName, item.id);
+      }
       for (const row of preview.rows.filter(
         (item) => item.status === "valid",
       )) {
         const values = row.values;
-        const className =
-          values.班级显示名 ||
-          `${values.入学年份 ?? ""}级(${values.班号 ?? ""})班`;
-        const classId = classByName.get(className);
-        if (!classId) {
-          skippedCount += 1;
-          continue;
-        }
-        const gender =
-          row.values.性别 === "男" || row.values.性别 === "1" ? 1 : 2;
-        const birthday = new Date(values.出生日期 ?? "");
-        if (Number.isNaN(birthday.getTime())) {
-          skippedCount += 1;
-          continue;
-        }
         try {
-          const result = await this.studentMutations.create(
-            schoolId,
-            calendar,
-            {
-              studentNo: values.学号 ?? "",
-              name: values.姓名 ?? "",
-              gender,
-              birthday: birthday.toISOString(),
-              idType: values.证件类型 ?? "",
-              idNo: values.证件号 ?? "",
-              classId,
-            },
-            actor,
-            { traceId: randomUUID(), ip: "import", userAgent: "import" },
-          );
+          const metadata = {
+            traceId: randomUUID(),
+            ip: "import",
+            userAgent: "import",
+          };
+          let result: { id: string };
+          if (feature === "student") {
+            const className =
+              values.班级显示名 ||
+              `${values.入学年份 ?? ""}级(${values.班号 ?? ""})班`;
+            const classId = classByName.get(className);
+            if (!classId) throw new ApiException(90004);
+            const birthday = new Date(values.出生日期 ?? "");
+            if (Number.isNaN(birthday.getTime())) throw new ApiException(90001);
+            result = await this.studentMutations.create(
+              schoolId,
+              calendar,
+              {
+                studentNo: values.学号 ?? "",
+                name: values.姓名 ?? "",
+                gender: values.性别 === "男" || values.性别 === "1" ? 1 : 2,
+                birthday: birthday.toISOString(),
+                idType: values.证件类型 ?? "",
+                idNo: values.证件号 ?? "",
+                classId,
+              },
+              actor,
+              metadata,
+            );
+          } else {
+            result = await this.classMutations.create(
+              schoolId,
+              calendar,
+              {
+                stage: Number(values.学段),
+                entryYear: Number(values.入学年份),
+                classNo: Number(values.班号),
+                name: values.名称 || null,
+                collegeId: values.学院ID || null,
+                majorId: values.专业ID || null,
+                status: 1,
+              },
+              actor,
+              metadata,
+            );
+          }
           createdIds.push(result.id);
         } catch {
           skippedCount += 1;
@@ -165,7 +188,12 @@ export class ImportsService {
           createdCount: createdIds.length,
           updatedCount: 0,
           skippedCount,
-          createdIds: feature === "student" ? { students: createdIds } : {},
+          createdIds:
+            feature === "student"
+              ? { students: createdIds }
+              : feature === "class"
+                ? { classes: createdIds }
+                : {},
           expiresAt: new Date(now.getTime() + 24 * 60 * 60 * 1000),
           confirmedBy: context.identityId,
           confirmedAt: now,
