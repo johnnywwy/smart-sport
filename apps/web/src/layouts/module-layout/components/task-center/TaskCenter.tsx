@@ -6,7 +6,7 @@ import {
   cancelTask,
   loadTaskFileUrl,
   taskListOptions,
-} from "../../hooks/tasks/task-requests";
+} from "../../../../shared/hooks/tasks/task-requests";
 import "./TaskCenter.css";
 
 const pageSize = 10;

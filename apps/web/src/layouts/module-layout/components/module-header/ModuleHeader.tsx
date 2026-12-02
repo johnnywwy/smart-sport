@@ -3,12 +3,12 @@ import { Sidebar } from "@heroui-pro/react/sidebar";
 import type { IdentitySummary } from "@smart-sport/contracts";
 import { useNavigate } from "react-router";
 import { useSignOut } from "../../../../pages/login/hooks/use-sign-out";
-import { TaskCenter } from "../../../../shared/components/task-center/TaskCenter";
 import {
   AcademicSwitcher,
   type AcademicSwitcherProps,
 } from "../academic-switcher/AcademicSwitcher";
 import { IdentitySwitcher } from "../identity-switcher/IdentitySwitcher";
+import { TaskCenter } from "../task-center/TaskCenter";
 import "./ModuleHeader.css";
 export function ModuleHeader({
   moduleName,
