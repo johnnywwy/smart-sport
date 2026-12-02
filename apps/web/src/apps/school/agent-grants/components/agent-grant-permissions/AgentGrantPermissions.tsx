@@ -18,10 +18,8 @@ export function AgentGrantPermissions({
   return (
     <div className="agent-grant-permissions">
       {agentGrantPermissionGroups.map((group) => (
-        <fieldset key={group.feature} className="agent-grant-permission-group">
-          <legend className="agent-grant-permission-title">
-            {group.label}
-          </legend>
+        <div key={group.feature} className="agent-grant-permission-group">
+          <p className="agent-grant-permission-title">{group.label}</p>
           <div className="agent-grant-permission-actions">
             {group.permissions.map((code) => (
               <Checkbox
@@ -47,7 +45,7 @@ export function AgentGrantPermissions({
               </Checkbox>
             ))}
           </div>
-        </fieldset>
+        </div>
       ))}
     </div>
   );
