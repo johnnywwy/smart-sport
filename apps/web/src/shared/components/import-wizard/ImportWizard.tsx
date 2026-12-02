@@ -1,5 +1,6 @@
 import { Button } from "@heroui/react";
 import type {
+  ImportBatch,
   ImportMutationResult,
   ImportPreview,
   ImportUndoResult,
@@ -24,6 +25,7 @@ export type ImportWizardProps = {
   file: File | null;
   preview: ImportPreview | null;
   result: ImportMutationResult | null;
+  batch: ImportBatch | null;
   undoResult: ImportUndoResult | null;
   busy: boolean;
   error: string | null;
@@ -45,6 +47,7 @@ export function ImportWizard({
   file,
   preview,
   result,
+  batch,
   undoResult,
   busy,
   error,
@@ -94,6 +97,7 @@ export function ImportWizard({
           <ImportResultStep
             meta={meta}
             result={result}
+            batch={batch}
             undoResult={undoResult}
             busy={busy}
             error={error}

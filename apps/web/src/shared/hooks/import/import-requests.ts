@@ -1,12 +1,14 @@
 import {
   type FileDownload,
   fileDownloadSchema,
+  type ImportBatch,
   type ImportCapabilities,
   type ImportConfirm,
   type ImportFeature,
   type ImportPreview,
   type ImportUndo,
   type ImportUndoResult,
+  importBatchSchema,
   importCapabilitiesSchema,
   importMutationResultSchema,
   importPreviewSchema,
@@ -91,6 +93,19 @@ export function confirmImport(
     `${basePath(schoolId)}/confirm`,
     importMutationResultSchema,
     { method: "POST", body: input, ...context },
+  );
+}
+
+/** 确认接口只登记批次；向导轮询该详情直到 status 变为 done/failed。 */
+export function loadImportBatch(
+  schoolId: string,
+  batchId: string,
+  signal?: AbortSignal,
+): Promise<ImportBatch> {
+  return apiClient.request(
+    `${basePath(schoolId)}/${batchId}`,
+    importBatchSchema,
+    { ...(signal ? { signal } : {}), notify: false },
   );
 }
 

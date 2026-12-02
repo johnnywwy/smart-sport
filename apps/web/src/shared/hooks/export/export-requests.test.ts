@@ -47,7 +47,8 @@ it("导出按当前筛选与是否含明文提交", async () => {
   await loadExportCapabilities(schoolId, "teacher");
   expect(request.mock.calls[0]?.[0]).toContain("feature=teacher");
 
-  request.mockResolvedValue({ task: {}, fileId: schoolId, rowCount: 0 });
+  // 导出改为异步：请求线程只返回排队任务，产物在任务终态获取。
+  request.mockResolvedValue({ task: { id: schoolId } });
   await createExport(schoolId, {
     feature: "teacher",
     includeSensitive: true,

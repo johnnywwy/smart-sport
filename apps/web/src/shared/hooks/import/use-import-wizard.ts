@@ -1,11 +1,12 @@
 import type {
   ClassCalendarQuery,
+  ImportBatch,
   ImportFeature,
   ImportMutationResult,
   ImportPreview,
   ImportUndoResult,
 } from "@smart-sport/contracts";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { ApiError } from "../../api/api-error";
 import {
   type ImportStep,
@@ -14,6 +15,7 @@ import {
 } from "../../components/import-wizard/import-state";
 import {
   confirmImport,
+  loadImportBatch,
   loadImportPreview,
   loadResultFileUrl,
   undoImport,
@@ -25,9 +27,12 @@ function errorMessage(error: unknown, fallback: string) {
   return fallback;
 }
 
+const pollIntervalMs = 1500;
+const pollAttempts = 80;
+
 /**
- * 导入向导的数据与状态机。放在 shared/hooks，让 shared/components 保持纯展示，
- * 页面只需把返回值展开给 `ImportWizard`。
+ * 导入向导的数据与状态机。确认后请求线程只登记 `importing` 批次，
+ * 这里轮询批次详情直到终态，再把失败行文件与撤销入口展示给用户。
  */
 export function useImportWizard({
   feature,
@@ -48,16 +53,20 @@ export function useImportWizard({
   const [fileId, setFileId] = useState<string | null>(null);
   const [preview, setPreview] = useState<ImportPreview | null>(null);
   const [result, setResult] = useState<ImportMutationResult | null>(null);
+  const [batch, setBatch] = useState<ImportBatch | null>(null);
   const [undoResult, setUndoResult] = useState<ImportUndoResult | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const pollToken = useRef(0);
 
   const onRestart = () => {
+    pollToken.current += 1;
     setStep("upload");
     setFile(null);
     setFileId(null);
     setPreview(null);
     setResult(null);
+    setBatch(null);
     setUndoResult(null);
     setError(null);
   };
@@ -101,6 +110,22 @@ export function useImportWizard({
     }
   };
 
+  /** 轮询批次终态；用户重启或退出后旧轮询自动失效。 */
+  const watchBatch = async (batchId: string) => {
+    pollToken.current += 1;
+    const token = pollToken.current;
+    for (let attempt = 0; attempt < pollAttempts; attempt += 1) {
+      const detail = await loadImportBatch(schoolId, batchId);
+      if (pollToken.current !== token) return;
+      setBatch(detail);
+      if (detail.status !== "importing" && detail.status !== "previewed") {
+        onChanged?.();
+        return;
+      }
+      await new Promise((resolve) => setTimeout(resolve, pollIntervalMs));
+    }
+  };
+
   const onConfirm = async () => {
     if (!fileId) return;
     setBusy(true);
@@ -118,8 +143,12 @@ export function useImportWizard({
         version: 0,
       });
       setResult(created);
+      setBatch(null);
       setStep("result");
       onChanged?.();
+      void watchBatch(created.id).catch(() =>
+        setError("批次状态查询失败，请返回列表后在任务中心查看。"),
+      );
     } catch (cause) {
       setError(errorMessage(cause, "导入失败，请修正后重试。"));
     } finally {
@@ -133,7 +162,7 @@ export function useImportWizard({
     setError(null);
     try {
       const undone = await undoImport(schoolId, result.id, {
-        version: result.version,
+        version: batch?.version ?? result.version,
       });
       setUndoResult(undone);
       onChanged?.();
@@ -145,11 +174,12 @@ export function useImportWizard({
   };
 
   const onDownloadFailures = async () => {
-    if (!result?.resultFileId) return;
+    const resultFileId = batch?.resultFileId ?? result?.resultFileId;
+    if (!resultFileId) return;
     setBusy(true);
     setError(null);
     try {
-      const file = await loadResultFileUrl(schoolId, result.resultFileId);
+      const file = await loadResultFileUrl(schoolId, resultFileId);
       window.location.assign(file.url);
     } catch (cause) {
       setError(errorMessage(cause, "失败行文件获取失败，请重试。"));
@@ -164,6 +194,7 @@ export function useImportWizard({
     file,
     preview,
     result,
+    batch,
     undoResult,
     busy,
     error,

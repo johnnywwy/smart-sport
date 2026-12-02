@@ -1,4 +1,5 @@
 import type {
+  ImportBatch,
   ImportMutationResult,
   ImportPreview,
 } from "@smart-sport/contracts";
@@ -24,6 +25,7 @@ const base: Omit<ImportWizardProps, "step"> = {
   file: null,
   preview: null,
   result: null,
+  batch: null,
   undoResult: null,
   busy: false,
   error: null,
@@ -51,6 +53,22 @@ const result: ImportMutationResult = {
   resultFileId: null,
 };
 
+const doneBatch: ImportBatch = {
+  id: result.id,
+  no: "DR-2026-000001",
+  feature: "student",
+  fileId: "01900000-0000-7000-8000-000000000999",
+  status: "done",
+  total: 2,
+  createdCount: 2,
+  updatedCount: 0,
+  skippedCount: 0,
+  resultFileId: null,
+  expiresAt: "2026-12-03T00:00:00.000Z",
+  version: 1,
+  allowedActions: ["undo"],
+};
+
 it("上传步骤展示模板必填列与上传动作", () => {
   const html = renderToStaticMarkup(<ImportWizard {...base} step="upload" />);
   expect(html).toContain("批量导入学生");
@@ -67,7 +85,7 @@ it("核对步骤展示总计与确认行数，结果步骤提供撤销入口", (
   expect(previewHtml).toContain("确认导入可用的 2 行");
 
   const resultHtml = renderToStaticMarkup(
-    <ImportWizard {...base} step="result" result={result} />,
+    <ImportWizard {...base} step="result" result={result} batch={doneBatch} />,
   );
   expect(resultHtml).toContain("撤销本批");
   expect(resultHtml).toContain("继续导入其他文件");
@@ -82,6 +100,12 @@ it("存在失败行时结果步骤提供失败行文件下载", () => {
       result={{
         ...result,
         failedCount: 2,
+        resultFileId: "01900000-0000-7000-8000-000000000456",
+      }}
+      batch={{
+        ...doneBatch,
+        createdCount: 0,
+        skippedCount: 2,
         resultFileId: "01900000-0000-7000-8000-000000000456",
       }}
     />,

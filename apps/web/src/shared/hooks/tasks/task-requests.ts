@@ -52,6 +52,14 @@ export function cancelTask(id: string, version: number): Promise<Task> {
   });
 }
 
+/** 导出等异步任务创建后按任务ID轮询终态，再取产物。 */
+export function loadTask(id: string, signal?: AbortSignal): Promise<Task> {
+  return apiClient.request(`/api/v1/tasks/${id}`, taskSchema, {
+    ...(signal ? { signal } : {}),
+    notify: false,
+  });
+}
+
 /** 任务产物是本人私有文件，按学校归属换取带附件的签名链接。 */
 export function loadTaskFileUrl(
   schoolId: string | null,

@@ -1,5 +1,6 @@
 import { AlertDialog, Button, Chip, Spinner } from "@heroui/react";
 import type {
+  ImportBatch,
   ImportMutationResult,
   ImportUndoResult,
 } from "@smart-sport/contracts";
@@ -10,6 +11,7 @@ import "./ImportResultStep.css";
 export function ImportResultStep({
   meta,
   result,
+  batch,
   undoResult,
   busy,
   error,
@@ -20,6 +22,7 @@ export function ImportResultStep({
 }: {
   meta: ImportFeatureMeta;
   result: ImportMutationResult;
+  batch: ImportBatch | null;
   undoResult: ImportUndoResult | null;
   busy: boolean;
   error: string | null;
@@ -29,17 +32,33 @@ export function ImportResultStep({
   onExit: () => void;
 }) {
   const [undoOpen, setUndoOpen] = useState(false);
+  const running =
+    !batch || batch.status === "importing" || batch.status === "previewed";
+  const done = batch?.status === "done";
+  const failedBatch = batch?.status === "failed";
+  const failedCount = batch?.skippedCount ?? result.failedCount;
+  const resultFileId = batch?.resultFileId ?? result.resultFileId;
   return (
     <section className="import-result-step">
       <div className="import-result-summary">
-        <strong>{meta.title}完成</strong>
-        <p>
-          批次编号已生成，可在 24
-          小时内撤销本批新增的记录。更新过的已有记录不会回退。
-        </p>
-        {result.failedCount > 0 && result.resultFileId && (
+        <strong>
+          {running && "正在导入…"}
+          {done && `${meta.title}完成`}
+          {failedBatch && `${meta.title}失败`}
+        </strong>
+        {running && (
+          <p>批次已登记，正在后台写入数据；完成后可在此撤销本批新增的记录。</p>
+        )}
+        {done && (
+          <p>
+            批次编号已生成，可在 24
+            小时内撤销本批新增的记录。更新过的已有记录不会回退。
+          </p>
+        )}
+        {failedBatch && <p>本批未写入任何数据，请修正后重新上传。</p>}
+        {done && failedCount > 0 && resultFileId && (
           <p className="import-result-failed">
-            {`本批 ${result.failedCount} 行未能写入，可下载失败行文件修改后重新上传。`}
+            {`本批 ${failedCount} 行未能写入，可下载失败行文件修改后重新上传。`}
           </p>
         )}
       </div>
@@ -60,7 +79,7 @@ export function ImportResultStep({
             </ul>
           )}
         </div>
-      ) : (
+      ) : done ? (
         <div className="import-result-actions">
           <Chip variant="soft">
             <Chip.Label>批次 {result.id.slice(0, 8)}</Chip.Label>
@@ -103,6 +122,13 @@ export function ImportResultStep({
             </AlertDialog.Backdrop>
           </AlertDialog>
         </div>
+      ) : (
+        <div className="import-result-actions">
+          <Chip variant="soft">
+            <Chip.Label>批次 {result.id.slice(0, 8)}</Chip.Label>
+          </Chip>
+          {running && <Spinner size="sm" />}
+        </div>
       )}
       {error && (
         <p className="import-step-error" role="alert">
@@ -110,7 +136,7 @@ export function ImportResultStep({
         </p>
       )}
       <div className="import-step-actions">
-        {result.failedCount > 0 && result.resultFileId && (
+        {done && failedCount > 0 && resultFileId && (
           <Button
             className="import-result-download"
             variant="secondary"
