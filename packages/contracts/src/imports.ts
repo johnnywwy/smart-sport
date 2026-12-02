@@ -73,6 +73,10 @@ export const importUndoSchema = z.strictObject({ version: versionSchema });
 export const importMutationResultSchema = z.strictObject({
   id: idSchema,
   version: versionSchema,
+  /** 本批未能写入的行数，结果页据此提示并提供失败行文件。 */
+  failedCount: z.int().nonnegative(),
+  /** 失败行文件；没有失败行时为 null。文件归属确认身份，用文件下载接口取链接。 */
+  resultFileId: idSchema.nullable(),
 });
 export const importSkippedRowSchema = z.strictObject({
   id: idSchema,

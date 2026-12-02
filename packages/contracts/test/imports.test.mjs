@@ -5,10 +5,28 @@ import {
   importCapabilitiesQuerySchema,
   importCapabilitiesSchema,
   importConfirmSchema,
+  importMutationResultSchema,
   importPreviewQuerySchema,
   importPreviewSchema,
   importUndoSchema,
 } from "../dist/index.js";
+
+test("导入确认结果携带失败行计数与失败行文件", () => {
+  const ok = importMutationResultSchema.parse({
+    id: "01900000-0000-7000-8000-000000000001",
+    version: 0,
+    failedCount: 0,
+    resultFileId: null,
+  });
+  assert.equal(ok.failedCount, 0);
+  assert.equal(ok.resultFileId, null);
+  assert.throws(() =>
+    importMutationResultSchema.parse({
+      id: "01900000-0000-7000-8000-000000000001",
+      version: 0,
+    }),
+  );
+});
 
 test("导入能力查询只按功能返回布尔值", () => {
   const query = importCapabilitiesQuerySchema.parse({ feature: "teacher" });
