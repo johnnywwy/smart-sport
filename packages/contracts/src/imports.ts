@@ -37,6 +37,10 @@ export const importPreviewSchema = z.strictObject({
   duplicate: z.int().nonnegative(),
   rows: z.array(importPreviewRowSchema).max(10_000),
 });
+export const importSkippedRowSchema = z.strictObject({
+  id: idSchema,
+  reason: z.string().min(1).max(200),
+});
 export const importBatchSchema = z.strictObject({
   id: idSchema,
   no: z.string().min(1),
@@ -47,6 +51,10 @@ export const importBatchSchema = z.strictObject({
   createdCount: z.int().nonnegative(),
   updatedCount: z.int().nonnegative(),
   skippedCount: z.int().nonnegative(),
+  /** 撤销已完成时本批实际软删除的记录数，未撤销时为 0。 */
+  undoneCount: z.int().nonnegative(),
+  /** 撤销时因被引用或状态变化而跳过的记录及原因。 */
+  undoSkipped: z.array(importSkippedRowSchema).max(10_000),
   /** 失败行文件；生成完成前为 null，前端据此在批次详情轮询后展示下载。 */
   resultFileId: idSchema.nullable(),
   expiresAt: timestampSchema,
@@ -80,17 +88,6 @@ export const importMutationResultSchema = z.strictObject({
   /** 失败行文件；没有失败行时为 null。文件归属确认身份，用文件下载接口取链接。 */
   resultFileId: idSchema.nullable(),
 });
-export const importSkippedRowSchema = z.strictObject({
-  id: idSchema,
-  reason: z.string().min(1).max(200),
-});
-export const importUndoResultSchema = z.strictObject({
-  id: idSchema,
-  version: versionSchema,
-  undoneCount: z.int().nonnegative(),
-  skippedCount: z.int().nonnegative(),
-  skipped: z.array(importSkippedRowSchema).max(10_000),
-});
 export type ImportFeature = z.infer<typeof importFeatureSchema>;
 export type ImportBatchStatus = z.infer<typeof importBatchStatusSchema>;
 export type ImportPreview = z.infer<typeof importPreviewSchema>;
@@ -105,4 +102,3 @@ export type ImportConfirm = z.infer<typeof importConfirmSchema>;
 export type ImportUndo = z.infer<typeof importUndoSchema>;
 export type ImportMutationResult = z.infer<typeof importMutationResultSchema>;
 export type ImportSkippedRow = z.infer<typeof importSkippedRowSchema>;
-export type ImportUndoResult = z.infer<typeof importUndoResultSchema>;

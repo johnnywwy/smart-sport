@@ -77,6 +77,8 @@ test("导入批次确认、撤销必须携带版本且只暴露允许动作", ()
     createdCount: 0,
     updatedCount: 0,
     skippedCount: 0,
+    undoneCount: 0,
+    undoSkipped: [],
     resultFileId: null,
     expiresAt: "2026-11-29T00:00:00.000Z",
     version: 0,
@@ -84,6 +86,8 @@ test("导入批次确认、撤销必须携带版本且只暴露允许动作", ()
   });
   assert.deepEqual(batch.allowedActions, ["confirm"]);
   assert.equal(batch.resultFileId, null);
+  assert.equal(batch.undoneCount, 0);
+  assert.deepEqual(batch.undoSkipped, []);
   assert.throws(() =>
     importBatchSchema.parse({ ...batch, filePath: "/tmp/secret.xlsx" }),
   );
