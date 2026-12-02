@@ -16,12 +16,14 @@ export const transferStatusSchema = z.enum([
   "cancelled",
   "expired",
 ]);
-/** 列表方向：in 为转入本校（本校是目标学校），out 为转出本校（本校是原学校）。 */
+/** 单条申请相对当前学校的视角：in 为转入本校，out 为转出本校。 */
 export const transferDirectionSchema = z.enum(["in", "out"]);
+/** 列表方向筛选：all 合并转入与转出，in/out 只看单个方向。 */
+export const transferListDirectionSchema = z.enum(["in", "out", "all"]);
 export const transferActionSchema = z.enum(["approve", "reject", "cancel"]);
 export const transferListQuerySchema = paginationQuerySchema
   .extend({
-    direction: transferDirectionSchema.default("in"),
+    direction: transferListDirectionSchema.default("all"),
     status: transferStatusSchema.optional(),
   })
   .strict();
@@ -51,6 +53,8 @@ export const transferSchema = z.strictObject({
   id: idSchema,
   no: z.string().min(1),
   status: transferStatusSchema,
+  /** 相对当前查询学校的方向，由服务端按本校是原学校还是目标学校判定。 */
+  direction: transferDirectionSchema,
   studentName: z.string().min(1),
   maskedIdNo: z.string().min(1),
   fromSchoolName: z.string().min(1),
@@ -65,6 +69,7 @@ export const transferSchema = z.strictObject({
 export const transferListSchema = paginatedSchema(transferSchema);
 export type TransferStatus = z.infer<typeof transferStatusSchema>;
 export type TransferDirection = z.infer<typeof transferDirectionSchema>;
+export type TransferListDirection = z.infer<typeof transferListDirectionSchema>;
 export type TransferAction = z.infer<typeof transferActionSchema>;
 export type TransferCreate = z.infer<typeof transferCreateSchema>;
 export type TransferApprove = z.infer<typeof transferApproveSchema>;

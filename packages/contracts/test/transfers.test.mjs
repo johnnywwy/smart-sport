@@ -15,6 +15,7 @@ const transfer = {
   id,
   no: "ZX-2026-000007",
   status: "pending",
+  direction: "out",
   studentName: "张小明",
   maskedIdNo: "110***********1234",
   fromSchoolName: "示例一中",
@@ -26,16 +27,20 @@ const transfer = {
   allowedActions: ["approve", "reject"],
 };
 
-test("转学列表默认转入方向与分页，拒绝未知参数", () => {
+test("转学列表默认全部方向与分页，拒绝未知参数", () => {
   assert.deepEqual(transferListQuerySchema.parse({}), {
     page: 1,
     pageSize: 20,
-    direction: "in",
+    direction: "all",
   });
   assert.equal(
     transferListQuerySchema.parse({ direction: "out", status: "pending" })
       .direction,
     "out",
+  );
+  assert.equal(
+    transferListQuerySchema.parse({ direction: "all" }).direction,
+    "all",
   );
   for (const input of [
     { direction: "both" },
