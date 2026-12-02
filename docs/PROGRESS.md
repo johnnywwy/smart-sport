@@ -1,5 +1,14 @@
 # 地基 M1 进度记录
 
+## 2026-12-03 · T-101 转学双方确认
+
+- 新增 `public.transfer_requests`（迁移 `0050`）：编号复用 `transfer / ZX`，保存 `id_hash`、双方学校、学生姓名、证件密文、目标班级与学号、状态、`todo_id` 及撤回处理信息；`(id_hash, to_school_id)` 在 `pending` 期间唯一，避免重复派单。
+- 接口：`POST /schools/:schoolId/transfers`（`school:transfer:create`）、`GET /transfers?direction=in|out&status=`（`school:transfer:view`）、`POST /transfers/:id/approve|reject`（`school:transfer:approve`）、`POST /transfers/:id/cancel`（`school:transfer:update`）。列表只回对方学校名与脱敏证件号，非本方或非待处理行不给动作。
+- 发起时登记原学校待办（`transfer_confirm`、`required_permission=school:transfer:approve`、`ref_type=transfer`）；原学校在待办中心同意或拒绝会回到同一套业务动作，两处状态不会分叉。
+- 同意在单个事务内完成：原校学生置 `transferred_out`、新校按申请信息建档并写当前学年学籍、`student_index` 迁为新学校在读、转学与待办状态同步、写审计并通知发起方；任一步失败整体回滚。拒绝只改状态并通知；撤回由发起方执行并取消待办。
+- worker 新增 `TransferTimeoutWorker`（每日上海 01:30）：7 天未处理提醒原学校具备审核权限的成员，30 天未处理自动关闭为 `expired`、取消待办并通知发起方。
+- 验证：契约 128 项、转学集成 3 项；前端页面 T-168 仍待实现。
+
 ## 2026-12-03 · T-119 待办分发与处理
 
 - 新增 `public.todos`（迁移 `0049`）：`no`、`type`（transfer_confirm · subscription_review · tenant_delivery_confirm）、`title`、`assignee_org_id`、`required_permission`、`ref_type/ref_id`、`payload`、`status`（pending · approved · rejected · cancelled · expired）、`handled_by/handled_at/comment`。待办编号复用编号规则 `todo / DB`。
