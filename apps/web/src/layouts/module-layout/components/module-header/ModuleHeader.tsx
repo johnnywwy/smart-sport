@@ -8,6 +8,7 @@ import {
   type AcademicSwitcherProps,
 } from "../academic-switcher/AcademicSwitcher";
 import { IdentitySwitcher } from "../identity-switcher/IdentitySwitcher";
+import { MessageCenter } from "../message-center/MessageCenter";
 import { TaskCenter } from "../task-center/TaskCenter";
 import "./ModuleHeader.css";
 export function ModuleHeader({
@@ -49,6 +50,7 @@ export function ModuleHeader({
       </div>
       <div className="module-header-actions">
         <TaskCenter identityId={identity.id} />
+        <MessageCenter identityId={identity.id} />
         <AcademicSwitcher key={identity.id} {...academic} />
         <IdentitySwitcher identity={identity} />
         <Dropdown>
