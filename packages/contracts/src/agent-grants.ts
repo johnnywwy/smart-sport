@@ -73,11 +73,22 @@ export const agentGrantMutationResultSchema = z.strictObject({
   version: versionSchema,
   status: agentGrantStatusSchema,
 });
+export const agentGrantAgentOptionSchema = z.strictObject({
+  id: idSchema,
+  name: z.string().min(1).max(128),
+});
+/** 可选代理商与到期日上限；没有当前学年时 validToMax 为 null，此时不能授权。 */
+export const agentGrantOptionsSchema = z.strictObject({
+  agents: z.array(agentGrantAgentOptionSchema).max(500),
+  validToMax: timestampSchema.nullable(),
+});
 
 export type AgentGrantStatus = z.infer<typeof agentGrantStatusSchema>;
 export type AgentGrantListQuery = z.infer<typeof agentGrantListQuerySchema>;
 export type AgentGrant = z.infer<typeof agentGrantSchema>;
 export type AgentGrantList = z.infer<typeof agentGrantListSchema>;
+export type AgentGrantAgentOption = z.infer<typeof agentGrantAgentOptionSchema>;
+export type AgentGrantOptions = z.infer<typeof agentGrantOptionsSchema>;
 export type CreateAgentGrant = z.infer<typeof createAgentGrantSchema>;
 export type UpdateAgentGrant = z.infer<typeof updateAgentGrantSchema>;
 export type RevokeAgentGrant = z.infer<typeof revokeAgentGrantSchema>;
