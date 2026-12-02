@@ -44,6 +44,7 @@ export class AgentGrantsService {
   ) {}
 
   async list(
+    actor: IdentityContext,
     schoolId: string,
     query: AgentGrantListQuery,
   ): Promise<AgentGrantList> {
@@ -55,8 +56,12 @@ export class AgentGrantsService {
       pageSize: query.pageSize,
     });
     const now = new Date();
+    const canUpdate = actor.permissions.has("school:agent-grant:update");
+    const canRevoke = actor.permissions.has("school:agent-grant:delete");
     return agentGrantListSchema.parse({
-      items: items.map((item) => toGrant(item.grant, item.agentName, now)),
+      items: items.map((item) =>
+        toGrant(item.grant, item.agentName, now, { canUpdate, canRevoke }),
+      ),
       total,
       page: query.page,
       pageSize: query.pageSize,
@@ -275,7 +280,12 @@ function statusOf(row: AgentGrantRow, now: Date): AgentGrantStatus {
   return "active";
 }
 
-function toGrant(row: AgentGrantRow, agentName: string, now: Date): AgentGrant {
+function toGrant(
+  row: AgentGrantRow,
+  agentName: string,
+  now: Date,
+  actions: { canUpdate: boolean; canRevoke: boolean },
+): AgentGrant {
   const status = statusOf(row, now);
   return agentGrantSchema.parse({
     id: row.id,
@@ -288,6 +298,13 @@ function toGrant(row: AgentGrantRow, agentName: string, now: Date): AgentGrant {
     status,
     revokeReason: row.revokeReason,
     version: row.version,
-    allowedActions: status === "revoked" ? [] : ["update", "revoke"],
+    // 已收回的授权不再可调整；动作按操作人真实权限返回，避免只读角色误触 403。
+    allowedActions:
+      status === "revoked"
+        ? []
+        : [
+            ...(actions.canUpdate ? (["update"] as const) : []),
+            ...(actions.canRevoke ? (["revoke"] as const) : []),
+          ],
   });
 }

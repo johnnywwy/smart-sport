@@ -42,7 +42,7 @@ export class AgentGrantsController {
     @ZodRequest("params", agentGrantSchoolParamsSchema) p: { schoolId: string },
     @ZodRequest("query", agentGrantListQuerySchema) q: AgentGrantListQuery,
   ) {
-    return this.service.list(p.schoolId.toLowerCase(), q);
+    return this.service.list(this.actor(), p.schoolId.toLowerCase(), q);
   }
 
   @Get("options")
