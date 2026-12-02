@@ -143,6 +143,21 @@ it("目标学校发起、原学校同意后原校转出、新校建档、索引�
   ).data;
   expect(outbound.total).toBe(1);
   expect(outbound.items[0]?.allowedActions).toEqual(["approve", "reject"]);
+  expect(outbound.items[0]?.direction).toBe("out");
+
+  // 默认“全部方向”合并两侧，并按当前学校判定每条申请方向
+  const all = successResponseSchema(transferListSchema).parse(
+    await (
+      await f.request(
+        `/schools/${ctx.from.schoolId}/transfers`,
+        "GET",
+        undefined,
+        ctx.fromAdmin.token,
+      )
+    ).json(),
+  ).data;
+  expect(all.total).toBe(1);
+  expect(all.items[0]?.direction).toBe("out");
 
   // 待办落在原学校：由待办中心直接处理应回到同一套业务动作
   const todos = await f.pool.query(

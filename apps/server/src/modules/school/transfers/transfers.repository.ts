@@ -1,6 +1,6 @@
 import { Inject, Injectable } from "@nestjs/common";
 import type { TransferListQuery } from "@smart-sport/contracts";
-import { and, count, desc, eq, isNull, lt, sql } from "drizzle-orm";
+import { and, count, desc, eq, isNull, lt, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { DataSourceRegistry } from "../../../database/registry.js";
 import { Repository } from "../../../database/repository.js";
@@ -124,7 +124,12 @@ export class TransfersRepository extends SchoolWriteRepository {
       isNull(transferRequests.deletedAt),
       query.direction === "in"
         ? eq(transferRequests.toSchoolId, school)
-        : eq(transferRequests.fromSchoolId, school),
+        : query.direction === "out"
+          ? eq(transferRequests.fromSchoolId, school)
+          : or(
+              eq(transferRequests.toSchoolId, school),
+              eq(transferRequests.fromSchoolId, school),
+            ),
       query.status ? eq(transferRequests.status, query.status) : undefined,
     );
     return this.sources.get().db.transaction(async (tx) => {

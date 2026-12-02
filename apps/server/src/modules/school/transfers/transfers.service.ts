@@ -151,6 +151,7 @@ export class TransfersService implements OnModuleInit {
         row.toSchoolId,
       ]);
       return this.toResponse(attached ?? row, {
+        direction: "in",
         fromSchoolName:
           names.get(row.fromSchoolId.toLowerCase()) ?? row.fromSchoolId,
         toSchoolName: names.get(row.toSchoolId.toLowerCase()) ?? row.toSchoolId,
@@ -169,7 +170,11 @@ export class TransfersService implements OnModuleInit {
     const canCancel = actor.permissions.has(UPDATE);
     return {
       items: result.items.map(({ row, fromSchoolName, toSchoolName }) => ({
-        ...this.toResponse(row, { fromSchoolName, toSchoolName }),
+        ...this.toResponse(row, {
+          direction: row.toSchoolId.toLowerCase() === school ? "in" : "out",
+          fromSchoolName,
+          toSchoolName,
+        }),
         allowedActions:
           row.status !== "pending"
             ? []
@@ -245,6 +250,7 @@ export class TransfersService implements OnModuleInit {
         row.toSchoolId,
       ]);
       return this.toResponse(updated ?? row, {
+        direction: "in",
         fromSchoolName:
           names.get(row.fromSchoolId.toLowerCase()) ?? row.fromSchoolId,
         toSchoolName: names.get(row.toSchoolId.toLowerCase()) ?? row.toSchoolId,
@@ -284,6 +290,7 @@ export class TransfersService implements OnModuleInit {
         row.toSchoolId,
       ]);
       return this.toResponse(updated, {
+        direction: "out",
         fromSchoolName:
           names.get(row.fromSchoolId.toLowerCase()) ?? row.fromSchoolId,
         toSchoolName: names.get(row.toSchoolId.toLowerCase()) ?? row.toSchoolId,
@@ -528,16 +535,21 @@ export class TransfersService implements OnModuleInit {
 
   private toResponse(
     row: TransferRow,
-    names: { fromSchoolName: string; toSchoolName: string },
+    context: {
+      direction: "in" | "out";
+      fromSchoolName: string;
+      toSchoolName: string;
+    },
   ) {
     return transferSchema.parse({
       id: row.id,
       no: row.no,
       status: row.status,
+      direction: context.direction,
       studentName: row.studentName,
       maskedIdNo: this.credentials.maskedIdCard(row.idCardEnc),
-      fromSchoolName: names.fromSchoolName,
-      toSchoolName: names.toSchoolName,
+      fromSchoolName: context.fromSchoolName,
+      toSchoolName: context.toSchoolName,
       createdAt: row.createdAt.toISOString(),
       decidedAt: row.decidedAt ? row.decidedAt.toISOString() : null,
       comment: row.comment,
