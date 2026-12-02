@@ -14,6 +14,7 @@ export const importBatches = pgTable("import_batches", {
   no: text("no").notNull(),
   identityId: uuid("identity_id").notNull(),
   orgId: uuid("org_id").notNull(),
+  taskId: uuid("task_id"),
   schoolId: uuid("school_id"),
   academicYearId: uuid("academic_year_id"),
   semesterId: uuid("semester_id"),

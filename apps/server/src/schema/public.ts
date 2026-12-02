@@ -541,6 +541,7 @@ export const schoolProfiles = pgTable(
     ),
   ],
 );
+export { exportRequests } from "./export-requests.js";
 export { files } from "./files.js";
 export { importBatches } from "./import-batches.js";
 export { systemParams } from "./params.js";
