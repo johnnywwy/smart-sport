@@ -1,9 +1,10 @@
-import { Controller, Get, Inject, Patch, Post } from "@nestjs/common";
+import { Controller, Get, Header, Inject, Patch, Post } from "@nestjs/common";
 import {
   type AgentGrantListQuery,
   agentGrantListQuerySchema,
   agentGrantListSchema,
   agentGrantMutationResultSchema,
+  agentGrantOptionsSchema,
   agentGrantParamsSchema,
   agentGrantSchoolParamsSchema,
   type CreateAgentGrant,
@@ -42,6 +43,20 @@ export class AgentGrantsController {
     @ZodRequest("query", agentGrantListQuerySchema) q: AgentGrantListQuery,
   ) {
     return this.service.list(p.schoolId.toLowerCase(), q);
+  }
+
+  @Get("options")
+  @RequirePermissions("school:agent-grant:view")
+  @Header("Cache-Control", "no-store")
+  @ApiZodResponse(
+    200,
+    successResponseSchema(agentGrantOptionsSchema),
+    "可授权代理商与到期日上限",
+  )
+  options(
+    @ZodRequest("params", agentGrantSchoolParamsSchema) p: { schoolId: string },
+  ) {
+    return this.service.options(p.schoolId.toLowerCase());
   }
 
   @Post()

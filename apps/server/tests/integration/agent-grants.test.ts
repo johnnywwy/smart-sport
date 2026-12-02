@@ -3,6 +3,7 @@ import { Controller, Get, Post } from "@nestjs/common";
 import {
   agentGrantListSchema,
   agentGrantMutationResultSchema,
+  agentGrantOptionsSchema,
   apiResponseSchema,
   successResponseSchema,
 } from "@smart-sport/contracts";
@@ -237,6 +238,22 @@ it("撤销后授权立即失效，可再次授权且列表状态正确；跨校�
     ).json(),
   ).data;
   expect(revokedList.items.map((item) => item.id)).toEqual([created.id]);
+});
+
+it("授权向导候选代理商来自真实组织，到期日上限取当前学年结束", async () => {
+  const school = await f.seed("school", "school-admin"),
+    agent = await f.seed("agent", null),
+    disabled = await f.seed("agent", null);
+  await f.pool.query("UPDATE public.orgs SET status=0 WHERE id=$1", [
+    disabled.orgId,
+  ]);
+  const options = successResponseSchema(agentGrantOptionsSchema).parse(
+    await (await f.request(`${grants(school.orgId)}/options`, "GET")).json(),
+  ).data;
+  const ids = options.agents.map((item) => item.id);
+  expect(ids).toContain(agent.orgId);
+  expect(ids).not.toContain(disabled.orgId);
+  expect(options.validToMax).not.toBeNull();
 });
 
 it("到期授权不再放行；缺权限的学校者不能管理授权", async () => {

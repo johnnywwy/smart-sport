@@ -5,9 +5,11 @@ import {
   type AgentGrantList,
   type AgentGrantListQuery,
   type AgentGrantMutationResult,
+  type AgentGrantOptions,
   type AgentGrantStatus,
   agentGrantListSchema,
   agentGrantMutationResultSchema,
+  agentGrantOptionsSchema,
   agentGrantSchema,
   type CreateAgentGrant,
   type RevokeAgentGrant,
@@ -57,6 +59,19 @@ export class AgentGrantsService {
       total,
       page: query.page,
       pageSize: query.pageSize,
+    });
+  }
+
+  /** 授权向导的候选代理商与到期日上限，取自真实组织与当前学年。 */
+  async options(schoolId: string): Promise<AgentGrantOptions> {
+    await this.requireSchool(schoolId);
+    const [agents, yearEnd] = await Promise.all([
+      this.grants.agents(),
+      this.grants.currentYearEnd(),
+    ]);
+    return agentGrantOptionsSchema.parse({
+      agents,
+      validToMax: yearEnd ? yearEnd.toISOString() : null,
     });
   }
 

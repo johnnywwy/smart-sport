@@ -41,6 +41,21 @@ export class AgentGrantsRepository {
     return row?.endDate;
   }
 
+  /** 学校可授权的代理商：已启用且未删除的代理商组织。 */
+  agents() {
+    return this.db
+      .select({ id: organizations.id, name: organizations.name })
+      .from(organizations)
+      .where(
+        and(
+          eq(organizations.type, "agent"),
+          eq(organizations.status, 1),
+          isNull(organizations.deletedAt),
+        ),
+      )
+      .orderBy(organizations.name);
+  }
+
   async list(params: {
     schoolId: string;
     status?: "active" | "expired" | "revoked";
