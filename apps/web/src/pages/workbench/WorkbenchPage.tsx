@@ -16,6 +16,7 @@ import { SchoolProfilePage } from "../../apps/school/profiles";
 import { StudentsPage } from "../../apps/school/students";
 import { TeachersPage } from "../../apps/school/teachers";
 import { TeachingClassesPage } from "../../apps/school/teaching-classes";
+import { TransfersPage } from "../../apps/school/transfers";
 import { AcademicYearsPage } from "../../apps/system/academic";
 import { AuditLogsPage } from "../../apps/system/audits";
 import { DictionariesPage } from "../../apps/system/dicts";
@@ -262,6 +263,29 @@ export function WorkbenchPage() {
           permissions={schoolPermission}
           renderContent={(school, picker) => (
             <TeachersPage
+              key={`${identity.id}:${school.id}`}
+              identityId={identity.id}
+              schoolId={school.id}
+              schoolPicker={picker}
+            />
+          )}
+        />
+      ) : selected?.key === "transfers" &&
+        module.code === "base" &&
+        (identity.type === "school" || identity.type === "teacher") ? (
+        <TransfersPage
+          key={`${identity.id}:${identity.orgId}`}
+          identityId={identity.id}
+          schoolId={identity.orgId}
+        />
+      ) : selected?.key === "transfers" && module.code === "base" ? (
+        <SchoolWorkspacePage
+          key={`${identity.id}:transfers`}
+          identityId={identity.id}
+          name="转学管理"
+          permissions={schoolPermission}
+          renderContent={(school, picker) => (
+            <TransfersPage
               key={`${identity.id}:${school.id}`}
               identityId={identity.id}
               schoolId={school.id}
