@@ -34,7 +34,7 @@ export const outboxEvents = pgTable(
     check("outbox_events_version_check", sql`${t.version} >= 0`),
     check(
       "outbox_events_topic_check",
-      sql`${t.topic} IN ('school.student.created','school.student.status_changed','subscription.changed','scope.changed','onboarding.provision.requested','onboarding.completed','import.confirm.requested','import.undo.requested','export.create.requested')`,
+      sql`${t.topic} IN ('school.student.created','school.student.status_changed','subscription.changed','scope.changed','onboarding.provision.requested','onboarding.completed','import.confirm.requested','import.undo.requested','export.create.requested','message.email.requested')`,
     ),
     check(
       "outbox_events_payload_check",

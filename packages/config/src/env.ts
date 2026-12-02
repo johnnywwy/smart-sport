@@ -81,6 +81,19 @@ const shared = {
   S3_SECRET_ACCESS_KEY: z.string().min(16),
   FIELD_ENCRYPTION_KEY: key32,
   STUDENT_HMAC_KEY: key32,
+  // 邮件第二通道为可选配置：未配置时发件保持排队并由运维补齐后重投。
+  MAIL_HOST: nonempty.optional(),
+  MAIL_PORT: z.coerce.number().int().min(1).max(65535).optional(),
+  MAIL_SECURE: z
+    .enum(["true", "false"])
+    .transform((value) => value === "true")
+    .optional(),
+  MAIL_USER: nonempty.optional(),
+  MAIL_PASSWORD: z.string().min(1).optional(),
+  MAIL_FROM: z
+    .string()
+    .regex(/^[^@\s]+@[^@\s]+\.[^@\s]+$/)
+    .optional(),
 };
 const workerSchema = z.object({
   ...shared,
