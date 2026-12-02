@@ -44,6 +44,15 @@
 - 文件加水印（导出人、时间、组织），敏感字段默认脱敏，有“查看敏感信息”权限者可选择不脱敏（写审计）。
 - 导出文件 24 小时后清理。
 
+### T-114 当前实现边界（2026-12-02）
+
+- `GET /api/v1/schools/:schoolId/exports/options?feature=` 返回当前身份对该功能的 `canExport` 与 `canViewSensitive`，两者相互独立，不能用查看、导入或新增权限推断；没有任何导出动作时与导入能力接口一致，在路由层返回 403。
+- `POST /api/v1/schools/:schoolId/exports` 复用各列表查询契约（`page` 被忽略、`pageSize` 只作为服务端取数块大小提示），按同一数据范围分页抓取全部可见数据；客户端不能提交任意列或任意数据源。当前白名单为学生、行政班、教师、教学班，未接入的功能不能经通用接口导出。
+- 导出前校验该功能的 `export` 动作与学校服务可导出状态；学生、教师显式 `includeSensitive` 时再单独校验该功能的 `sensitive` 动作，失败返回 403。默认一律脱敏，明文文件与审计都不记录明文敏感值。
+- 生成的 xlsx 首行写入导出身份、组织、学校、时间与条数水印，第二行注明“已脱敏”或“含明文敏感信息”，表头之后才是数据；导出成功写 `export.create` 审计，记录功能、条数、是否含明文与文件标识。
+- 导出结果登记任务中心任务（类型 `export`，`queued` → `running` → `succeeded`）并关联 `result_file_id`，前端用文件下载接口换取签名链接。文件 24 小时后过期；清理任务按小时先删对象再删元数据，对象删除失败时保留记录重试，避免孤儿对象。
+- 生成仍在请求内同步执行，队列 worker 消费与导出中心/任务列表页面（T-169）仍待后续；本轮不整体标记 S-12 或 T-169 完成。
+
 ## 3. 任务中心
 
 **tasks**：no（系统编号 `RW-…`）、type（import · export · provision · rollover · tenant_export · …）、identity_id、school_id、status（queued · running · succeeded · partial · failed · cancelled）、progress（0–100）、summary jsonb、result_file_id、error。
