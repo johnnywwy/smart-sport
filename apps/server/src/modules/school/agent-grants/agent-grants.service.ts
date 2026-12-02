@@ -28,6 +28,7 @@ import {
 } from "./agent-grants.repository.js";
 
 const revokeWindow = 200;
+const CREATE = "school:agent-grant:create";
 
 /**
  * 学校侧代理商授权：有效期必填且不晚于当前学年结束，权限只取可委派清单内的动作。
@@ -63,7 +64,10 @@ export class AgentGrantsService {
   }
 
   /** 授权向导的候选代理商与到期日上限，取自真实组织与当前学年。 */
-  async options(schoolId: string): Promise<AgentGrantOptions> {
+  async options(
+    actor: IdentityContext,
+    schoolId: string,
+  ): Promise<AgentGrantOptions> {
     await this.requireSchool(schoolId);
     const [agents, yearEnd] = await Promise.all([
       this.grants.agents(),
@@ -72,6 +76,7 @@ export class AgentGrantsService {
     return agentGrantOptionsSchema.parse({
       agents,
       validToMax: yearEnd ? yearEnd.toISOString() : null,
+      canCreate: actor.permissions.has(CREATE),
     });
   }
 

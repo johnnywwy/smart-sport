@@ -56,7 +56,7 @@ export class AgentGrantsController {
   options(
     @ZodRequest("params", agentGrantSchoolParamsSchema) p: { schoolId: string },
   ) {
-    return this.service.options(p.schoolId.toLowerCase());
+    return this.service.options(this.actor(), p.schoolId.toLowerCase());
   }
 
   @Post()

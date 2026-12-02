@@ -254,6 +254,7 @@ it("授权向导候选代理商来自真实组织，到期日上限取当前学�
   expect(ids).toContain(agent.orgId);
   expect(ids).not.toContain(disabled.orgId);
   expect(options.validToMax).not.toBeNull();
+  expect(options.canCreate).toBe(true);
 });
 
 it("到期授权不再放行；缺权限的学校者不能管理授权", async () => {
