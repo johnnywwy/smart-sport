@@ -8,6 +8,7 @@ import {
   importUndoResultSchema,
   storedFileSchema,
   successResponseSchema,
+  taskListSchema,
   teachingClassListSchema,
 } from "@smart-sport/contracts";
 import {
@@ -345,6 +346,20 @@ it("有失败行时返回可下载的失败行文件", async () => {
     school.token,
   );
   expect(download.status).toBe(200);
+  const tasks = await f.request(
+    "/tasks?mine=true&page=1&pageSize=20",
+    "GET",
+    undefined,
+    school.token,
+  );
+  expect(tasks.status).toBe(200);
+  const importTask = successResponseSchema(taskListSchema)
+    .parse(await tasks.json())
+    .data.items.find((task) => task.type === "import");
+  expect(importTask?.status).toBe("partial");
+  expect(importTask?.progress).toBe(100);
+  expect(importTask?.resultFileId).toBe(batch.resultFileId);
+  expect(importTask?.summary.failed).toBe(1);
 });
 
 it("教学班导入确认写入真实数据并可撤销本批新增", async () => {

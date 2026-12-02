@@ -73,4 +73,30 @@ export class TaskExecutionService {
         state.status === "failed" ? "任务执行失败，请重试或联系管理员" : null,
     });
   }
+
+  /**
+   * 任务执行完成后关联结果文件（导入失败行、导出产物）。带版本乐观锁，
+   * 只更新 result_file_id，不改状态机与统计，供业务模块在结束时调用。
+   */
+  async attachResultFile(
+    id: string,
+    version: number,
+    fileId: string,
+    tx?: TaskTransaction,
+  ) {
+    idSchema.parse(id);
+    versionSchema.parse(version);
+    idSchema.parse(fileId);
+    const run = async (transaction: TaskTransaction) => {
+      const row = await this.repository.lock(transaction, id.toLowerCase());
+      if (!row) throw new ApiException(90004);
+      if (row.version !== version) throw new ApiException(90002);
+      return taskResponse(
+        await this.repository.save(transaction, row, {
+          resultFileId: fileId.toLowerCase(),
+        }),
+      );
+    };
+    return tx ? run(tx) : this.repository.transaction(run);
+  }
 }

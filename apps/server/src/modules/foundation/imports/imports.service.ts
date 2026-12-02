@@ -25,6 +25,7 @@ import {
   FilesService,
 } from "../files/index.js";
 import { NumbersService } from "../numbers/index.js";
+import { TaskExecutionService, TasksService } from "../tasks/index.js";
 import { parseImportWorkbook } from "./excel-import.js";
 import {
   buildFailureWorkbook,
@@ -42,6 +43,9 @@ export class ImportsService {
     @Inject(ObjectStorage) private readonly storage: ObjectStorage,
     @Inject(ImportsRepository) private readonly batches: ImportsRepository,
     @Inject(NumbersService) private readonly numbers: NumbersService,
+    @Inject(TasksService) private readonly tasks: TasksService,
+    @Inject(TaskExecutionService)
+    private readonly taskExecution: TaskExecutionService,
     @Inject(ClassesService) private readonly classes: ClassesService,
     @Inject(StudentMutationsService)
     private readonly studentMutations: StudentMutationsService,
@@ -86,10 +90,83 @@ export class ImportsService {
     return parseImportWorkbook(buffer, file.filename, feature);
   }
 
+  /**
+   * 确认导入：先校验并解析，再在写业务数据前登记任务中心任务（queued→running），
+   * 写入完成后把任务置为成功/部分成功并关联失败行文件。当前仍在请求内执行。
+   */
   async confirm(
     actor: IdentityContext,
     schoolId: string,
     input: ImportConfirm,
+  ) {
+    const { context } = await this.access.snapshot(actor, schoolId);
+    let handle: { id: string; version: number } | null = null;
+    try {
+      const result = await this.executeConfirm(
+        actor,
+        schoolId,
+        input,
+        async () => {
+          const task = await this.tasks.create(actor, {
+            type: "import",
+            schoolId,
+          });
+          const started = await this.taskExecution.transition(
+            task.id,
+            task.version,
+            { action: "start" },
+          );
+          handle = { id: task.id, version: started.version };
+        },
+      );
+      if (handle) {
+        const current: { id: string; version: number } = handle;
+        const batch = await this.batches.owned(
+          result.id,
+          context.identityId,
+          context.orgId,
+        );
+        if (batch) {
+          const finished = await this.taskExecution.transition(
+            current.id,
+            current.version,
+            {
+              action: "finish",
+              status: batch.skippedCount > 0 ? "partial" : "succeeded",
+              summary: {
+                total: batch.total,
+                processed: batch.total,
+                succeeded: batch.createdCount,
+                failed: batch.skippedCount,
+                skipped: 0,
+              },
+            },
+          );
+          if (result.resultFileId)
+            await this.taskExecution.attachResultFile(
+              current.id,
+              finished.version,
+              result.resultFileId,
+            );
+        }
+      }
+      return result;
+    } catch (error) {
+      if (handle) {
+        const current: { id: string; version: number } = handle;
+        await this.taskExecution
+          .transition(current.id, current.version, { action: "fail" })
+          .catch(() => undefined);
+      }
+      throw error;
+    }
+  }
+
+  private async executeConfirm(
+    actor: IdentityContext,
+    schoolId: string,
+    input: ImportConfirm,
+    onStart?: () => Promise<void>,
   ) {
     if (!input.feature || !input.fileId)
       throw new ApiException(90001, {
@@ -129,6 +206,7 @@ export class ImportsService {
       academicYearId: input.academicYearId ?? "",
       semesterId: input.semesterId ?? "",
     };
+    await onStart?.();
     const classByName = new Map<string, string>();
     if (feature === "student") {
       const classes = await this.classes.list(
