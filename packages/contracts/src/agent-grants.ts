@@ -81,6 +81,8 @@ export const agentGrantAgentOptionSchema = z.strictObject({
 export const agentGrantOptionsSchema = z.strictObject({
   agents: z.array(agentGrantAgentOptionSchema).max(500),
   validToMax: timestampSchema.nullable(),
+  /** 能否新建授权；由 school:agent-grant:create 单独判断，不从查看范围推断。 */
+  canCreate: z.boolean(),
 });
 
 export type AgentGrantStatus = z.infer<typeof agentGrantStatusSchema>;
