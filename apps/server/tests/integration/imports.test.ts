@@ -2,6 +2,7 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { CreateBucketCommand, S3Client } from "@aws-sdk/client-s3";
 import {
   apiResponseSchema,
+  importCapabilitiesSchema,
   importMutationResultSchema,
   importPreviewSchema,
   importUndoResultSchema,
@@ -224,6 +225,77 @@ it("导入权限按feature精确检查", async () => {
     school.token,
   );
   expect(response.status).toBe(403);
+});
+
+it("导入能力按feature精确返回，缺权限时整体拒绝", async () => {
+  const admin = await f.seed("school", "school-admin");
+  const optionsPath = (feature: string) =>
+    `/schools/${admin.orgId}/imports/options?feature=${feature}`;
+  const allowed = await f.request(
+    optionsPath("teacher"),
+    "GET",
+    undefined,
+    admin.token,
+  );
+  expect(allowed.status).toBe(200);
+  expect(
+    successResponseSchema(importCapabilitiesSchema).parse(await allowed.json())
+      .data.canImport,
+  ).toBe(true);
+  // 临时保留学生导入、收回其它三项：应返回布尔值而不是整体 403，测完恢复。
+  const selector =
+    "app_code='school' AND feature_code IN ('teacher','class','teaching-class') AND role_id IN (SELECT role_id FROM public.identity_roles WHERE identity_id=$1)";
+  const original = await f.pool.query(
+    `SELECT role_id, feature_code, level FROM public.role_grants WHERE ${selector}`,
+    [admin.identityId],
+  );
+  try {
+    await f.pool.query(
+      `UPDATE public.role_grants SET level='view' WHERE ${selector}`,
+      [admin.identityId],
+    );
+    const downgraded = await f.request(
+      optionsPath("teacher"),
+      "GET",
+      undefined,
+      admin.token,
+    );
+    expect(downgraded.status).toBe(200);
+    expect(
+      successResponseSchema(importCapabilitiesSchema).parse(
+        await downgraded.json(),
+      ).data.canImport,
+    ).toBe(false);
+    const stillAllowed = await f.request(
+      optionsPath("student"),
+      "GET",
+      undefined,
+      admin.token,
+    );
+    expect(
+      successResponseSchema(importCapabilitiesSchema).parse(
+        await stillAllowed.json(),
+      ).data.canImport,
+    ).toBe(true);
+  } finally {
+    for (const row of original.rows) {
+      await f.pool.query(
+        "UPDATE public.role_grants SET level=$3 WHERE role_id=$1 AND app_code='school' AND feature_code=$2",
+        [row.role_id, row.feature_code, row.level],
+      );
+    }
+  }
+  const leader = await f.seed("school", "school-pe-leader");
+  expect(
+    (
+      await f.request(
+        `/schools/${leader.orgId}/imports/options?feature=student`,
+        "GET",
+        undefined,
+        leader.token,
+      )
+    ).status,
+  ).toBe(403);
 });
 
 it("教学班导入确认写入真实数据并可撤销本批新增", async () => {

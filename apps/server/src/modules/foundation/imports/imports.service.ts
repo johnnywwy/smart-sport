@@ -1,10 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { Inject, Injectable } from "@nestjs/common";
-import type {
-  ClassCalendarQuery,
-  ImportConfirm,
-  ImportFeature,
-  ImportPreview,
+import {
+  type ClassCalendarQuery,
+  type ImportCapabilities,
+  type ImportConfirm,
+  type ImportFeature,
+  type ImportPreview,
+  importCapabilitiesSchema,
 } from "@smart-sport/contracts";
 import { v7 } from "uuid";
 import { ApiException } from "../../../api-response.js";
@@ -41,6 +43,19 @@ export class ImportsService {
     @Inject(TeachingClassMutationsService)
     private readonly teachingClassMutations: TeachingClassMutationsService,
   ) {}
+
+  /**
+   * 列表页据此决定是否展示导入入口；与预览、确认使用同一份功能级权限映射。
+   * 只返回布尔值，不泄漏范围外的任何信息。
+   */
+  async capabilities(
+    actor: IdentityContext,
+    feature: ImportFeature,
+  ): Promise<ImportCapabilities> {
+    return importCapabilitiesSchema.parse({
+      canImport: actor.permissions.has(importPermissionFor[feature]),
+    });
+  }
 
   async preview(
     actor: IdentityContext,

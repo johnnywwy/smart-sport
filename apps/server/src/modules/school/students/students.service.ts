@@ -48,6 +48,7 @@ export class StudentsService {
       "school:student:view",
       async (school) => {
         let canCreate = false;
+        let canImport = false;
         if (this.repository.isLocal(school)) {
           try {
             await this.scopes.resolve(
@@ -57,6 +58,21 @@ export class StudentsService {
               query,
             );
             canCreate = true;
+          } catch (error) {
+            if (
+              !(error instanceof ApiException) ||
+              !deniedCapabilityCodes.includes(error.code)
+            )
+              throw error;
+          }
+          try {
+            await this.scopes.resolve(
+              actor.identityId,
+              "school:student:import",
+              schoolId,
+              query,
+            );
+            canImport = true;
           } catch (error) {
             if (
               !(error instanceof ApiException) ||
@@ -84,6 +100,7 @@ export class StudentsService {
         const documentTypes = await this.repository.listDocumentTypes();
         return studentCapabilitiesSchema.parse({
           canCreate,
+          canImport,
           canViewSensitive,
           documentTypes,
         });

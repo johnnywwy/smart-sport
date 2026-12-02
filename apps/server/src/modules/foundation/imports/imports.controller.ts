@@ -2,8 +2,11 @@ import { Controller, Get, Inject, Post } from "@nestjs/common";
 import {
   classParamsSchema,
   classSchoolParamsSchema,
+  type ImportCapabilitiesQuery,
   type ImportConfirm,
   type ImportUndo,
+  importCapabilitiesQuerySchema,
+  importCapabilitiesSchema,
   importConfirmSchema,
   importFeatureSchema,
   importMutationResultSchema,
@@ -31,6 +34,28 @@ export class ImportsController {
     private readonly undoService: ImportsUndoService,
     @Inject(ClsService) private readonly cls: ClsService,
   ) {}
+
+  @Get("options")
+  @RequireAnyPermissions(
+    "school:class:import",
+    "school:student:import",
+    "school:teacher:import",
+    "school:teaching-class:import",
+  )
+  @ApiZodResponse(
+    200,
+    successResponseSchema(importCapabilitiesSchema),
+    "导入操作能力",
+  )
+  capabilities(
+    @ZodRequest("query", importCapabilitiesQuerySchema)
+    query: ImportCapabilitiesQuery,
+  ) {
+    return this.service.capabilities(
+      this.cls.get<IdentityContext>("identityContext"),
+      query.feature,
+    );
+  }
 
   @Get("preview")
   @RequireAnyPermissions(
