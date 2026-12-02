@@ -1,6 +1,7 @@
 import { migrateOutbox } from "../../src/database/migrate-outbox.js";
 import { DataSourceRegistry } from "../../src/database/registry.js";
 import {
+  TenantMigrator,
   TenantRepository,
   TenantService,
 } from "../../src/infra/tenant/index.js";
@@ -67,6 +68,7 @@ import {
   ImportsController,
   ImportsRepository,
   ImportsService,
+  ImportsUndoService,
 } from "../../src/modules/foundation/imports/index.js";
 import {
   NumberRulesController,
@@ -340,6 +342,7 @@ export async function roleManagementFixture(
             FilesService,
             ImportsService,
             ImportsRepository,
+            ImportsUndoService,
           ]
         : []),
       AuditQueryRepository,
@@ -425,6 +428,7 @@ export async function roleManagementFixture(
       DepartmentScopesService,
       TenantRepository,
       TenantService,
+      TenantMigrator,
       ScopeOptionsRepository,
       ScopeCandidatesService,
       DepartmentsService,

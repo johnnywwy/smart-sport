@@ -58,6 +58,7 @@ import {
   ImportsController,
   ImportsRepository,
   ImportsService,
+  ImportsUndoService,
 } from "./modules/foundation/imports/index.js";
 import {
   NumberRulesController,
@@ -352,6 +353,7 @@ const databaseConfig = loadDatabaseConfig();
     FilesService,
     ImportsService,
     ImportsRepository,
+    ImportsUndoService,
     AuditQueryRepository,
     AuditQueryService,
     AuditPartitionsRepository,

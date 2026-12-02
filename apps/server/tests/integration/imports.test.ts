@@ -1,17 +1,23 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { CreateBucketCommand, S3Client } from "@aws-sdk/client-s3";
 import {
+  apiResponseSchema,
+  importMutationResultSchema,
   importPreviewSchema,
+  importUndoResultSchema,
   storedFileSchema,
   successResponseSchema,
+  teachingClassListSchema,
 } from "@smart-sport/contracts";
 import {
   GenericContainer,
   type StartedTestContainer,
   Wait,
 } from "testcontainers";
+import { v7 } from "uuid";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import * as XLSX from "xlsx";
+import { TenantMigrator } from "../../src/infra/tenant/index.js";
 import { roleManagementFixture } from "../helpers/role-management.js";
 
 let f: Awaited<ReturnType<typeof roleManagementFixture>>;
@@ -77,12 +83,17 @@ function workbook() {
   return XLSX.write(book, { type: "buffer", bookType: "xlsx" }) as Buffer;
 }
 
-async function upload(token: string, schoolId: string, filename = "学生.xlsx") {
+async function uploadBuffer(
+  token: string,
+  schoolId: string,
+  buffer: Buffer,
+  filename: string,
+) {
   const form = new FormData();
   form.set("purpose", "import");
   form.set(
     "file",
-    new Blob([new Uint8Array(workbook())], {
+    new Blob([new Uint8Array(buffer)], {
       type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     }),
     filename,
@@ -98,6 +109,62 @@ async function upload(token: string, schoolId: string, filename = "学生.xlsx")
   expect(response.status).toBe(201);
   return successResponseSchema(storedFileSchema).parse(await response.json())
     .data;
+}
+
+async function upload(token: string, schoolId: string, filename = "学生.xlsx") {
+  return uploadBuffer(token, schoolId, workbook(), filename);
+}
+
+function teachingClassWorkbook() {
+  const sheet = XLSX.utils.json_to_sheet([
+    { 教学班名称: "篮球选修班", 运动项目: "basketball" },
+  ]);
+  const book = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(book, sheet, "教学班");
+  return XLSX.write(book, { type: "buffer", bookType: "xlsx" }) as Buffer;
+}
+
+async function provisionSchool(fixture: typeof f, schoolId: string) {
+  await fixture.pool.query(
+    "INSERT INTO public.school_profiles(school_id,school_code,stages,stage_years,nature) VALUES($1,$2,$3,$4,'公办')",
+    [
+      schoolId,
+      String(7100000000 + Math.floor(Math.random() * 100000000)),
+      [2],
+      { "2": 3 },
+    ],
+  );
+  const migrator = fixture.app.get(TenantMigrator);
+  const result = await migrator.provisionSchool(schoolId);
+  if (result.status !== "active") throw new Error("测试学校建库失败");
+}
+
+async function seedCalendar(fixture: typeof f, startYear: number) {
+  const year = v7();
+  const first = v7();
+  const second = v7();
+  await fixture.pool.query(
+    "INSERT INTO public.academic_years(id,name,start_date,end_date) VALUES($1,$2,$3,$4)",
+    [
+      year,
+      `${startYear}学年`,
+      `${startYear}-09-01T00:00:00+08:00`,
+      `${startYear + 1}-08-31T00:00:00+08:00`,
+    ],
+  );
+  await fixture.pool.query(
+    "INSERT INTO public.semesters(id,academic_year_id,term,name,start_date,end_date) VALUES($1,$3,1,'第一学期',$4,$5),($2,$3,2,'第二学期',$6,$7)",
+    [
+      first,
+      second,
+      year,
+      `${startYear}-09-01`,
+      `${startYear + 1}-01-31`,
+      `${startYear + 1}-02-01`,
+      `${startYear + 1}-07-31`,
+    ],
+  );
+  return { academicYearId: year, semesterId: first };
 }
 
 it("真实xlsx预览返回逐行有效、重复状态", async () => {
@@ -157,4 +224,111 @@ it("导入权限按feature精确检查", async () => {
     school.token,
   );
   expect(response.status).toBe(403);
+});
+
+it("教学班导入确认写入真实数据并可撤销本批新增", async () => {
+  const school = await f.seed("school", "school-admin");
+  await provisionSchool(f, school.orgId);
+  const term = await seedCalendar(f, 2026);
+  const file = await uploadBuffer(
+    school.token,
+    school.orgId,
+    teachingClassWorkbook(),
+    "教学班.xlsx",
+  );
+  const confirm = await f.request(
+    `/schools/${school.orgId}/imports/confirm`,
+    "POST",
+    { feature: "teaching-class", fileId: file.id, ...term, version: 0 },
+    school.token,
+  );
+  const confirmBody = await confirm.json();
+  expect(confirm.status, JSON.stringify(confirmBody)).toBe(201);
+  const batch = successResponseSchema(importMutationResultSchema).parse(
+    confirmBody,
+  ).data;
+  const query = `academicYearId=${term.academicYearId}&semesterId=${term.semesterId}`;
+  const listPath = `/schools/${school.orgId}/teaching-classes?${query}&page=1&pageSize=20`;
+  const listed = await f.request(listPath, "GET", undefined, school.token);
+  expect(listed.status).toBe(200);
+  expect(
+    successResponseSchema(teachingClassListSchema)
+      .parse(await listed.json())
+      .data.items.map((item) => item.name),
+  ).toContain("篮球选修班");
+
+  const undo = await f.request(
+    `/schools/${school.orgId}/imports/${batch.id}/undo`,
+    "POST",
+    { version: batch.version },
+    school.token,
+  );
+  const undoBody = await undo.json();
+  expect(undo.status, JSON.stringify(undoBody)).toBe(201);
+  const undone = successResponseSchema(importUndoResultSchema).parse(
+    undoBody,
+  ).data;
+  expect(undone.undoneCount).toBe(1);
+  expect(undone.skippedCount).toBe(0);
+  const after = await f.request(listPath, "GET", undefined, school.token);
+  expect(
+    successResponseSchema(teachingClassListSchema).parse(await after.json())
+      .data.items,
+  ).toHaveLength(0);
+});
+
+it("批次撤销超过24小时或重复撤销返回业务错误码", async () => {
+  const school = await f.seed("school", "school-admin");
+  await provisionSchool(f, school.orgId);
+  const term = await seedCalendar(f, 2025);
+  const file = await uploadBuffer(
+    school.token,
+    school.orgId,
+    teachingClassWorkbook(),
+    "教学班.xlsx",
+  );
+  const confirm = await f.request(
+    `/schools/${school.orgId}/imports/confirm`,
+    "POST",
+    { feature: "teaching-class", fileId: file.id, ...term, version: 0 },
+    school.token,
+  );
+  const confirmBody = await confirm.json();
+  expect(confirm.status, JSON.stringify(confirmBody)).toBe(201);
+  const batch = successResponseSchema(importMutationResultSchema).parse(
+    confirmBody,
+  ).data;
+  await f.pool.query(
+    "UPDATE public.import_batches SET expires_at=now()-interval '1 hour' WHERE id=$1",
+    [batch.id],
+  );
+  const late = await f.request(
+    `/schools/${school.orgId}/imports/${batch.id}/undo`,
+    "POST",
+    { version: 0 },
+    school.token,
+  );
+  expect(late.status).toBe(409);
+  expect(apiResponseSchema.parse(await late.json()).code).toBe(20301);
+
+  await f.pool.query(
+    "UPDATE public.import_batches SET expires_at=now()+interval '1 hour' WHERE id=$1",
+    [batch.id],
+  );
+  const first = await f.request(
+    `/schools/${school.orgId}/imports/${batch.id}/undo`,
+    "POST",
+    { version: 0 },
+    school.token,
+  );
+  const firstBody = await first.json();
+  expect(first.status, JSON.stringify(firstBody)).toBe(201);
+  const repeat = await f.request(
+    `/schools/${school.orgId}/imports/${batch.id}/undo`,
+    "POST",
+    { version: 1 },
+    school.token,
+  );
+  expect(repeat.status).toBe(409);
+  expect(apiResponseSchema.parse(await repeat.json()).code).toBe(20302);
 });

@@ -2,11 +2,11 @@ import { randomUUID } from "node:crypto";
 import { Inject, Injectable } from "@nestjs/common";
 import type {
   ClassCalendarQuery,
-  DeclaredPermissionCode,
   ImportConfirm,
   ImportFeature,
   ImportPreview,
 } from "@smart-sport/contracts";
+import { v7 } from "uuid";
 import { ApiException } from "../../../api-response.js";
 import { ObjectStorage } from "../../../infra/storage/object-storage.js";
 import type { IdentityContext } from "../../platform/identity-context/index.js";
@@ -16,18 +16,12 @@ import {
 } from "../../school/classes/index.js";
 import { StudentMutationsService } from "../../school/students/index.js";
 import { TeacherMutationsService } from "../../school/teachers/index.js";
-import { FileAccessService } from "../files/file-access.service.js";
-import { FilesRepository } from "../files/files.repository.js";
+import { TeachingClassMutationsService } from "../../school/teaching-classes/index.js";
+import { FileAccessService, FilesRepository } from "../files/index.js";
 import { NumbersService } from "../numbers/index.js";
 import { parseImportWorkbook } from "./excel-import.js";
+import { importPermissionFor } from "./import-features.js";
 import { ImportsRepository } from "./imports.repository.js";
-
-const permissionFor: Record<ImportFeature, DeclaredPermissionCode> = {
-  class: "school:class:import",
-  student: "school:student:import",
-  teacher: "school:teacher:import",
-  "teaching-class": "school:teaching-class:import",
-};
 
 @Injectable()
 export class ImportsService {
@@ -44,6 +38,8 @@ export class ImportsService {
     private readonly classMutations: ClassMutationsService,
     @Inject(TeacherMutationsService)
     private readonly teacherMutations: TeacherMutationsService,
+    @Inject(TeachingClassMutationsService)
+    private readonly teachingClassMutations: TeachingClassMutationsService,
   ) {}
 
   async preview(
@@ -52,7 +48,7 @@ export class ImportsService {
     feature: ImportFeature,
     fileId: string,
   ): Promise<ImportPreview> {
-    if (!actor.permissions.has(permissionFor[feature]))
+    if (!actor.permissions.has(importPermissionFor[feature]))
       throw new ApiException(11101);
     const { context } = await this.access.snapshot(actor, schoolId);
     const file = await this.files.ownedById(
@@ -78,7 +74,7 @@ export class ImportsService {
     if (input.version !== 0) throw new ApiException(90002);
     const feature = input.feature;
     const fileId = input.fileId;
-    if (!actor.permissions.has(permissionFor[feature]))
+    if (!actor.permissions.has(importPermissionFor[feature]))
       throw new ApiException(11101);
     const { context } = await this.access.snapshot(actor, schoolId);
     const file = await this.files.ownedById(
@@ -98,113 +94,127 @@ export class ImportsService {
         fields: { rows: ["预览中存在错误或重复行，请修正后重新上传"] },
       });
     const createdIds: string[] = [];
+    const createdIdentities: string[] = [];
     let skippedCount = preview.invalid + preview.duplicate;
-    if (feature === "student" || feature === "class") {
-      if (!input.academicYearId || !input.semesterId)
-        throw new ApiException(90001, {
-          fields: { academicYearId: ["导入必须指定学年和学期"] },
-        });
-      const calendar: ClassCalendarQuery = {
-        academicYearId: input.academicYearId,
-        semesterId: input.semesterId,
-      };
-      const classByName = new Map<string, string>();
-      if (feature === "student") {
-        const classes = await this.classes.list(
-          schoolId,
-          { ...calendar, page: 1, pageSize: 100 },
-          actor,
-        );
-        for (const item of classes.items)
-          classByName.set(item.displayName, item.id);
-      }
-      for (const row of preview.rows.filter(
-        (item) => item.status === "valid",
-      )) {
-        const values = row.values;
-        try {
-          const metadata = {
-            traceId: randomUUID(),
-            ip: "import",
-            userAgent: "import",
-          };
-          let resultId: string;
-          if (feature === "student") {
-            const className =
-              values.班级显示名 ||
-              `${values.入学年份 ?? ""}级(${values.班号 ?? ""})班`;
-            const classId = classByName.get(className);
-            if (!classId) throw new ApiException(90004);
-            const birthday = new Date(values.出生日期 ?? "");
-            if (Number.isNaN(birthday.getTime())) throw new ApiException(90001);
-            const result = await this.studentMutations.create(
-              schoolId,
-              calendar,
-              {
-                studentNo: values.学号 ?? "",
-                name: values.姓名 ?? "",
-                gender: values.性别 === "男" || values.性别 === "1" ? 1 : 2,
-                birthday: birthday.toISOString(),
-                idType: values.证件类型 ?? "",
-                idNo: values.证件号 ?? "",
-                classId,
-              },
-              actor,
-              metadata,
-            );
-            resultId = result.id;
-          } else if (feature === "class") {
-            const result = await this.classMutations.create(
-              schoolId,
-              calendar,
-              {
-                stage: Number(values.学段),
-                entryYear: Number(values.入学年份),
-                classNo: Number(values.班号),
-                name: values.名称 || null,
-                collegeId: values.学院ID || null,
-                majorId: values.专业ID || null,
-                status: 1,
-              },
-              actor,
-              metadata,
-            );
-            resultId = result.id;
-          } else {
-            const result = await this.teacherMutations.create(
-              schoolId,
-              {
-                account: {
-                  mode: "new",
-                  username: values.用户名 || `teacher_${values.手机号 ?? ""}`,
-                  realName: values.姓名 ?? "",
-                  phone: values.手机号,
-                },
-                name: values.姓名 ?? "",
-                gender: values.性别 === "男" || values.性别 === "1" ? 1 : 2,
+    if (feature !== "teacher" && (!input.academicYearId || !input.semesterId))
+      throw new ApiException(90001, {
+        fields: { academicYearId: ["导入必须指定学年和学期"] },
+      });
+    const calendar: ClassCalendarQuery = {
+      academicYearId: input.academicYearId ?? "",
+      semesterId: input.semesterId ?? "",
+    };
+    const classByName = new Map<string, string>();
+    if (feature === "student") {
+      const classes = await this.classes.list(
+        schoolId,
+        { ...calendar, page: 1, pageSize: 100 },
+        actor,
+      );
+      for (const item of classes.items)
+        classByName.set(item.displayName, item.id);
+    }
+    for (const row of preview.rows.filter((item) => item.status === "valid")) {
+      const values = row.values;
+      try {
+        const metadata = {
+          traceId: randomUUID(),
+          ip: "import",
+          userAgent: "import",
+        };
+        let resultId: string;
+        if (feature === "student") {
+          const className =
+            values.班级显示名 ||
+            `${values.入学年份 ?? ""}级(${values.班号 ?? ""})班`;
+          const classId = classByName.get(className);
+          if (!classId) throw new ApiException(90004);
+          const birthday = new Date(values.出生日期 ?? "");
+          if (Number.isNaN(birthday.getTime())) throw new ApiException(90001);
+          const result = await this.studentMutations.create(
+            schoolId,
+            calendar,
+            {
+              studentNo: values.学号 ?? "",
+              name: values.姓名 ?? "",
+              gender: values.性别 === "男" || values.性别 === "1" ? 1 : 2,
+              birthday: birthday.toISOString(),
+              idType: values.证件类型 ?? "",
+              idNo: values.证件号 ?? "",
+              classId,
+            },
+            actor,
+            metadata,
+          );
+          resultId = result.id;
+        } else if (feature === "class") {
+          const result = await this.classMutations.create(
+            schoolId,
+            calendar,
+            {
+              stage: Number(values.学段),
+              entryYear: Number(values.入学年份),
+              classNo: Number(values.班号),
+              name: values.名称 || null,
+              collegeId: values.学院ID || null,
+              majorId: values.专业ID || null,
+              status: 1,
+            },
+            actor,
+            metadata,
+          );
+          resultId = result.id;
+        } else if (feature === "teaching-class") {
+          const result = await this.teachingClassMutations.create(
+            schoolId,
+            calendar,
+            {
+              name: values.教学班名称 ?? "",
+              sportItemCode: values.运动项目 || null,
+              status: 1,
+            },
+            actor,
+            metadata,
+          );
+          resultId = result.id;
+        } else {
+          const result = await this.teacherMutations.create(
+            schoolId,
+            {
+              account: {
+                mode: "new",
+                username: values.用户名 || `teacher_${values.手机号 ?? ""}`,
+                realName: values.姓名 ?? "",
                 phone: values.手机号,
-                title: values.职务 || null,
               },
-              actor,
-              metadata,
-            );
-            resultId = result.teacherId;
-          }
-          createdIds.push(resultId);
-        } catch {
-          skippedCount += 1;
+              name: values.姓名 ?? "",
+              gender: values.性别 === "男" || values.性别 === "1" ? 1 : 2,
+              phone: values.手机号,
+              title: values.职务 || null,
+            },
+            actor,
+            metadata,
+          );
+          resultId = result.teacherId;
+          createdIdentities.push(result.memberId);
         }
+        createdIds.push(resultId);
+      } catch {
+        skippedCount += 1;
       }
     }
     return this.batches.transaction(async (tx) => {
       const now = new Date();
       const row = await this.batches.create(
         {
-          id: randomUUID(),
+          id: v7(),
           no: await this.numbers.next("import", tx),
           identityId: context.identityId,
           orgId: context.orgId,
           schoolId: schoolId.toLowerCase(),
+          academicYearId:
+            feature === "teacher" ? null : calendar.academicYearId,
+          semesterId: feature === "teacher" ? null : calendar.semesterId,
           feature,
           fileId: file.id,
           status: "done",
@@ -217,7 +227,12 @@ export class ImportsService {
               ? { students: createdIds }
               : feature === "class"
                 ? { classes: createdIds }
-                : {},
+                : feature === "teaching-class"
+                  ? { teachingClasses: createdIds }
+                  : {
+                      teacherProfiles: createdIds,
+                      teacherIdentities: createdIdentities,
+                    },
           expiresAt: new Date(now.getTime() + 24 * 60 * 60 * 1000),
           confirmedBy: context.identityId,
           confirmedAt: now,

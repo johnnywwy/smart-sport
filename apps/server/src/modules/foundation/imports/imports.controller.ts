@@ -1,12 +1,16 @@
 import { Controller, Get, Inject, Post } from "@nestjs/common";
 import {
+  classParamsSchema,
   classSchoolParamsSchema,
   type ImportConfirm,
+  type ImportUndo,
   importConfirmSchema,
   importFeatureSchema,
   importMutationResultSchema,
   importPreviewQuerySchema,
   importPreviewSchema,
+  importUndoResultSchema,
+  importUndoSchema,
   successResponseSchema,
 } from "@smart-sport/contracts";
 import { ClsService } from "nestjs-cls";
@@ -16,12 +20,15 @@ import { Idempotent } from "../../../idempotency.js";
 import { ApiZodResponse, ZodRequest } from "../../../zod-route.js";
 import type { IdentityContext } from "../../platform/identity-context/index.js";
 import { ImportsService } from "./imports.service.js";
+import { ImportsUndoService } from "./imports-undo.service.js";
 
 @Controller("api/v1/schools/:schoolId/imports")
 @SchoolScoped({ kind: "own-file" })
 export class ImportsController {
   constructor(
     @Inject(ImportsService) private readonly service: ImportsService,
+    @Inject(ImportsUndoService)
+    private readonly undoService: ImportsUndoService,
     @Inject(ClsService) private readonly cls: ClsService,
   ) {}
 
@@ -79,6 +86,40 @@ export class ImportsController {
     return this.service.confirm(
       this.cls.get<IdentityContext>("identityContext"),
       params.schoolId,
+      input,
+    );
+  }
+
+  @Post(":id/undo")
+  @RequireAnyPermissions(
+    "school:class:import",
+    "school:student:import",
+    "school:teacher:import",
+    "school:teaching-class:import",
+  )
+  @Idempotent("school.import.undo", (context) => {
+    const request = context.switchToHttp().getRequest<{
+      auth: { identityId: string };
+      params: { schoolId: string; id: string };
+    }>();
+    return `${request.auth.identityId}:${request.params.schoolId.toLowerCase()}:${request.params.id.toLowerCase()}`;
+  })
+  @ApiZodResponse(
+    201,
+    successResponseSchema(importUndoResultSchema),
+    "撤销导入批次",
+  )
+  undo(
+    @ZodRequest("params", classParamsSchema) params: {
+      schoolId: string;
+      id: string;
+    },
+    @ZodRequest("body", importUndoSchema) input: ImportUndo,
+  ) {
+    return this.undoService.undo(
+      this.cls.get<IdentityContext>("identityContext"),
+      params.schoolId,
+      params.id,
       input,
     );
   }
