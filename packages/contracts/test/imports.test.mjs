@@ -2,11 +2,26 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   importBatchSchema,
+  importCapabilitiesQuerySchema,
+  importCapabilitiesSchema,
   importConfirmSchema,
   importPreviewQuerySchema,
   importPreviewSchema,
   importUndoSchema,
 } from "../dist/index.js";
+
+test("导入能力查询只按功能返回布尔值", () => {
+  const query = importCapabilitiesQuerySchema.parse({ feature: "teacher" });
+  assert.equal(query.feature, "teacher");
+  assert.equal(
+    importCapabilitiesSchema.parse({ canImport: true }).canImport,
+    true,
+  );
+  assert.throws(() => importCapabilitiesQuerySchema.parse({}));
+  assert.throws(() =>
+    importCapabilitiesSchema.parse({ canImport: true, canCreate: true }),
+  );
+});
 
 test("导入预览严格表达逐行错误与重复数据", () => {
   const preview = importPreviewSchema.parse({

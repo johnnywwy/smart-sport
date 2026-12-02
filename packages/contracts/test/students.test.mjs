@@ -88,6 +88,7 @@ test("编辑与删除学生校验版本、证件成对及非空修改", () => {
 test("学生能力与敏感信息响应结构合法", () => {
   const cap = studentCapabilitiesSchema.parse({
     canCreate: true,
+    canImport: false,
     canViewSensitive: false,
     documentTypes: [{ value: "resident_id", label: "居民身份证" }],
   });

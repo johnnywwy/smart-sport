@@ -56,6 +56,12 @@ export const importPreviewQuerySchema = z.strictObject({
   feature: importFeatureSchema,
   fileId: idSchema,
 });
+export const importCapabilitiesQuerySchema = z.strictObject({
+  feature: importFeatureSchema,
+});
+export const importCapabilitiesSchema = z.strictObject({
+  canImport: z.boolean(),
+});
 export const importConfirmSchema = z.strictObject({
   feature: importFeatureSchema.optional(),
   fileId: idSchema.optional(),
@@ -82,9 +88,15 @@ export const importUndoResultSchema = z.strictObject({
 export type ImportFeature = z.infer<typeof importFeatureSchema>;
 export type ImportBatchStatus = z.infer<typeof importBatchStatusSchema>;
 export type ImportPreview = z.infer<typeof importPreviewSchema>;
+export type ImportPreviewRow = z.infer<typeof importPreviewRowSchema>;
 export type ImportBatch = z.infer<typeof importBatchSchema>;
 export type ImportPreviewQuery = z.infer<typeof importPreviewQuerySchema>;
+export type ImportCapabilitiesQuery = z.infer<
+  typeof importCapabilitiesQuerySchema
+>;
+export type ImportCapabilities = z.infer<typeof importCapabilitiesSchema>;
 export type ImportConfirm = z.infer<typeof importConfirmSchema>;
 export type ImportUndo = z.infer<typeof importUndoSchema>;
+export type ImportMutationResult = z.infer<typeof importMutationResultSchema>;
 export type ImportSkippedRow = z.infer<typeof importSkippedRowSchema>;
 export type ImportUndoResult = z.infer<typeof importUndoResultSchema>;

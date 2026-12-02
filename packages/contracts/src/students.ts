@@ -32,6 +32,7 @@ export const studentDocumentTypeOptionSchema = z.strictObject({
 });
 export const studentCapabilitiesSchema = z.strictObject({
   canCreate: z.boolean(),
+  canImport: z.boolean(),
   canViewSensitive: z.boolean(),
   documentTypes: z.array(studentDocumentTypeOptionSchema),
 });
