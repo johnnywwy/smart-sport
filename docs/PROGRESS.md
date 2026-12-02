@@ -1,5 +1,12 @@
 # 地基 M1 进度记录
 
+## 2026-12-02 · T-052 代理商学校授权
+
+- 新增学校侧授权接口 `GET/POST/PATCH/POST :id/revoke /schools/:schoolId/agent-grants`，分别校验 `school:agent-grant:view/create/update/delete`。到期日必填且不晚于当前学年结束，没有当前学年即拒绝；收回必须填原因（2–200 字）。表 `agent_school_grants`（迁移 `0047`）保存权限上限、有效期与撤销信息，`(agent_id, school_id) WHERE revoked_at IS NULL` 唯一，防止同一代理商出现重复未撤销授权。
+- 可委派权限只取 `class / teaching-class / student / teacher` 的 `view/create/update/import/export`；导出必须显式列出，敏感查看不在清单内，代理商拿不到。不含删除动作。
+- 学校访问守卫接入授权表：代理商标识必须在命中未撤销、且在有效期内的授权、且所需动作位于授权上限内才放行；超出上限返回 11101，撤销或到期后下一次请求即 404 / 90004。范围服务把代理商外边界实现为“当前有效授权的学校”，授权变更推进会失效身份上下文与范围缓存。
+- 验证：contracts 119 项、服务端单元 22 文件 89 项、全量集成 62 文件 488 项、全仓类型检查 10/10、依赖检查 1001 模块与依赖规则 17 项、lint 通过；未部署生产。到期清理与到期前 7 天续期待办依赖 T-119，导出与敏感信息单独授权入口仍随后续任务。
+
 ## 2026-12-02 · T-113 导入撤销改为 worker 异步执行
 
 - 撤销接口不再在请求线程逐条删除：`POST /imports/:id/undo` 校验权限、归属与 24 小时窗口后，把批次置为 `undoing` 并写 outbox 事件 `import.undo.requested`，返回批次供前端轮询；逐条软删除由 `ImportsUndoExecutionService` 在目标事务内消费执行，`outbox_consumptions` 去重保证重复投递不重复删除。

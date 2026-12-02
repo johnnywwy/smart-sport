@@ -79,6 +79,14 @@ type VisibleScope =
 
 范围缓存与身份上下文共用 PostgreSQL 提交版本及 Redis 失效版本。加载权限、计算范围、原子回填及返回前均检查同一版本；计算期间发生变更则重新读取，连续三次不稳定返回 503，不返回旧结果。部门、成员、角色、模板、本人范围、学校组织及区划变更均推进版本，跨实例广播用于清理旧键；即使广播尚未处理，也由数据库版本屏障拒绝旧缓存。
 
+### T-052 当前实现（2026-12-02）
+
+`agent_school_grants` 表落地（迁移 `0047`）：`permissions text[]` 是授权上限，`valid_to` 必填且不得晚于当前学年结束（没有当前学年即拒绝），`(agent_id, school_id) WHERE revoked_at IS NULL` 唯一，收回要求 `revoke_reason` 长度 2–200。学校侧接口 `/schools/:schoolId/agent-grants` 提供列表、创建、修改与收回，分别校验 `school:agent-grant:view/create/update/delete`，均写审计；可委派权限只取 `class / teaching-class / student / teacher` 的 `view/create/update/import/export`，导出必须显式列出，敏感查看不在清单内。
+
+守卫侧，`SchoolAccessService` 对代理商标识直接查授权表：只有命中未撤销、`valid_from <= now() < valid_to` 的授权，且所需动作位于 `permissions` 内才放行；超出上限返回 403 / 11101，撤销或到期后下一次请求即 404 / 90004。`ScopeService` 对代理商标识按“当前有效授权的学校”计算外边界，未撤销且在有效期内，并核验学校启用、未删除与区划启用；授权创建、修改、收回后推进会失效身份上下文与范围缓存，验证时不会返回旧范围。
+
+尚未接入：到期自动清理与到期前 7 天续期待办（依赖 T-119 站内消息），以及导出与敏感信息在授权之上的单独授权入口。代理商标识在 `SchoolDataScopeService` 的校内年级／班级过滤尚未开放（T-054），当前只在守卫层放行到学校这一级。
+
 `scope:{identityId}:{option}` 保存版本和结果元数据。学校集合不超过 500 条时使用 JSON；超过 500 条时写入配套 Redis Set `scope:{identityId}:{option}:schools`，主副键均保留 600 秒。具体学校命中通过 `SISMEMBER` 判断，不下载整个大集合；读取完整结果才使用 `SMEMBERS`。集合缺失或数量不符视为缓存未命中，不能误当作空范围。失效与回填使用 Lua 原子检查版本；目标身份失效同时清理主副键，迟到广播不删除当前版本。
 
 本地真实 PostgreSQL/Redis 回归中，150 次稳定小集合判断 p50 为 0.92ms、p95 为 1.54ms；501 所学校的 Set 判断 p50 为 1.17ms、p95 为 1.70ms，均包含权限加载及数据库版本核对。该测量用于检查当前环境的缓存目标，不作为跨环境的固定毫秒断言。
