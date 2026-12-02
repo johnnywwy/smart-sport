@@ -28,6 +28,7 @@ export * from "./members.js";
 export * from "./menu-overrides.js";
 export * from "./modules.js";
 export * from "./navigation.js";
+export * from "./notifications.js";
 export * from "./numbers.js";
 export * from "./onboarding.js";
 export * from "./onboarding-administrator.js";
