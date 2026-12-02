@@ -18,7 +18,7 @@
 
 **导入批次与撤销**
 
-**import_batches**（学校内的导入放学校库，平台级导入放 public）：no（系统编号 `DR-…`）、feature、file_id、task_id、status（previewed · importing · done · undoing · undone · failed）、total / created_count / updated_count / skipped_count、created_ids jsonb（本批新增的记录：表名 → id 列表，含自动新建的班级）、result_file_id（失败行文件）、confirmed_by、confirmed_at、undone_by、undone_at。
+**import_batches**（学校内的导入放学校库，平台级导入放 public）：no（系统编号 `DR-…`）、feature、file_id、task_id、status（previewed · importing · done · undoing · undone · failed）、total / created_count / updated_count / skipped_count、created_ids jsonb（本批新增的记录：表名 → id 列表，含自动新建的班级）、result_file_id（失败行文件）、undone_count、undo_skipped jsonb（撤销实际删除数与跳过原因）、confirmed_by、confirmed_at、undone_by、undone_at。
 
 - 确认导入后 24 小时内可以撤销本批（参数 `import.undo_hours`，默认 24）。
 - 撤销只软删除本批**新增**的记录；本批**更新**过的已有记录不回退，结果页要写明这一点。
@@ -33,18 +33,18 @@
 - `POST /api/v1/schools/:schoolId/imports/confirm` 要求 `feature`、`fileId` 和版本字段。确认时重新从私有对象读取并解析，不接受客户端提交的行内容；存在错误或重复行时返回参数错误。合法提交在同一事务内创建 `import_batches`（`status=importing`、绑定任务）、登记任务中心任务并写入 outbox 事件 `import.confirm.requested`，随后由队列 worker 消费执行，请求线程不再同步落库。
 - `GET /api/v1/schools/:schoolId/imports/:id` 返回批次详情，供前端轮询执行进度与终态、失败行文件与可撤销窗口。
 - 学生导入确认已接入真实学生创建服务，要求学年/学期上下文并按班级显示名或学段、入学年份、班号匹配班级；查重、证件加密、student_index 和审计沿用学生写入事务。行政班确认已接入班级创建服务，沿用大学院系专业组合、动作范围、重复班号和审计校验。教师确认已接入教师创建服务，模板要求姓名、性别、手机号、任教班级，默认以手机号生成账号标识并沿用教师账号、身份、角色、手机号加密和审计逻辑。教学班确认已接入教学班创建服务，要求学年/学期上下文，读取教学班名称与可选运动项目。
-- `POST /api/v1/schools/:schoolId/imports/:id/undo` 已实现同步撤销：批次必须是本人本校确认且具备该功能 `import` 权限；24 小时内允许，超时返回 `20301`，已撤销或撤销中返回 `20302`。撤销按 `created_ids` 只软删除本批新增记录并写审计，学生连带学籍、教学班关联与在读索引，行政班或教学班仍有在读学生、记录不存在或状态已变化时跳过并在结果中列出原因；教师撤销会软删除教师档案与本校身份并注销会话。`import_batches` 保存导入时的学年/学期，供撤销重建数据范围。
+- `POST /api/v1/schools/:schoolId/imports/:id/undo` 返回更新后的批次（`status=undoing`）。批次必须是本人本校确认且具备该功能 `import` 权限；24 小时内允许，超时返回 `20301`，已撤销或撤销中返回 `20302`，版本不符返回 `90002`。请求线程只把批次置为 `undoing` 并写入 outbox 事件 `import.undo.requested`，逐条软删除由 worker 消费执行：按 `created_ids` 只软删除本批新增记录并写审计，学生连带学籍、教学班关联与在读索引，行政班或教学班仍有在读学生、记录不存在或状态已变化时跳过并写入 `undo_skipped`；教师撤销会软删除教师档案与本校身份并注销会话。执行失败会把批次退回 `done` 让用户重试。`import_batches` 保存导入时的学年/学期，供撤销重建数据范围。
 - 确认写入时对失败行生成“失败行文件”：沿用原表头追加“错误原因”，只含本批未写入的行，保存为确认身份本人私有文件并通过 `import_batches.result_file_id` 关联；确认结果返回 `failedCount` 与 `resultFileId`，用文件下载接口换取带附件的签名链接。
 - 前端 ImportWizard 已接入学生、行政班、教师、教学班四个列表页：上传（模板与规则）、核对（逐行状态与阻断确认）、结果（批次编号、失败行文件下载与 24 小时内撤销），入口按 `options` 能力的 `canImport` 显示。
 - 确认导入在写业务数据前登记任务中心任务（类型 `import`，`queued` → `running`），只归属确认身份；结束后置 `succeeded`，存在失败行时置 `partial` 并写 `progress=100`，同时把失败行文件写入任务 `result_file_id`，任务中心的“与我相关”可直接下载。任务登记位于确认接口的幂等键范围内，重复提交会重放同一结果而不是再次投递。
-- 撤销按规格应最终在 worker 中异步执行，当前仍在请求内同步完成（见下方撤销小节）；撤销异步化与长任务进度拆分仍在 T-113 后续阶段。
+- 撤销已按规格在 worker 中异步执行（见下方撤销小节与异步消费说明）；长任务进度拆分仍待后续。
 
 ### T-113/T-114 异步 worker 消费（2026-12-02）
 
 - 导入确认与导出生成的业务执行已从请求线程移到 `apps/worker`：请求接口只在同一事务内登记任务、写入业务记录占位（导入批次 / `export_requests`）并追加 outbox 事件，返回排队结果；`apps/server` 的 `createJobExecutions` 组装 worker 端依赖，`apps/worker` 的 `FoundationJobsWorker` 按主题消费事件并回源执行。
-- 新增 outbox 主题 `import.confirm.requested` 与 `export.create.requested`；批量导出登记表 `export_requests`（迁移 `0044`）保存执行所需参数与终态，`import_batches` 增加 `task_id`（迁移 `0045`）。
+- 新增 outbox 主题 `import.confirm.requested`、`import.undo.requested` 与 `export.create.requested`；批量导出登记表 `export_requests`（迁移 `0044`）保存执行所需参数与终态，`import_batches` 增加 `task_id`（迁移 `0045`）与撤销结果字段 `undone_count` / `undo_skipped`（迁移 `0046`，投递主题白名单迁移 `0004`）。
 - worker 消费沿用 `outbox_consumptions` 去重：重复投递同一事件不会重复写入业务数据；抢占时校验任务未取消/未完成，失败会把任务与批次置失败并保留事件。
-- 前端确认导入后轮询批次详情，导出创建后轮询任务终态再取签名链接；任务未结束时提示到任务中心下载。撤销异步化与导出中心页面仍待后续。
+- 前端确认导入后轮询批次详情，撤销后继续轮询到 `undone`，导出创建后轮询任务终态再取签名链接；任务未结束时提示到任务中心下载。导出中心页面仍待后续。
 
 ## 2. 导出
 

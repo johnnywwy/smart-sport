@@ -1,5 +1,12 @@
 # 地基 M1 进度记录
 
+## 2026-12-02 · T-113 导入撤销改为 worker 异步执行
+
+- 撤销接口不再在请求线程逐条删除：`POST /imports/:id/undo` 校验权限、归属与 24 小时窗口后，把批次置为 `undoing` 并写 outbox 事件 `import.undo.requested`，返回批次供前端轮询；逐条软删除由 `ImportsUndoExecutionService` 在目标事务内消费执行，`outbox_consumptions` 去重保证重复投递不重复删除。
+- 删除逻辑抽到 `ImportUndoApplier`，请求线程与执行器共用同一份规则；执行失败把批次退回 `done` 让用户重试。`import_batches` 新增 `undone_count` / `undo_skipped`（迁移 `0046`）保存撤销结果，投递主题白名单迁移 `0004` 放行新主题。
+- 前端撤销后继续轮询批次到 `undone`，结果页展示实际撤销条数与跳过原因。
+- 验证：contracts 116 项、Web 67 文件 355 项与生产构建、服务端单元 22 文件 89 项、服务端集成 61 文件 484 项、全仓类型检查 10/10、依赖检查 995 模块无违规、依赖规则 17 项与 lint 通过；未部署生产。长任务进度拆分与导出中心页面仍待后续。
+
 ## 2026-12-02 · T-113/T-114 导入导出改为 worker 异步消费
 
 - 导入确认与导出生成的业务执行从请求线程移到 `apps/worker`：确认/创建接口只在同一事务内登记任务、写入批次或 `export_requests` 占位并追加 outbox 事件（`import.confirm.requested`、`export.create.requested`），由 `FoundationJobsWorker` 消费执行；`apps/server` 新增 `createJobExecutions` 组装 worker 端依赖，不装配 HTTP guard。
