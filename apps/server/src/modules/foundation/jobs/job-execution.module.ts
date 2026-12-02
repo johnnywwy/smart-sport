@@ -27,6 +27,7 @@ import {
   SubscriptionRepository,
   SubscriptionStateService,
 } from "../../platform/subscription/index.js";
+import { AgentGrantsRepository } from "../../school/agent-grants/index.js";
 import {
   ClassesRepository,
   ClassesService,
@@ -165,6 +166,7 @@ export async function createJobExecutions(input: {
         RolesService,
         ScopeRepository,
         ScopeService,
+        AgentGrantsRepository,
         SchoolDataScopeRepository,
         SchoolDataScopeService,
         MembersRepository,

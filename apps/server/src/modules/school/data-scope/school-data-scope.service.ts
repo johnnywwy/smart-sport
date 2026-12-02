@@ -23,6 +23,7 @@ import {
 } from "../../platform/identity-context/index.js";
 import { ScopeService } from "../../platform/scope/index.js";
 import { SubscriptionStateService } from "../../platform/subscription/index.js";
+import { AgentGrantsRepository } from "../agent-grants/index.js";
 import { SchoolDataScopeRepository } from "./school-data-scope.repository.js";
 
 export type SchoolCalendar = { academicYearId: string; semesterId: string };
@@ -37,6 +38,8 @@ export class SchoolDataScopeService {
     @Inject(TenantService) private readonly tenants: TenantService,
     @Inject(SubscriptionStateService)
     private readonly subscriptions: SubscriptionStateService,
+    @Inject(AgentGrantsRepository)
+    private readonly grants: AgentGrantsRepository,
   ) {}
 
   /** 详情或写操作的目标存在性检查；写入仍须在权限事务中重算并应用同一过滤条件。 */
@@ -92,9 +95,13 @@ export class SchoolDataScopeService {
         ["school", "teacher"].includes(actor.identityType) &&
         actor.orgId === schoolId;
       if (!own) {
-        if (!["company", "bureau"].includes(actor.identityType))
+        if (actor.identityType === "agent") {
+          await this.requireAgentGrant(actor, permission, schoolId);
+        } else if (["company", "bureau"].includes(actor.identityType)) {
+          await this.scopes.requireSchool(identityId, permission, schoolId);
+        } else {
           throw new ApiException(90004);
-        await this.scopes.requireSchool(identityId, permission, schoolId);
+        }
       }
       await this.subscriptions.requireAccess(schoolId, permission, actor);
       const school = await this.tenants.forSchool(schoolId);
@@ -143,9 +150,13 @@ export class SchoolDataScopeService {
         ["school", "teacher"].includes(actor.identityType) &&
         actor.orgId === schoolId;
       if (!own) {
-        if (!["company", "bureau"].includes(actor.identityType))
+        if (actor.identityType === "agent") {
+          await this.requireAgentGrant(actor, permission, schoolId);
+        } else if (["company", "bureau"].includes(actor.identityType)) {
+          await this.scopes.requireSchool(identityId, permission, schoolId);
+        } else {
           throw new ApiException(90004);
-        await this.scopes.requireSchool(identityId, permission, schoolId);
+        }
       }
       await this.subscriptions.requireAccess(schoolId, permission, actor);
       const school = await this.tenants.forSchool(schoolId);
@@ -160,6 +171,16 @@ export class SchoolDataScopeService {
         return { schoolId, stageYears, selection };
     }
     throw new ServiceUnavailableException("院系访问范围正在变更，请重试");
+  }
+  /** 代理商必须命中未撤销且在有效期内的授权，且所需动作在授权上限内。 */
+  private async requireAgentGrant(
+    actor: IdentityContext,
+    permission: DeclaredPermissionCode,
+    schoolId: string,
+  ) {
+    const grant = await this.grants.active(actor.orgId, schoolId);
+    if (!grant) throw new ApiException(90004);
+    if (!grant.permissions.includes(permission)) throw new ApiException(11101);
   }
   private async ownScope(
     actor: IdentityContext,
