@@ -47,6 +47,8 @@ export const importBatchSchema = z.strictObject({
   createdCount: z.int().nonnegative(),
   updatedCount: z.int().nonnegative(),
   skippedCount: z.int().nonnegative(),
+  /** 失败行文件；生成完成前为 null，前端据此在批次详情轮询后展示下载。 */
+  resultFileId: idSchema.nullable(),
   expiresAt: timestampSchema,
   version: versionSchema,
   allowedActions: z.array(z.enum(["confirm", "undo"])),

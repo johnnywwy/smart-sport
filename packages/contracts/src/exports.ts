@@ -1,6 +1,5 @@
 import { z } from "zod";
 import { classWorkspaceListQuerySchema } from "./class-workspace.js";
-import { idSchema } from "./common.js";
 import { studentListQuerySchema } from "./students.js";
 import { taskSchema } from "./tasks.js";
 import { teacherListQuerySchema } from "./teachers.js";
@@ -56,10 +55,11 @@ export const exportRequestSchema = z.discriminatedUnion("feature", [
 ]);
 export type ExportRequest = z.infer<typeof exportRequestSchema>;
 
-/** 导出是异步任务：立即返回任务与产物，前端按任务中心的同一契约轮询与下载。 */
+/**
+ * 导出是异步任务：请求线程只登记任务并立即返回，生成由 worker 消费完成；
+ * 文件与行数在任务终态通过任务中心的 `result_file_id` 与 summary 获取。
+ */
 export const exportResultSchema = z.strictObject({
   task: taskSchema,
-  fileId: idSchema,
-  rowCount: z.int().nonnegative(),
 });
 export type ExportResult = z.infer<typeof exportResultSchema>;

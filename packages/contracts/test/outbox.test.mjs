@@ -12,6 +12,8 @@ test("四类主题只接受记录引用，学校事件必须指定学校", () =>
     "school.student.status_changed",
     "subscription.changed",
     "scope.changed",
+    "import.confirm.requested",
+    "export.create.requested",
   ]) {
     const event = {
       topic,

@@ -66,29 +66,28 @@ test("不含敏感动作的功能拒绝 includeSensitive 字段", () => {
   );
 });
 
-test("导出结果返回任务、文件与真实行数", () => {
+test("导出结果只返回排队任务，产物在任务终态通过任务中心获取", () => {
   const parsed = exportResultSchema.parse({
     task: {
       id: "01900000-0000-7000-8000-000000000001",
       no: "RW-0001",
       type: "export",
       schoolId: "01900000-0000-7000-8000-000000000002",
-      status: "succeeded",
-      progress: 100,
-      summary: { total: 3, processed: 3, succeeded: 3, failed: 0, skipped: 0 },
-      resultFileId: "01900000-0000-7000-8000-000000000003",
+      status: "queued",
+      progress: 0,
+      summary: {},
+      resultFileId: null,
       error: null,
       cancelRequestedAt: null,
-      startedAt: "2026-12-02T00:00:00.000Z",
-      finishedAt: "2026-12-02T00:00:01.000Z",
+      startedAt: null,
+      finishedAt: null,
       createdAt: "2026-12-02T00:00:00.000Z",
-      updatedAt: "2026-12-02T00:00:01.000Z",
-      version: 3,
-      allowedActions: [],
+      updatedAt: "2026-12-02T00:00:00.000Z",
+      version: 0,
+      allowedActions: ["cancel"],
     },
-    fileId: "01900000-0000-7000-8000-000000000003",
-    rowCount: 3,
   });
-  assert.equal(parsed.rowCount, 3);
   assert.equal(parsed.task.type, "export");
+  assert.equal(parsed.task.status, "queued");
+  assert.throws(() => exportResultSchema.parse({ ...parsed, rowCount: 3 }));
 });

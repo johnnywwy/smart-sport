@@ -8,6 +8,8 @@ export const outboxTopicSchema = z.enum([
   "onboarding.provision.requested",
   "onboarding.completed",
   "scope.changed",
+  "import.confirm.requested",
+  "export.create.requested",
 ]);
 export type OutboxTopic = z.infer<typeof outboxTopicSchema>;
 
