@@ -1,4 +1,4 @@
-import { Inject, Injectable } from "@nestjs/common";
+import { Inject, Injectable, Optional } from "@nestjs/common";
 import {
   idSchema,
   taskSummarySchema,
@@ -6,6 +6,8 @@ import {
 } from "@smart-sport/contracts";
 import { planTaskTransition, type TaskCommand } from "@smart-sport/domain";
 import { ApiException } from "../../../api-response.js";
+import { IdentityContextService } from "../../platform/identity-context/index.js";
+import { NotificationsService } from "../notifications/index.js";
 import { taskResponse, taskState } from "./task-mapper.js";
 import {
   type TaskRow,
@@ -17,6 +19,12 @@ import {
 export class TaskExecutionService {
   constructor(
     @Inject(TasksRepository) private readonly repository: TasksRepository,
+    @Optional()
+    @Inject(IdentityContextService)
+    private readonly contexts?: IdentityContextService,
+    @Optional()
+    @Inject(NotificationsService)
+    private readonly notifications?: NotificationsService,
   ) {}
   /** 仅供内部执行程序取检查点；没有HTTP入口，不包含任意业务载荷或存储地址。 */
   async checkpoint(id: string, tx?: TaskTransaction) {
@@ -61,7 +69,7 @@ export class TaskExecutionService {
     }
     const { state } = plan;
     const now = new Date();
-    return this.repository.save(tx, row, {
+    const saved = await this.repository.save(tx, row, {
       status: state.status,
       progress: state.progress,
       summary: state.summary,
@@ -71,6 +79,36 @@ export class TaskExecutionService {
       finishedAt: ["queued", "running"].includes(state.status) ? null : now,
       error:
         state.status === "failed" ? "任务执行失败，请重试或联系管理员" : null,
+    });
+    if (
+      command.action !== "cancel" &&
+      ["succeeded", "partial", "failed"].includes(saved.status)
+    )
+      await this.notifyCompletion(tx, saved);
+    return saved;
+  }
+
+  /** 任务终态在业务事务内给归属身份发一条站内消息；找不到身份时静默跳过。 */
+  private async notifyCompletion(tx: TaskTransaction, task: TaskRow) {
+    const { contexts, notifications } = this;
+    if (!contexts || !notifications) return;
+    const context = await contexts.load(task.identityId).catch(() => null);
+    if (!context) return;
+    const label = typeLabels[task.type];
+    const status =
+      task.status === "failed"
+        ? "失败"
+        : task.status === "partial"
+          ? "部分成功"
+          : "完成";
+    await notifications.emit(tx, null, {
+      userId: context.userId,
+      identityId: task.identityId,
+      client: "admin",
+      category: "task",
+      title: `${label}任务已${status}`,
+      content: `${label}任务已${status}：共 ${task.summary.total ?? 0} 条，成功 ${task.summary.succeeded ?? 0} 条。可在任务中心查看结果。`,
+      link: null,
     });
   }
 
@@ -100,3 +138,11 @@ export class TaskExecutionService {
     return tx ? run(tx) : this.repository.transaction(run);
   }
 }
+
+const typeLabels: Record<TaskRow["type"], string> = {
+  import: "导入",
+  export: "导出",
+  provision: "学校开通",
+  rollover: "学年切换",
+  tenant_export: "学校库导出",
+};

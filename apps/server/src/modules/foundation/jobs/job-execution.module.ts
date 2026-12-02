@@ -81,6 +81,10 @@ import {
   ImportsUndoExecutionService,
   ImportUndoApplier,
 } from "../imports/index.js";
+import {
+  NotificationsRepository,
+  NotificationsService,
+} from "../notifications/index.js";
 import { NumbersRepository, NumbersService } from "../numbers/index.js";
 import { outboxProviders } from "../outbox/index.js";
 import {
@@ -147,6 +151,8 @@ export async function createJobExecutions(input: {
         TenantMigrator,
         TasksRepository,
         TasksService,
+        NotificationsRepository,
+        NotificationsService,
         TaskExecutionService,
         FileAccessService,
         FilesRepository,
