@@ -41,6 +41,7 @@ export * from "./preset-role-management.js";
 export * from "./region-management.js";
 export * from "./regions.js";
 export * from "./role-management.js";
+export * from "./rollover.js";
 export * from "./school-profiles.js";
 export * from "./scope.js";
 export * from "./scope-queries.js";

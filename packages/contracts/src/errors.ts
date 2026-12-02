@@ -81,6 +81,9 @@ export const todoErrors = {
 export const academicErrors = {
   20001: { status: 409, message: "学年已存在" },
   20002: { status: 409, message: "学年已关闭，不能修改" },
+  20003: { status: 409, message: "本校学年切换正在执行" },
+  20004: { status: 409, message: "已超过可撤回时间" },
+  20005: { status: 409, message: "新学年已有不能回退的数据，无法撤回" },
 } as const;
 
 export const numberErrors = {
