@@ -1,5 +1,15 @@
 # 地基 M1 进度记录
 
+## 2026-12-03 · T-081 学年切换后端
+
+- 新增 `public.school_rollovers`（迁移 `0051`）与投递主题 `rollover.run.requested` / `rollover.undo.requested`（outbox 迁移 `0006`）：保存目标学年、状态、选项、summary 与 `created_ids`，`(学校, 学年)` 未撤销记录唯一，重跑复用同一行。
+- 每校接口：`GET /schools/:schoolId/rollover`（当前/目标学年、预检查与状态）、`POST /rollover/preview`、`POST /rollover/run`（`school:rollover:update`，带幂等键）、`POST /rollover/undo`（`school:rollover:update`，带幂等键）。查看与预览要求 `school:rollover:view`；缺功能权限 403 / 11101，跨校 404 / 90004。
+- 预检查与预览共用 `RolloverPlanner`：按班级（学段 + 入学年份）折算升级、毕业、留级（原年级重读）、休学与新学年起始年级空班，并统计未分班学生、未安排教师班级与待确认转学。留级/休学不能指定毕业年级。
+- 执行在 worker（新 `RolloverWorker`）按学校在目标事务内完成：毕业班级归档、学生转毕业并同步 `student_index`；升级学生生成目标学年学籍（`(学生, 学年)` 唯一索引保证重跑不重复）；留级生成原年级班级（缺失时补建）与学籍；休学不生成新学年学籍只改状态；按当前学年起始年级班数补目标学年空班；任课按“跟班走”复制并映射学期；上学年教学班统一归档。完成后写 summary、`created_ids` 与 7 天撤回截止（取 `rollover.undo_days`）。
+- 撤回在校验窗口（超时 20004）与阻塞项后进行：新学年已有导入批次、已产生非本次生成的学籍或手工新建班级时返回 20005；否则软删除本次学籍、任课与补建班级，恢复归档班级与教学班、毕业与休学学生状态及学生索引。平台级 `POST /academic-years/:id/rollover`（`system:academic:update`）为全部学校登记记录与任务。
+- 全局当前学年仍由 T-080 的日历接口维护，切换只生成目标学年的学籍、班级与任课数据，不推进 `academic_years.is_current`；毕业去向“送到对口学校”与独立数据源写入待后续。
+- 验证：契约 131 项、学年切换集成 5 项（预览计数、重跑幂等、毕业/留级/休学/空班、撤回恢复、20005 阻塞、403/404）与导航集成通过；全仓类型检查、lint、依赖方向 1064 模块与依赖规则 17 项、前端 72 文件 366 项通过。T-081 未整体完成，下一步接入 T-199 学年升级页面。
+
 ## 2026-12-03 · T-168 转学与代理商授权前端
 
 - 转学契约与服务端补齐：列表新增 `direction=all`（默认）并在单条申请返回相对本校的 `direction`；新增 `transferCapabilitiesSchema` 与 `GET /schools/:schoolId/transfers/options`，按 `school:transfer:create` 单独判断能否发起。

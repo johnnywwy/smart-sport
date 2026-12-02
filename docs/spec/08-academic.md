@@ -112,3 +112,12 @@
 - 学年切换重跑不会产生重复学籍。
 - 指定为留级的学生留在原年级，指定为休学的学生没有新学年学籍。
 - 切换后 7 天内撤回，学籍、学生状态、学生索引和当前学年都回到切换前；毕业生已被对口学校确认后撤回返回 20005。
+
+## 9. T-081 实施约定（2026-12-03）
+
+- 每校切换记录存 `public.school_rollovers`，`(school_id, academic_year_id)` 未撤销唯一；状态 `pending · running · done · failed · undoing · undone`，`options` 与 `created_ids` 让重跑与撤回可追踪到具体记录。
+- 读接口 `GET /schools/:schoolId/rollover` 返回当前与目标学年、预检查与最近一次切换；目标学年默认取当前学年的下一学年草稿。`POST /rollover/preview` 只计算不写库；`POST /rollover/run` 与 `POST /rollover/undo` 要求 `school:rollover:update`，带幂等键，登记任务与 outbox 事件后由 worker 执行。
+- 班级按 `(stage, entry_year, class_no)` 的固定行复用：升级学生在新学年生成一条 `student_enrollments`（引用同一班级）即随学年显示为下一年级；六年级等毕业年级归档班级、学生置 `graduated` 并同步 `student_index`。留级在原年级“入学年份 + 1”的班级重读，缺班时补建空班；休学只改学生状态、不生成新学年学籍。
+- 新学年起始年级按当前学年起始年级的班级数量补等量空班；任课“跟班走”复制当前学年任课并把教学任课按学期序号映射到新学年；上学年教学班在切换时统一归档。
+- 撤回窗口由 `rollover.undo_days`（默认 7）写入 `undo_deadline`，超时返回 20004；新学年已有导入批次、已产生非本次生成的学籍或手工新建班级时返回 20005。撤回软删除本次学籍、任课与补建班级，恢复归档班级与教学班、毕业与休学学生状态及学生索引。
+- 全局当前学年继续由 T-080 的日历接口维护，切换只生成目标学年的学籍、班级与任课数据，不推进 `academic_years.is_current`；毕业去向“送到对口学校”未实现，留待后续任务。
