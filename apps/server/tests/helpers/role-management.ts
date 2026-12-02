@@ -264,6 +264,11 @@ import {
   TeachingClassMutationsService,
   TeachingClassWriteGuard,
 } from "../../src/modules/school/teaching-classes/index.js";
+import {
+  TransfersController,
+  TransfersRepository,
+  TransfersService,
+} from "../../src/modules/school/transfers/index.js";
 import { requestContextMiddleware } from "../../src/request-context.js";
 import { SERVER_CONFIG } from "../../src/server-config.js";
 import { authentication } from "./authentication.js";
@@ -309,6 +314,7 @@ export async function roleManagementFixture(
       ClassesController,
       TeachersController,
       TeachingClassesController,
+      TransfersController,
       StudentIndexController,
       StudentsController,
       OnboardingController,
@@ -446,6 +452,8 @@ export async function roleManagementFixture(
       TeachingClassesService,
       TeachingClassMutationsService,
       TeachingClassWriteGuard,
+      TransfersRepository,
+      TransfersService,
       StudentIndexRepository,
       StudentIndexService,
       StudentsRepository,

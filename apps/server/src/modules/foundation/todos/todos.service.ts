@@ -54,8 +54,25 @@ const toResponse = (
  * 待办按组织 + 所需权限分发，没有多级审批流：
  * 同组织任一具备权限的身份处理一次即终结，处理结果通知发起人并写审计。
  */
+export type TodoDecision = {
+  status: "approved" | "rejected";
+  comment: string | null;
+};
+/**
+ * 业务处理钩子：待办被处理时由业务模块在同一事务里完成真正的业务动作
+ * （例如转学确认），失败则整体回滚，待办状态不会被单独改写。
+ */
+export type TodoHandler = (
+  tx: TodoTransaction,
+  row: TodoRow,
+  decision: TodoDecision,
+  actor: IdentityContext,
+) => Promise<void>;
+
 @Injectable()
 export class TodosService {
+  private readonly handlers = new Map<TodoType, TodoHandler>();
+
   constructor(
     @Inject(TodosRepository)
     private readonly repository: TodosRepository,
@@ -65,6 +82,10 @@ export class TodosService {
     @Inject(NotificationsService)
     private readonly notifications: NotificationsService,
   ) {}
+
+  registerHandler(type: TodoType, handler: TodoHandler) {
+    this.handlers.set(type, handler);
+  }
 
   async list(actor: IdentityContext, query: TodoListQuery) {
     const { context, revision } = await this.snapshot(actor);
@@ -143,9 +164,58 @@ export class TodosService {
         changes: { status: [row.status, status], comment: comment ?? null },
         createdAt: new Date(),
       });
-      await this.notifyInitiator(tx, row, status, comment ?? null);
+      // 业务钩子自己负责结果通知；通用待办才由这里通知发起人。
+      const handler = this.handlers.get(row.type);
+      if (handler)
+        await handler(tx, row, { status, comment: comment ?? null }, context);
+      else await this.notifyInitiator(tx, row, status, comment ?? null);
       return toResponse(updated, context);
     });
+  }
+
+  /**
+   * 业务模块在自己的事务里直接终结待办；不触发业务钩子，避免与业务入口回环。
+   * 仅处理仍处于 pending 的待办，已完成的不重复改写。
+   */
+  async complete(
+    tx: TodoTransaction,
+    id: string,
+    decision: {
+      status: "approved" | "rejected" | "cancelled";
+      comment: string | null;
+      actor: IdentityContext;
+    },
+  ) {
+    const row = await this.repository.lock(tx, id.toLowerCase());
+    if (!row || row.status !== "pending") return undefined;
+    const updated = await this.repository.handle(
+      tx,
+      row,
+      decision.actor.identityId,
+      {
+        status: decision.status,
+        handledBy:
+          decision.status === "cancelled" ? null : decision.actor.identityId,
+        handledAt: decision.status === "cancelled" ? null : new Date(),
+        comment: decision.comment,
+      },
+    );
+    await this.repository.audit(tx, {
+      userId: decision.actor.userId,
+      identityId: decision.actor.identityId,
+      orgId: decision.actor.orgId,
+      action:
+        decision.status === "cancelled"
+          ? "todo.cancel"
+          : decision.status === "approved"
+            ? "todo.approve"
+            : "todo.reject",
+      targetType: "todo",
+      targetId: row.id,
+      changes: { status: [row.status, decision.status] },
+      createdAt: new Date(),
+    });
+    return updated;
   }
 
   /** 业务模块先验证业务权限与范围；待办、编号与通知共用同一业务事务。 */

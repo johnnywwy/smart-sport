@@ -277,6 +277,11 @@ import {
   TeachingClassMutationsService,
   TeachingClassWriteGuard,
 } from "./modules/school/teaching-classes/index.js";
+import {
+  TransfersController,
+  TransfersRepository,
+  TransfersService,
+} from "./modules/school/transfers/index.js";
 import { RateLimitGuard } from "./rate-limit.js";
 import { requestContextMiddleware } from "./request-context.js";
 import { SERVER_CONFIG } from "./server-config.js";
@@ -321,6 +326,7 @@ const databaseConfig = loadDatabaseConfig();
     TeachersController,
     TeachingClassesController,
     StudentIndexController,
+    TransfersController,
     StudentsController,
     OnboardingController,
     TasksController,
@@ -471,6 +477,8 @@ const databaseConfig = loadDatabaseConfig();
     StudentIndexService,
     StudentsRepository,
     StudentsService,
+    TransfersRepository,
+    TransfersService,
     StudentMutationsService,
     StudentWriteGuard,
     AuthContextService,
