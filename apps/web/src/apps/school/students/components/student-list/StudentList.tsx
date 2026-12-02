@@ -11,16 +11,20 @@ import "./StudentList.css";
 
 export function StudentList({
   canCreate,
+  canImport,
   classOptions,
   teachingClassOptions,
   onOpen,
+  onImport,
   onInspect,
   ...table
 }: Omit<DataTableProps<Student>, "config"> & {
   canCreate: boolean;
+  canImport: boolean;
   classOptions: readonly StudentFilterOption[];
   teachingClassOptions: readonly StudentFilterOption[];
   onOpen: (target: StudentTarget) => void;
+  onImport: () => void;
   onInspect: (row: Student) => void;
 }) {
   return (
@@ -32,7 +36,10 @@ export function StudentList({
           description: "管理当前学年本校学生档案，证件号默认脱敏展示",
           searchPlaceholder: "姓名或学号",
           searchMaxLength: 100,
-          permissions: canCreate ? ["school:student:create"] : [],
+          permissions: [
+            ...(canCreate ? ["school:student:create" as const] : []),
+            ...(canImport ? ["school:student:import" as const] : []),
+          ],
           filters: [
             {
               id: "status",
@@ -64,6 +71,16 @@ export function StudentList({
               : []),
           ],
           actions: [
+            ...(canImport
+              ? [
+                  {
+                    id: "import" as const,
+                    label: "导入",
+                    permission: "school:student:import" as const,
+                    onPress: onImport,
+                  },
+                ]
+              : []),
             {
               id: "create",
               label: "新增学生",

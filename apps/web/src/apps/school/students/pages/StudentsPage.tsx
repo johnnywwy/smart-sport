@@ -1,6 +1,8 @@
 import { Button, Spinner } from "@heroui/react";
-import type { Student } from "@smart-sport/contracts";
+import type { ClassCalendarQuery, Student } from "@smart-sport/contracts";
 import { type ReactNode, useState } from "react";
+import { ImportWizard } from "../../../../shared/components/import-wizard/ImportWizard";
+import { useImportWizard } from "../../../../shared/hooks/import/use-import-wizard";
 import { useAcademicSelection } from "../../../../shared/hooks/use-academic-selection";
 import { StudentDetailDialog } from "../components/student-detail/StudentDetailDialog";
 import { StudentForm } from "../components/student-form/StudentForm";
@@ -13,6 +15,27 @@ import { useStudentMutations } from "../hooks/use-student-mutations";
 import { useStudents } from "../hooks/use-students";
 import type { StudentTarget } from "../student-state";
 import "./StudentsPage.css";
+
+function StudentImportWizard({
+  schoolId,
+  calendar,
+  onExit,
+  onChanged,
+}: {
+  schoolId: string;
+  calendar: ClassCalendarQuery;
+  onExit: () => void;
+  onChanged: () => void;
+}) {
+  const wizard = useImportWizard({
+    feature: "student",
+    schoolId,
+    calendar,
+    onExit,
+    onChanged,
+  });
+  return <ImportWizard {...wizard} />;
+}
 
 export function StudentsPage({
   identityId,
@@ -76,6 +99,7 @@ function StudentWorkspace({
   const [query, setQuery] = useState(initialStudentQuery);
   const [target, setTarget] = useState<StudentTarget | null>(null);
   const [inspectTarget, setInspectTarget] = useState<Student | null>(null);
+  const [importing, setImporting] = useState(false);
   const data = useStudents(scope, query);
   const mutations = useStudentMutations(scope);
   const page = data.list.data ?? {
@@ -87,6 +111,25 @@ function StudentWorkspace({
   const documentTypes = data.capabilities.data?.documentTypes ?? [];
   const docLabel = (value: string) =>
     documentTypes.find((item) => item.value === value)?.label ?? value;
+
+  if (importing) {
+    return (
+      <section className="students-page">
+        {schoolPicker && (
+          <div className="students-import-picker">{schoolPicker}</div>
+        )}
+        <StudentImportWizard
+          schoolId={scope.schoolId}
+          calendar={scope.period}
+          onExit={() => setImporting(false)}
+          onChanged={() => {
+            void data.list.refetch();
+            void data.capabilities.refetch();
+          }}
+        />
+      </section>
+    );
+  }
 
   return (
     <section className="students-page">
@@ -102,9 +145,11 @@ function StudentWorkspace({
           onRetry: () => void data.list.refetch(),
         }}
         canCreate={data.capabilities.data?.canCreate ?? false}
+        canImport={data.capabilities.data?.canImport ?? false}
         classOptions={data.classes.data ?? []}
         teachingClassOptions={data.teachingClasses.data ?? []}
         onOpen={setTarget}
+        onImport={() => setImporting(true)}
         onInspect={setInspectTarget}
       />
       {target && (

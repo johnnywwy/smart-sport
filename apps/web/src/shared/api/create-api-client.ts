@@ -77,10 +77,12 @@ export function createApiClient(options: ApiClientOptions) {
     const authenticated = requestOptions.auth !== false;
     const snapshot = options.session.get();
     const method = requestOptions.method ?? "GET";
+    const formData = requestOptions.formData;
     const body =
-      requestOptions.body === undefined
+      formData ??
+      (requestOptions.body === undefined
         ? undefined
-        : JSON.stringify(requestOptions.body);
+        : JSON.stringify(requestOptions.body));
     // 自动重试保留同一请求体与键；跨次提交由表单显式传入 key。
     const idempotencyKey =
       requestOptions.idempotencyKey ??
@@ -92,7 +94,8 @@ export function createApiClient(options: ApiClientOptions) {
     async function attempt(token: string | null) {
       ensureCurrent();
       const headers = new Headers({ Accept: "application/json" });
-      if (body !== undefined) headers.set("Content-Type", "application/json");
+      if (body !== undefined && !(body instanceof FormData))
+        headers.set("Content-Type", "application/json");
       if (authenticated && token)
         headers.set("Authorization", `Bearer ${token}`);
       if (idempotencyKey) headers.set("Idempotency-Key", idempotencyKey);

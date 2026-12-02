@@ -17,3 +17,7 @@
 .teachers-page > section {
   min-width: 0;
 }
+.teachers-import-picker {
+  display: flex;
+  justify-content: flex-end;
+}

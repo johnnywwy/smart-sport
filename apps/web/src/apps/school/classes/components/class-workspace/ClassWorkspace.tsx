@@ -1,11 +1,36 @@
 import { Button } from "@heroui/react";
 import type { ClassCalendarQuery } from "@smart-sport/contracts";
 import { type ReactNode, useEffect, useState } from "react";
+import { ImportWizard } from "../../../../../shared/components/import-wizard/ImportWizard";
+import { useImportCapability } from "../../../../../shared/hooks/import/use-import-capability";
+import { useImportWizard } from "../../../../../shared/hooks/import/use-import-wizard";
 import { initialClassQuery } from "../../class-state";
 import { useClasses } from "../../hooks/use-classes";
 import { ClassList, type ClassTarget } from "../class-list/ClassList";
 import { ClassRecord } from "../class-record/ClassRecord";
 import { CreateClassDialog } from "../create-class-dialog/CreateClassDialog";
+
+function ClassImportWizard({
+  schoolId,
+  calendar,
+  onExit,
+  onChanged,
+}: {
+  schoolId: string;
+  calendar: ClassCalendarQuery;
+  onExit: () => void;
+  onChanged: () => void;
+}) {
+  const wizard = useImportWizard({
+    feature: "class",
+    schoolId,
+    calendar,
+    onExit,
+    onChanged,
+  });
+  return <ImportWizard {...wizard} />;
+}
+
 export function ClassWorkspace({
   identityId,
   schoolId,
@@ -19,9 +44,11 @@ export function ClassWorkspace({
 }) {
   const [query, setQuery] = useState(initialClassQuery);
   const [creating, setCreating] = useState(false);
+  const [importing, setImporting] = useState(false);
   const [target, setTarget] = useState<ClassTarget | null>(null);
   const scope = { identityId, schoolId, period };
   const data = useClasses(scope, query);
+  const canImport = useImportCapability(identityId, schoolId, "class");
   useEffect(() => {
     if (!data.items.isSuccess) return;
     const last = Math.max(1, Math.ceil(data.items.data.total / query.pageSize));
@@ -31,6 +58,24 @@ export function ClassWorkspace({
     !data.items.isError && data.items.data
       ? data.items.data
       : { items: [], total: 0, page: query.page, pageSize: query.pageSize };
+  if (importing) {
+    return (
+      <section className="classes-page">
+        {schoolPicker && (
+          <div className="classes-import-picker">{schoolPicker}</div>
+        )}
+        <ClassImportWizard
+          schoolId={schoolId}
+          calendar={period}
+          onExit={() => setImporting(false)}
+          onChanged={() => {
+            void data.items.refetch();
+            void data.candidates.refetch();
+          }}
+        />
+      </section>
+    );
+  }
   return (
     <>
       <ClassList
@@ -44,7 +89,9 @@ export function ClassWorkspace({
         isUniversity={data.candidates.data?.isUniversity ?? false}
         structure={data.candidates.isSuccess ? data.candidates.data : undefined}
         canCreate={data.candidates.isSuccess && data.candidates.data.canCreate}
+        canImport={canImport}
         onCreate={() => setCreating(true)}
+        onImport={() => setImporting(true)}
         status={{
           loading: data.items.isPending,
           error: data.items.isError,

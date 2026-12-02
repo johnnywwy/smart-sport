@@ -1,0 +1,36 @@
+.import-template-step {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  background: var(--color-surface);
+}
+
+.import-template-columns {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.import-template-caption {
+  flex: none;
+  padding-top: 2px;
+  font-size: 13px;
+  color: var(--color-text-muted);
+}
+
+.import-template-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.import-template-rules ol {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 4px;
+  font-size: 13px;
+  color: var(--color-text-muted);
+}

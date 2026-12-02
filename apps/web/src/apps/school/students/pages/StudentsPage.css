@@ -24,3 +24,8 @@
   background: var(--color-surface);
   color: var(--color-text-muted);
 }
+
+.students-import-picker {
+  display: flex;
+  justify-content: flex-end;
+}

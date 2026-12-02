@@ -1,0 +1,42 @@
+.import-wizard {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+
+.import-wizard-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.import-wizard-heading h1 {
+  margin: 0;
+  font-size: 20px;
+}
+
+.import-wizard-heading p {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--color-text-muted);
+}
+
+.import-wizard .step-flow [data-slot="stepper"] {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.import-step-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.import-step-error {
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--danger-soft, rgba(220, 38, 38, 0.08));
+  color: var(--danger, #dc2626);
+  font-size: 13px;
+}

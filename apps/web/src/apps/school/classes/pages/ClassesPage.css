@@ -31,3 +31,7 @@
   font-size: 13px;
   line-height: 1.6;
 }
+.classes-import-picker {
+  display: flex;
+  justify-content: flex-end;
+}

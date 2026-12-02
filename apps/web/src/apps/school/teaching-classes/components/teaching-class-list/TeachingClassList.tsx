@@ -9,13 +9,17 @@ import "./TeachingClassList.css";
 
 export function TeachingClassList({
   canCreate,
+  canImport,
   onOpen,
   onManageStudents,
+  onImport,
   ...table
 }: Omit<DataTableProps<TeachingClass>, "config"> & {
   canCreate: boolean;
+  canImport: boolean;
   onOpen: (target: TeachingClassTarget) => void;
   onManageStudents: (row: TeachingClass) => void;
+  onImport: () => void;
 }) {
   return (
     <div className="teaching-class-list">
@@ -26,7 +30,10 @@ export function TeachingClassList({
           description: "管理当前学年学期的选修教学班与学生名单",
           searchPlaceholder: "教学班名称",
           searchMaxLength: 100,
-          permissions: canCreate ? ["school:teaching-class:create"] : [],
+          permissions: [
+            ...(canCreate ? ["school:teaching-class:create" as const] : []),
+            ...(canImport ? ["school:teaching-class:import" as const] : []),
+          ],
           filters: [
             {
               id: "status",
@@ -38,6 +45,16 @@ export function TeachingClassList({
             },
           ],
           actions: [
+            ...(canImport
+              ? [
+                  {
+                    id: "import" as const,
+                    label: "导入",
+                    permission: "school:teaching-class:import" as const,
+                    onPress: onImport,
+                  },
+                ]
+              : []),
             {
               id: "create",
               label: "新增教学班",

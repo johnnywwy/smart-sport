@@ -17,7 +17,9 @@ export function ClassList({
   structure,
   isUniversity = false,
   canCreate = false,
+  canImport = false,
   onCreate = () => {},
+  onImport = () => {},
   ...table
 }: Omit<DataTableProps<AdministrativeClass>, "config"> & {
   onOpen: (target: ClassTarget) => void;
@@ -25,7 +27,9 @@ export function ClassList({
   structure?: ClassWorkspaceOptions | undefined;
   isUniversity?: boolean;
   canCreate?: boolean;
+  canImport?: boolean;
   onCreate?: () => void;
+  onImport?: () => void;
 }) {
   return (
     <div className="class-list">
@@ -50,8 +54,21 @@ export function ClassList({
           title: "班级管理",
           searchPlaceholder: "班级名称",
           searchMaxLength: 100,
-          permissions: canCreate ? ["school:class:create"] : [],
+          permissions: [
+            ...(canCreate ? ["school:class:create" as const] : []),
+            ...(canImport ? ["school:class:import" as const] : []),
+          ],
           actions: [
+            ...(canImport
+              ? [
+                  {
+                    id: "import" as const,
+                    label: "导入",
+                    permission: "school:class:import" as const,
+                    onPress: onImport,
+                  },
+                ]
+              : []),
             {
               id: "create",
               label: "新增班级",

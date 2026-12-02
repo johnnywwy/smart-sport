@@ -1,6 +1,9 @@
 import { Button, Spinner } from "@heroui/react";
 import type { TeachingClass } from "@smart-sport/contracts";
 import { type ReactNode, useState } from "react";
+import { ImportWizard } from "../../../../shared/components/import-wizard/ImportWizard";
+import { useImportCapability } from "../../../../shared/hooks/import/use-import-capability";
+import { useImportWizard } from "../../../../shared/hooks/import/use-import-wizard";
 import { useAcademicSelection } from "../../../../shared/hooks/use-academic-selection";
 import { TeachingClassForm } from "../components/teaching-class-form/TeachingClassForm";
 import { TeachingClassList } from "../components/teaching-class-list/TeachingClassList";
@@ -13,6 +16,27 @@ import { useTeachingClassMutations } from "../hooks/use-teaching-class-mutations
 import { useTeachingClasses } from "../hooks/use-teaching-classes";
 import type { TeachingClassTarget } from "../teaching-class-state";
 import "./TeachingClassesPage.css";
+
+function TeachingClassImportWizard({
+  schoolId,
+  calendar,
+  onExit,
+  onChanged,
+}: {
+  schoolId: string;
+  calendar: TeachingClassScope["period"];
+  onExit: () => void;
+  onChanged: () => void;
+}) {
+  const wizard = useImportWizard({
+    feature: "teaching-class",
+    schoolId,
+    calendar,
+    onExit,
+    onChanged,
+  });
+  return <ImportWizard {...wizard} />;
+}
 
 export function TeachingClassesPage({
   identityId,
@@ -76,14 +100,38 @@ function TeachingClassWorkspace({
   const [query, setQuery] = useState(initialTeachingClassQuery);
   const [target, setTarget] = useState<TeachingClassTarget | null>(null);
   const [rosterTarget, setRosterTarget] = useState<TeachingClass | null>(null);
+  const [importing, setImporting] = useState(false);
   const data = useTeachingClasses(scope, query);
   const mutations = useTeachingClassMutations(scope);
+  const canImport = useImportCapability(
+    scope.identityId,
+    scope.schoolId,
+    "teaching-class",
+  );
   const page = data.list.data ?? {
     items: [],
     total: 0,
     page: query.page,
     pageSize: query.pageSize,
   };
+  if (importing) {
+    return (
+      <section className="teaching-classes-page">
+        {schoolPicker && (
+          <div className="teaching-classes-import-picker">{schoolPicker}</div>
+        )}
+        <TeachingClassImportWizard
+          schoolId={scope.schoolId}
+          calendar={scope.period}
+          onExit={() => setImporting(false)}
+          onChanged={() => {
+            void data.list.refetch();
+            void data.capabilities.refetch();
+          }}
+        />
+      </section>
+    );
+  }
   return (
     <section className="teaching-classes-page">
       <TeachingClassList
@@ -98,8 +146,10 @@ function TeachingClassWorkspace({
           onRetry: () => void data.list.refetch(),
         }}
         canCreate={data.capabilities.data?.canCreate ?? false}
+        canImport={canImport}
         onOpen={setTarget}
         onManageStudents={setRosterTarget}
+        onImport={() => setImporting(true)}
       />
       {target && (
         <TeachingClassForm

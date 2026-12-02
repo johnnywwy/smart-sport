@@ -5,8 +5,10 @@ import "./TeacherList.css";
 export function TeacherList(
   props: Omit<DataTableProps<Teacher>, "config"> & {
     canCreate?: boolean;
+    canImport?: boolean;
     onCreate?: () => void;
     onAppend?: () => void;
+    onImport?: () => void;
     onAssign?: (row: Teacher) => void;
     onEdit?: (row: Teacher) => void;
     onDelete?: (row: Teacher) => void;
@@ -14,8 +16,10 @@ export function TeacherList(
 ) {
   const {
     canCreate = false,
+    canImport = false,
     onCreate = () => {},
     onAppend = () => {},
+    onImport = () => {},
     onAssign = () => {},
     onEdit = () => {},
     onDelete = () => {},
@@ -29,8 +33,21 @@ export function TeacherList(
         description: "教师资料与任课安排；手机号默认脱敏。",
         searchPlaceholder: "教师姓名",
         searchMaxLength: 100,
-        permissions: canCreate ? ["school:teacher:create"] : [],
+        permissions: [
+          ...(canCreate ? ["school:teacher:create" as const] : []),
+          ...(canImport ? ["school:teacher:import" as const] : []),
+        ],
         actions: [
+          ...(canImport
+            ? [
+                {
+                  id: "import" as const,
+                  label: "导入",
+                  permission: "school:teacher:import" as const,
+                  onPress: onImport,
+                },
+              ]
+            : []),
           {
             id: "secondary",
             label: "新增教师",

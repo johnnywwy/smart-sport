@@ -1,6 +1,9 @@
 import { Button, Spinner } from "@heroui/react";
 import type { Teacher } from "@smart-sport/contracts";
 import { type ReactNode, useState } from "react";
+import { ImportWizard } from "../../../../shared/components/import-wizard/ImportWizard";
+import { useImportCapability } from "../../../../shared/hooks/import/use-import-capability";
+import { useImportWizard } from "../../../../shared/hooks/import/use-import-wizard";
 import { useAcademicSelection } from "../../../../shared/hooks/use-academic-selection";
 import { AssignmentBatchDialog } from "../components/assignment-batch-dialog/AssignmentBatchDialog";
 import { AssignmentCopyDialog } from "../components/assignment-copy-dialog/AssignmentCopyDialog";
@@ -14,6 +17,25 @@ import { useTeacherMutations } from "../hooks/use-teacher-mutations";
 import { useTeachers } from "../hooks/use-teachers";
 import type { TeacherCreateMode } from "../teacher-state";
 import "./TeachersPage.css";
+
+function TeacherImportWizard({
+  schoolId,
+  onExit,
+  onChanged,
+}: {
+  schoolId: string;
+  onExit: () => void;
+  onChanged: () => void;
+}) {
+  const wizard = useImportWizard({
+    feature: "teacher",
+    schoolId,
+    onExit,
+    onChanged,
+  });
+  return <ImportWizard {...wizard} />;
+}
+
 export function TeachersPage({
   identityId,
   schoolId,
@@ -78,9 +100,11 @@ function TeacherWorkspace({
     null,
   );
   const [copyingAssignments, setCopyingAssignments] = useState(false);
+  const [importing, setImporting] = useState(false);
   const scope = { identityId, schoolId, period };
   const data = useTeachers(scope, teacherQuery, assignmentQuery);
   const mutations = useTeacherMutations(scope);
+  const canImport = useImportCapability(identityId, schoolId, "teacher");
   const teacherPage = data.teachers.data ?? {
     items: [],
     total: 0,
@@ -93,6 +117,22 @@ function TeacherWorkspace({
     page: assignmentQuery.page,
     pageSize: assignmentQuery.pageSize,
   };
+  if (importing) {
+    return (
+      <section className="teachers-page">
+        {schoolPicker && (
+          <div className="teachers-import-picker">{schoolPicker}</div>
+        )}
+        <TeacherImportWizard
+          schoolId={schoolId}
+          onExit={() => setImporting(false)}
+          onChanged={() => {
+            void data.teachers.refetch();
+          }}
+        />
+      </section>
+    );
+  }
   return (
     <section className="teachers-page">
       <div className="teachers-heading">
@@ -110,8 +150,10 @@ function TeacherWorkspace({
           onRetry: () => void data.teachers.refetch(),
         }}
         canCreate
+        canImport={canImport}
         onCreate={() => setCreateMode("new")}
         onAppend={() => setCreateMode("existing")}
+        onImport={() => setImporting(true)}
         onAssign={setAssigningTeacher}
         onEdit={setEditingTeacher}
         onDelete={setDeletingTeacher}

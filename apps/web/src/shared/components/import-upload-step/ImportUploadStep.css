@@ -1,0 +1,42 @@
+.import-upload-step {
+  display: grid;
+  gap: 12px;
+}
+
+.import-drop-zone {
+  display: block;
+}
+
+.import-drop-zone .import-drop-area {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 32px 16px;
+  border: 1px dashed var(--color-border);
+  border-radius: 12px;
+  background: var(--color-surface);
+  text-align: center;
+}
+
+.import-drop-zone .import-drop-trigger {
+  margin-top: 8px;
+}
+
+.import-selected-file {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--surface-secondary);
+}
+
+.import-selected-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+}

@@ -22,6 +22,8 @@ export type ApiClientOptions = {
 export type ApiRequestOptions = {
   method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
   body?: unknown;
+  /** 文件上传等非 JSON 请求体；与 body 互斥。 */
+  formData?: FormData;
   signal?: AbortSignal;
   // 公共认证接口显式关闭令牌注入与自动刷新。
   auth?: boolean;

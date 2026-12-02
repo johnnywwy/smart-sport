@@ -17,17 +17,20 @@ it("教学班列表按真实能力显示新增按钮并渲染任课与人数", (
     onQueryChange: () => {},
     onOpen: () => {},
     onManageStudents: () => {},
+    onImport: () => {},
   };
   const readonlyHtml = renderToStaticMarkup(
-    <TeachingClassList {...props} canCreate={false} />,
+    <TeachingClassList {...props} canCreate={false} canImport={false} />,
   );
   expect(readonlyHtml).toContain("初三篮球选修班");
   expect(readonlyHtml).toContain("示例教师");
   expect(readonlyHtml).toContain("24 人");
   expect(readonlyHtml).not.toContain("新增教学班");
+  expect(readonlyHtml).not.toContain(">导入<");
 
   const writableHtml = renderToStaticMarkup(
-    <TeachingClassList {...props} canCreate />,
+    <TeachingClassList {...props} canCreate canImport />,
   );
   expect(writableHtml).toContain("新增教学班");
+  expect(writableHtml).toContain("导入");
 });
