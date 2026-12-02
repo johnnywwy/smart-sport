@@ -3,6 +3,7 @@ import "reflect-metadata";
 import { Module } from "@nestjs/common";
 import { NestFactory } from "@nestjs/core";
 import { loadConfig, loadDatabaseConfig } from "@smart-sport/config/env";
+import { EmailDeliveryWorker } from "./email-delivery-worker.js";
 import { FoundationJobsWorker } from "./foundation-jobs-worker.js";
 import { OutboxPublisherWorker } from "./outbox-publisher-worker.js";
 import { QueueWorker, WORKER_CONFIG } from "./queue-worker.js";
@@ -31,6 +32,10 @@ const database = loadDatabaseConfig();
       provide: FoundationJobsWorker,
       useFactory: () => new FoundationJobsWorker(config, database),
     },
+    {
+      provide: EmailDeliveryWorker,
+      useFactory: () => new EmailDeliveryWorker(config, database),
+    },
     { provide: WORKER_CONFIG, useValue: config },
     {
       provide: SchoolProvisionWorker,
@@ -49,6 +54,7 @@ try {
   await app.get(OnboardingProvisionWorker).start();
   await app.get(OutboxPublisherWorker).start();
   await app.get(FoundationJobsWorker).start();
+  await app.get(EmailDeliveryWorker).start();
   await app.get(SubscriptionStatusWorker).start();
 } catch {
   console.error("worker 启动失败，请检查 Redis 与 BullMQ 配置");

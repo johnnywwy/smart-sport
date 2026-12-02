@@ -81,6 +81,11 @@ import {
   ImportUndoApplier,
 } from "../../src/modules/foundation/imports/index.js";
 import {
+  NotificationsController,
+  NotificationsRepository,
+  NotificationsService,
+} from "../../src/modules/foundation/notifications/index.js";
+import {
   NumberRulesController,
   NumberRulesService,
   NumbersRepository,
@@ -303,6 +308,7 @@ export async function roleManagementFixture(
       StudentsController,
       OnboardingController,
       TasksController,
+      NotificationsController,
       SubscriptionsController,
       SchoolAppsController,
       ...(storage
@@ -353,6 +359,8 @@ export async function roleManagementFixture(
       TasksRepository,
       SubscriptionsService,
       TasksService,
+      NotificationsRepository,
+      NotificationsService,
       TaskExecutionService,
       ...(storage
         ? [

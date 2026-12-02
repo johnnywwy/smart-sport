@@ -69,6 +69,11 @@ import {
   ImportsUndoService,
 } from "./modules/foundation/imports/index.js";
 import {
+  NotificationsController,
+  NotificationsRepository,
+  NotificationsService,
+} from "./modules/foundation/notifications/index.js";
+import {
   NumberRulesController,
   NumberRulesService,
   NumbersRepository,
@@ -314,6 +319,7 @@ const databaseConfig = loadDatabaseConfig();
     StudentsController,
     OnboardingController,
     TasksController,
+    NotificationsController,
     FilesController,
     SchoolFilesController,
     ImportsController,
@@ -362,6 +368,8 @@ const databaseConfig = loadDatabaseConfig();
     TenantMigrator,
     TasksRepository,
     TasksService,
+    NotificationsRepository,
+    NotificationsService,
     TaskExecutionService,
     ObjectStorage,
     FileAccessService,
