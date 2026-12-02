@@ -12,6 +12,8 @@ export const outboxTopicSchema = z.enum([
   "import.undo.requested",
   "export.create.requested",
   "message.email.requested",
+  "rollover.run.requested",
+  "rollover.undo.requested",
 ]);
 export type OutboxTopic = z.infer<typeof outboxTopicSchema>;
 

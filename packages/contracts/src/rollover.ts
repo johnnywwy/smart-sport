@@ -112,6 +112,10 @@ export const rolloverViewSchema = z.strictObject({
   rollover: rolloverSchema.nullable(),
   checks: rolloverCheckSchema,
 });
+/** 平台为全部学校发起切换：返回本次实际登记的学校数量。 */
+export const rolloverInitiateSchema = z.strictObject({
+  schools: z.int().nonnegative(),
+});
 
 export type RolloverStatus = z.infer<typeof rolloverStatusSchema>;
 export type RolloverRetentionReason = z.infer<
@@ -133,3 +137,4 @@ export type RolloverTotals = z.infer<typeof rolloverTotalsSchema>;
 export type RolloverPreview = z.infer<typeof rolloverPreviewSchema>;
 export type Rollover = z.infer<typeof rolloverSchema>;
 export type RolloverView = z.infer<typeof rolloverViewSchema>;
+export type RolloverInitiate = z.infer<typeof rolloverInitiateSchema>;
