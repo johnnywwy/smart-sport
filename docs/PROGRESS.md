@@ -1,5 +1,11 @@
 # 地基 M1 进度记录
 
+## 2026-12-02 · T-113 失败行文件
+
+- 确认导入时逐行捕获写入失败原因，生成“失败行文件”：沿用原表头并追加“错误原因”列，只包含本批未写入的行，保存为确认身份本人私有文件。
+- `import_batches` 新增 `result_file_id`（迁移 `0042`）关联失败行文件；确认结果契约新增 `failedCount` 与 `resultFileId`，前端结果页显示失败行数并提供“下载失败行”按钮，复用文件下载接口换取带附件的签名链接。
+- 验证：契约 111 项、Web 65 文件 350 项、服务端类型检查、导入/迁移集成 14 项通过；未部署生产。撤销 worker（当前同步执行）与任务中心投递仍待后续。
+
 ## 2026-12-02 · T-113 批量导入向导前端
 
 - 新增通用 `ImportWizard`（上传 → 核对 → 结果三步）及拆分子组件：`import-template-step`、`import-upload-step`（HeroUI Pro `DropZone`）、`import-preview-step`（HeroUI `Table`）、`import-result-step`（`AlertDialog` 撤销确认），组件与样式分目录维护。
