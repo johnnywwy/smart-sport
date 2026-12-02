@@ -15,6 +15,7 @@ import {
 import {
   confirmImport,
   loadImportPreview,
+  loadResultFileUrl,
   undoImport,
   uploadImportFile,
 } from "./import-requests";
@@ -143,6 +144,20 @@ export function useImportWizard({
     }
   };
 
+  const onDownloadFailures = async () => {
+    if (!result?.resultFileId) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const file = await loadResultFileUrl(schoolId, result.resultFileId);
+      window.location.assign(file.url);
+    } catch (cause) {
+      setError(errorMessage(cause, "失败行文件获取失败，请重试。"));
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return {
     meta,
     step,
@@ -158,6 +173,7 @@ export function useImportWizard({
     onConfirm: () => void onConfirm(),
     onBack,
     onUndo: () => void onUndo(),
+    onDownloadFailures: () => void onDownloadFailures(),
     onRestart,
     onExit,
   };

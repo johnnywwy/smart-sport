@@ -20,6 +20,14 @@
   color: var(--color-text-muted);
 }
 
+.import-result-summary .import-result-failed {
+  color: var(--danger, #dc2626);
+}
+
+.import-result-download {
+  margin-right: auto;
+}
+
 .import-result-actions {
   display: flex;
   align-items: center;

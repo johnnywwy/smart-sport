@@ -14,6 +14,7 @@ export function ImportResultStep({
   busy,
   error,
   onUndo,
+  onDownloadFailures,
   onRestart,
   onExit,
 }: {
@@ -23,6 +24,7 @@ export function ImportResultStep({
   busy: boolean;
   error: string | null;
   onUndo: () => void;
+  onDownloadFailures: () => void;
   onRestart: () => void;
   onExit: () => void;
 }) {
@@ -35,6 +37,11 @@ export function ImportResultStep({
           批次编号已生成，可在 24
           小时内撤销本批新增的记录。更新过的已有记录不会回退。
         </p>
+        {result.failedCount > 0 && result.resultFileId && (
+          <p className="import-result-failed">
+            {`本批 ${result.failedCount} 行未能写入，可下载失败行文件修改后重新上传。`}
+          </p>
+        )}
       </div>
       {undoResult ? (
         <div className="import-result-undone" role="status">
@@ -103,6 +110,16 @@ export function ImportResultStep({
         </p>
       )}
       <div className="import-step-actions">
+        {result.failedCount > 0 && result.resultFileId && (
+          <Button
+            className="import-result-download"
+            variant="secondary"
+            isDisabled={busy}
+            onPress={onDownloadFailures}
+          >
+            下载失败行
+          </Button>
+        )}
         <Button variant="secondary" isDisabled={busy} onPress={onRestart}>
           {busy && <Spinner size="sm" />}
           继续导入其他文件

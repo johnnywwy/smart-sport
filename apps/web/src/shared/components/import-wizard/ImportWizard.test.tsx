@@ -14,6 +14,7 @@ const handlers = {
   onConfirm: () => {},
   onBack: () => {},
   onUndo: () => {},
+  onDownloadFailures: () => {},
   onRestart: () => {},
   onExit: () => {},
 };
@@ -46,6 +47,8 @@ const preview: ImportPreview = {
 const result: ImportMutationResult = {
   id: "01900000-0000-7000-8000-000000000123",
   version: 0,
+  failedCount: 0,
+  resultFileId: null,
 };
 
 it("上传步骤展示模板必填列与上传动作", () => {
@@ -68,4 +71,21 @@ it("核对步骤展示总计与确认行数，结果步骤提供撤销入口", (
   );
   expect(resultHtml).toContain("撤销本批");
   expect(resultHtml).toContain("继续导入其他文件");
+  expect(resultHtml).not.toContain("下载失败行");
+});
+
+it("存在失败行时结果步骤提供失败行文件下载", () => {
+  const html = renderToStaticMarkup(
+    <ImportWizard
+      {...base}
+      step="result"
+      result={{
+        ...result,
+        failedCount: 2,
+        resultFileId: "01900000-0000-7000-8000-000000000456",
+      }}
+    />,
+  );
+  expect(html).toContain("本批 2 行未能写入");
+  expect(html).toContain("下载失败行");
 });

@@ -33,6 +33,7 @@ export type ImportWizardProps = {
   onConfirm: () => void;
   onBack: () => void;
   onUndo: () => void;
+  onDownloadFailures: () => void;
   onRestart: () => void;
   onExit: () => void;
 };
@@ -53,6 +54,7 @@ export function ImportWizard({
   onConfirm,
   onBack,
   onUndo,
+  onDownloadFailures,
   onRestart,
   onExit,
 }: ImportWizardProps) {
@@ -96,6 +98,7 @@ export function ImportWizard({
             busy={busy}
             error={error}
             onUndo={onUndo}
+            onDownloadFailures={onDownloadFailures}
             onRestart={onRestart}
             onExit={onExit}
           />

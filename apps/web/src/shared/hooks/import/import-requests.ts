@@ -1,4 +1,6 @@
 import {
+  type FileDownload,
+  fileDownloadSchema,
   type ImportCapabilities,
   type ImportConfirm,
   type ImportFeature,
@@ -102,5 +104,18 @@ export function undoImport(
     `${basePath(schoolId)}/${batchId}/undo`,
     importUndoResultSchema,
     { method: "POST", body: input, ...context },
+  );
+}
+
+/** 失败行文件归属确认身份，用文件下载接口换取带附件的签名链接。 */
+export function loadResultFileUrl(
+  schoolId: string,
+  fileId: string,
+  signal?: AbortSignal,
+): Promise<FileDownload> {
+  return apiClient.request(
+    `/api/v1/schools/${schoolId}/files/${fileId}/url`,
+    fileDownloadSchema,
+    { ...(signal ? { signal } : {}), notify: false },
   );
 }
