@@ -1,0 +1,94 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import {
+  exportFeatureSchema,
+  exportOptionsQuerySchema,
+  exportOptionsSchema,
+  exportRequestSchema,
+  exportResultSchema,
+} from "../dist/index.js";
+
+const calendar = {
+  academicYearId: "01900000-0000-7000-8000-000000000004",
+  semesterId: "01900000-0000-7000-8000-000000000005",
+};
+const studentQuery = { ...calendar, page: 1, pageSize: 100 };
+
+test("导出功能白名单固定为当前已接入的四个列表", () => {
+  assert.deepEqual(exportFeatureSchema.options, [
+    "student",
+    "class",
+    "teacher",
+    "teaching-class",
+  ]);
+  assert.throws(() => exportOptionsQuerySchema.parse({ feature: "member" }));
+});
+
+test("导出能力只返回两个独立布尔值", () => {
+  assert.deepEqual(
+    exportOptionsSchema.parse({ canExport: true, canViewSensitive: false }),
+    { canExport: true, canViewSensitive: false },
+  );
+  assert.throws(() => exportOptionsSchema.parse({ canExport: true }));
+});
+
+test("学生导出默认脱敏并复用列表筛选", () => {
+  const request = exportRequestSchema.parse({
+    feature: "student",
+    query: studentQuery,
+  });
+  assert.equal(request.includeSensitive, false);
+  assert.equal(request.feature, "student");
+  assert.throws(() =>
+    exportRequestSchema.parse({
+      feature: "student",
+      includeSensitive: false,
+      query: studentQuery,
+      extra: true,
+    }),
+  );
+});
+
+test("不含敏感动作的功能拒绝 includeSensitive 字段", () => {
+  assert.throws(() =>
+    exportRequestSchema.parse({
+      feature: "class",
+      includeSensitive: true,
+      query: { ...calendar, page: 1, pageSize: 100 },
+    }),
+  );
+  assert.equal(
+    exportRequestSchema.parse({
+      feature: "class",
+      query: { ...calendar, page: 1, pageSize: 100 },
+    }).feature,
+    "class",
+  );
+});
+
+test("导出结果返回任务、文件与真实行数", () => {
+  const parsed = exportResultSchema.parse({
+    task: {
+      id: "01900000-0000-7000-8000-000000000001",
+      no: "RW-0001",
+      type: "export",
+      schoolId: "01900000-0000-7000-8000-000000000002",
+      status: "succeeded",
+      progress: 100,
+      summary: { total: 3, processed: 3, succeeded: 3, failed: 0, skipped: 0 },
+      resultFileId: "01900000-0000-7000-8000-000000000003",
+      error: null,
+      cancelRequestedAt: null,
+      startedAt: "2026-12-02T00:00:00.000Z",
+      finishedAt: "2026-12-02T00:00:01.000Z",
+      createdAt: "2026-12-02T00:00:00.000Z",
+      updatedAt: "2026-12-02T00:00:01.000Z",
+      version: 3,
+      allowedActions: [],
+    },
+    fileId: "01900000-0000-7000-8000-000000000003",
+    rowCount: 3,
+  });
+  assert.equal(parsed.rowCount, 3);
+  assert.equal(parsed.task.type, "export");
+});
