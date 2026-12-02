@@ -1,0 +1,76 @@
+.rollover-confirm {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.rollover-confirm-lead {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--foreground, #111);
+}
+
+.rollover-confirm-options {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 16px;
+  border: 1px solid var(--separator, #e5e5ea);
+  border-radius: 14px;
+  background: var(--surface-secondary, #f7f7f9);
+}
+
+.rollover-confirm-options div {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.rollover-confirm-options dt {
+  font-size: 12px;
+  color: var(--muted, #666);
+}
+
+.rollover-confirm-options dd {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--foreground, #111);
+}
+
+.rollover-confirm-note {
+  padding: 16px;
+  border: 1px solid var(--separator, #e5e5ea);
+  border-radius: 14px;
+  background: var(--surface, #fff);
+}
+
+.rollover-confirm-note h2 {
+  margin: 0 0 8px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.rollover-confirm-note ul {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--muted, #666);
+}
+
+.rollover-confirm-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+@media (max-width: 720px) {
+  .rollover-confirm-options {
+    grid-template-columns: 1fr;
+  }
+}

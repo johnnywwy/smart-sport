@@ -14,6 +14,7 @@ import { AgentGrantsPage } from "../../apps/school/agent-grants";
 import { ClassesPage } from "../../apps/school/classes";
 import { CollegesPage } from "../../apps/school/colleges";
 import { SchoolProfilePage } from "../../apps/school/profiles";
+import { RolloverPage } from "../../apps/school/rollover";
 import { StudentsPage } from "../../apps/school/students";
 import { TeachersPage } from "../../apps/school/teachers";
 import { TeachingClassesPage } from "../../apps/school/teaching-classes";
@@ -264,6 +265,29 @@ export function WorkbenchPage() {
           permissions={schoolPermission}
           renderContent={(school, picker) => (
             <TeachersPage
+              key={`${identity.id}:${school.id}`}
+              identityId={identity.id}
+              schoolId={school.id}
+              schoolPicker={picker}
+            />
+          )}
+        />
+      ) : selected?.key === "rollover" &&
+        module.code === "base" &&
+        (identity.type === "school" || identity.type === "teacher") ? (
+        <RolloverPage
+          key={`${identity.id}:${identity.orgId}`}
+          identityId={identity.id}
+          schoolId={identity.orgId}
+        />
+      ) : selected?.key === "rollover" && module.code === "base" ? (
+        <SchoolWorkspacePage
+          key={`${identity.id}:rollover`}
+          identityId={identity.id}
+          name="学年升级"
+          permissions={schoolPermission}
+          renderContent={(school, picker) => (
+            <RolloverPage
               key={`${identity.id}:${school.id}`}
               identityId={identity.id}
               schoolId={school.id}

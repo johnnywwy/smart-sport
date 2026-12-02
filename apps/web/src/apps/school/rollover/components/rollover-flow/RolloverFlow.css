@@ -1,0 +1,44 @@
+.rollover-flow {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+}
+
+.rollover-flow-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.rollover-flow-heading h1 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.rollover-flow-heading p {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--muted, #666);
+}
+
+.rollover-flow-panel {
+  padding: 20px;
+  border: 1px solid var(--separator, #e5e5ea);
+  border-radius: 16px;
+  background: var(--surface, #fff);
+}
+
+.rollover-flow-footer {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+@media (max-width: 720px) {
+  .rollover-flow-heading {
+    flex-direction: column;
+  }
+}

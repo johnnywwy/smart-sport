@@ -1,0 +1,5 @@
+.rollover-retained-dialog .rollover-retained-loading {
+  margin: 0 0 12px;
+  font-size: 13px;
+  color: var(--muted, #666);
+}

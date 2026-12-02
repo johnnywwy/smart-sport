@@ -1,0 +1,25 @@
+.rollover-undo-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.rollover-undo-hint,
+.rollover-undo-deadline {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--muted, #666);
+}
+
+.rollover-undo-error {
+  margin: 0;
+  font-size: 13px;
+  color: var(--danger, #d92d20);
+}
+
+.rollover-undo-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+}

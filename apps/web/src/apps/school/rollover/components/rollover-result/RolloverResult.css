@@ -1,0 +1,64 @@
+.rollover-result {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+}
+
+.rollover-result-heading h1 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.rollover-result-summary {
+  margin: 6px 0 0;
+  font-size: 14px;
+  color: var(--foreground, #111);
+}
+
+.rollover-result-deadline {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--muted, #666);
+}
+
+.rollover-result-todos {
+  padding: 16px;
+  border: 1px solid var(--separator, #e5e5ea);
+  border-radius: 14px;
+  background: var(--surface, #fff);
+}
+
+.rollover-result-todos h2 {
+  margin: 0 0 8px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.rollover-result-todo-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rollover-result-todo-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--separator, #e5e5ea);
+  font-size: 14px;
+}
+
+.rollover-result-todo-list li:last-child {
+  border-bottom: none;
+}
+
+.rollover-result-actions {
+  display: flex;
+  justify-content: flex-start;
+}
