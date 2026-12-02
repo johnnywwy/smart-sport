@@ -20,6 +20,7 @@ import {
 } from "../../platform/identity-context/index.js";
 import { ScopeService } from "../../platform/scope/index.js";
 import { SubscriptionStateService } from "../../platform/subscription/index.js";
+import { AgentGrantsRepository } from "../agent-grants/index.js";
 
 const schoolViews = appDefinitions
   .filter((app) => app.code === "school")
@@ -37,6 +38,8 @@ export class SchoolAccessService {
     @Inject(ScopeService) private readonly scopes: ScopeService,
     @Inject(SubscriptionStateService)
     private readonly subscriptions: SubscriptionStateService,
+    @Inject(AgentGrantsRepository)
+    private readonly grants: AgentGrantsRepository,
   ) {}
 
   /** 按路由声明的每个动作验证同一学校，不把查看范围与修改权限组合。 */
@@ -106,7 +109,14 @@ export class SchoolAccessService {
       actor.orgId === schoolId
     )
       return;
-    // T-052 的授权未就绪，代理商不能仅凭角色或知道学校ID进入。
+    // 代理商只能进入被授权且授权仍有效的学校，且动作不能超出授权上限。
+    if (actor.identityType === "agent") {
+      const grant = await this.grants.active(actor.orgId, schoolId);
+      if (!grant) throw new ApiException(90004);
+      if (!grant.permissions.includes(permission))
+        throw new ApiException(11101);
+      return;
+    }
     if (!["company", "bureau"].includes(actor.identityType))
       throw new ApiException(90004);
     await this.scopes.requireSchool(actor.identityId, permission, schoolId);

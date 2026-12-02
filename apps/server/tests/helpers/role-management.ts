@@ -201,6 +201,11 @@ import {
 } from "../../src/modules/platform/scope-candidates/index.js";
 import { SchoolAccessService } from "../../src/modules/school/access/index.js";
 import {
+  AgentGrantsController,
+  AgentGrantsRepository,
+  AgentGrantsService,
+} from "../../src/modules/school/agent-grants/index.js";
+import {
   ClassesController,
   ClassesRepository,
   ClassesService,
@@ -288,6 +293,7 @@ export async function roleManagementFixture(
   const module = await Test.createTestingModule({
     imports: [ClsModule.forRoot({ global: true })],
     controllers: [
+      AgentGrantsController,
       CollegesController,
       MajorsController,
       ClassesController,
@@ -402,6 +408,8 @@ export async function roleManagementFixture(
       SchoolAccessService,
       SchoolDataScopeRepository,
       SchoolDataScopeService,
+      AgentGrantsRepository,
+      AgentGrantsService,
       ClassMutationsRepository,
       ClassMutationsService,
       CollegesService,

@@ -396,26 +396,37 @@ it("额外范围不授予缺失动作，无部门和未开放身份给出明确�
     dataScope: null,
     warnings: ["permission_not_granted"],
   });
-  for (const [type, code] of [
-    ["agent", "agent-admin"],
-    ["school", "school-admin"],
-  ] as const) {
-    const target = await f.seed(type, code);
-    expect(
-      await visible(
-        target.identityId,
-        `?orgId=${target.orgId}&permission=school:student:view`,
-      ),
-    ).toMatchObject({
-      supported: false,
-      total: 0,
-      warnings: ["unsupported_identity"],
-    });
+  // 代理商外边界是当前有效授权的学校；没有授权时结果为空但仍然受支持。
+  const agent = await f.seed("agent", "agent-admin");
+  expect(
+    await visible(
+      agent.identityId,
+      `?orgId=${agent.orgId}&permission=school:student:view`,
+    ),
+  ).toMatchObject({
+    supported: true,
+    total: 0,
+    schoolCount: 0,
+    warnings: [],
+  });
+  // 学校身份仍只在守卫里校验本校，范围库不展开。
+  const school = await f.seed("school", "school-admin");
+  expect(
+    await visible(
+      school.identityId,
+      `?orgId=${school.orgId}&permission=school:student:view`,
+    ),
+  ).toMatchObject({
+    supported: false,
+    total: 0,
+    warnings: ["unsupported_identity"],
+  });
+  for (const orgId of [agent.orgId, school.orgId]) {
     expect(
       (
         await f.request("/scope/preview", "POST", {
           mode: "selection",
-          orgId: target.orgId,
+          orgId,
           scopes: [{ type: "region", value: "990000" }],
         })
       ).status,

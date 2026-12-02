@@ -213,6 +213,11 @@ import {
 } from "./modules/platform/subscription/index.js";
 import { SchoolAccessService } from "./modules/school/access/index.js";
 import {
+  AgentGrantsController,
+  AgentGrantsRepository,
+  AgentGrantsService,
+} from "./modules/school/agent-grants/index.js";
+import {
   ClassesController,
   ClassesRepository,
   ClassesService,
@@ -299,6 +304,7 @@ const databaseConfig = loadDatabaseConfig();
     }),
   ],
   controllers: [
+    AgentGrantsController,
     CollegesController,
     MajorsController,
     ClassesController,
@@ -338,6 +344,8 @@ const databaseConfig = loadDatabaseConfig();
     ScopeQueryController,
   ],
   providers: [
+    AgentGrantsRepository,
+    AgentGrantsService,
     OnboardingAdministratorService,
     OnboardingRepository,
     OnboardingService,

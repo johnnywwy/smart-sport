@@ -4,6 +4,7 @@ import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { alias } from "drizzle-orm/pg-core";
 import { DRIZZLE } from "../../../database/registry.js";
 import {
+  agentSchoolGrants,
   departmentScopes,
   departments,
   identityScopes,
@@ -81,6 +82,31 @@ export class ScopeRepository {
       })
       .from(identityScopes)
       .where(eq(identityScopes.identityId, identityId));
+  }
+  /** 代理商的有效授权学校：未撤销、在有效期内，且学校启用、区划启用。 */
+  agentSchools(agentId: string) {
+    return this.db
+      .select({ id: organizations.id })
+      .from(agentSchoolGrants)
+      .innerJoin(
+        organizations,
+        eq(organizations.id, agentSchoolGrants.schoolId),
+      )
+      .innerJoin(regions, eq(regions.code, organizations.regionCode))
+      .where(
+        and(
+          eq(agentSchoolGrants.agentId, agentId),
+          isNull(agentSchoolGrants.revokedAt),
+          isNull(agentSchoolGrants.deletedAt),
+          sql`${agentSchoolGrants.validFrom} <= now()`,
+          sql`${agentSchoolGrants.validTo} > now()`,
+          eq(organizations.type, "school"),
+          eq(organizations.status, 1),
+          isNull(organizations.deletedAt),
+          eq(regions.status, 1),
+        ),
+      )
+      .orderBy(organizations.id);
   }
   schools(
     boundary: string | undefined,

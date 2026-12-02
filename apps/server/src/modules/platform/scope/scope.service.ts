@@ -140,9 +140,11 @@ export class ScopeService {
     personal?: RawSelection[],
   ): Promise<{ scope: VisibleScope; summary: ScopePreview }> {
     const org = await this.repository.organization(context.orgId);
+    const isAgent = context.identityType === "agent";
     const supported =
       (context.identityType === "company" ||
-        context.identityType === "bureau") &&
+        context.identityType === "bureau" ||
+        isAgent) &&
       org?.type === context.identityType;
     const summary: ScopePreview = {
       schoolCount: 0,
@@ -161,7 +163,10 @@ export class ScopeService {
       (!boundary || org?.regionStatus !== 1)
     )
       return { scope: empty(), summary };
-    const outer = await this.repository.schools(boundary);
+    // 代理商的外边界是当前有效授权的学校；公司/教育局仍按组织与区划展开。
+    const outer = isAgent
+      ? await this.repository.agentSchools(context.orgId)
+      : await this.repository.schools(boundary);
     const department = context.departmentId
       ? await this.repository.department(context.orgId, context.departmentId)
       : undefined;
@@ -191,13 +196,21 @@ export class ScopeService {
           identity:
             context.identityType === "company"
               ? { type: "company", boundary: { kind: "all-schools" } }
-              : {
-                  type: "bureau",
-                  boundary: {
-                    kind: "schools",
-                    schoolIds: outer.map((s) => s.id),
+              : isAgent
+                ? {
+                    type: "agent",
+                    boundary: {
+                      kind: "schools",
+                      schoolIds: outer.map((s) => s.id),
+                    },
+                  }
+                : {
+                    type: "bureau",
+                    boundary: {
+                      kind: "schools",
+                      schoolIds: outer.map((s) => s.id),
+                    },
                   },
-                },
           option,
           hasDepartment: Boolean(department),
           department: [],
