@@ -10,6 +10,7 @@ import {
   ScopeWorkspace,
 } from "../../apps/organization/scopes";
 import { OnboardingPage } from "../../apps/platform/onboarding";
+import { AgentGrantsPage } from "../../apps/school/agent-grants";
 import { ClassesPage } from "../../apps/school/classes";
 import { CollegesPage } from "../../apps/school/colleges";
 import { SchoolProfilePage } from "../../apps/school/profiles";
@@ -286,6 +287,29 @@ export function WorkbenchPage() {
           permissions={schoolPermission}
           renderContent={(school, picker) => (
             <TransfersPage
+              key={`${identity.id}:${school.id}`}
+              identityId={identity.id}
+              schoolId={school.id}
+              schoolPicker={picker}
+            />
+          )}
+        />
+      ) : selected?.key === "agent-grants" &&
+        module.code === "base" &&
+        (identity.type === "school" || identity.type === "teacher") ? (
+        <AgentGrantsPage
+          key={`${identity.id}:${identity.orgId}`}
+          identityId={identity.id}
+          schoolId={identity.orgId}
+        />
+      ) : selected?.key === "agent-grants" && module.code === "base" ? (
+        <SchoolWorkspacePage
+          key={`${identity.id}:agent-grants`}
+          identityId={identity.id}
+          name="代理商授权"
+          permissions={schoolPermission}
+          renderContent={(school, picker) => (
+            <AgentGrantsPage
               key={`${identity.id}:${school.id}`}
               identityId={identity.id}
               schoolId={school.id}
