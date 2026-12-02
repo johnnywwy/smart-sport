@@ -65,6 +65,7 @@ export const transferErrors = {
   20201: { status: 409, message: "该学生在其他学校在读，需发起转学" },
   20202: { status: 409, message: "转学申请已存在" },
   20203: { status: 409, message: "转学申请已处理" },
+  20204: { status: 409, message: "该学生不在其他学校在读，无需发起转学" },
 } as const;
 
 export const importErrors = {
