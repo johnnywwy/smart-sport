@@ -1,5 +1,14 @@
 # 地基 M1 进度记录
 
+## 2026-12-03 · T-118 站内消息与邮件通道
+
+- 新增 `public.notifications` 与 `public.email_messages`（迁移 `0048`）：消息按 `user_id + client` 收发、`identity_id` 可空，非读部分索引；待发邮件带去重键，`status='failed'` 的记录不占用唯一键，配置补齐后可用同一键重新登记。
+- 新增身份级接口 `GET /notifications`（分页、`unread` 过滤、独立未读数）、`POST /notifications/:id/read`、`POST /notifications/read-all`：只读本人账号当前客户端可见消息，重复标记已读不递增版本，一键已读返回实际条数。
+- `NotificationsService.emit/email` 供业务模块在同一事务登记消息与待发邮件并追加 outbox 事件 `message.email.requested`；投递主题白名单迁移 `0005`。任务到达终态时在同一事务给归属身份写一条站内消息，取消不通知。
+- worker 新增 `EmailDeliveryWorker` 消费 `message.email.requested`：加锁后发信并标记终态；未配置 SMTP 时标记 `mail_not_configured` 并输出安全告警，不记录收件地址。邮件通道为可选 `MAIL_` 环境变量。
+- 前端顶栏在任务入口旁新增消息按钮与未读角标，弹窗查看、标记已读与一键已读；请求集中在 `shared/hooks/notifications`，组件与样式在 `message-center` 目录。
+- 验证：契约 121 项、服务端单元 22 文件 89 项、站内消息集成 3 项与任务完成通知集成、Web 68 文件 357 项与生产构建、全仓类型检查、依赖检查与 HeroUI 约束通过；未部署生产。到期提醒与找回密码的邮件消费仍随后续任务。
+
 ## 2026-12-02 · T-056 隔离测试套件
 
 - 新增 `apps/server/tests/integration/isolation.test.ts`，用真实 PostgreSQL／Redis 与一次性学校库覆盖五类隔离：跨校（租户库不串行、接口访问外校 404）、跨部门（本部门只按负责年级过滤，同级但无负责范围为空的部门看不到任何行）、教师班级（只看到自己任教的行政班与其学生，撤销任课立即失效）、代理商撤销（授权期间可见，收回后下一次请求 404）、学生本人（学生／家长范围固定为本人或孩子，额外学校范围不能放宽）。

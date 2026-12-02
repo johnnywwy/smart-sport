@@ -161,6 +161,14 @@
 - 接口：`GET /notifications?unread`、`POST /notifications/:id/read`、`POST /notifications/read-all`。
 - 邮件作为第二通道（到期提醒、找回密码）。
 
+### T-118 实施约定（2026-12-03）
+
+- `public.notifications` 按 `user_id + client` 归属，`identity_id` 为空表示账号级消息、对当前账号的所有身份可见；定向消息只对指定身份可见。列表接口只读本人账号当前客户端可见消息，没有跨账号或跨客户端代查入口，`unread` 只过滤列表、不改变返回的未读数。
+- 重复标记已读返回当前行，不递增版本、不重复写审计；一键已读返回实际影响的条数，前端据此刷新角标。
+- `NotificationsService.emit/email` 必须传入业务事务：消息与业务写入同事务；邮件只登记待发件并与业务同事务追加 `message.email.requested`，真正发送由 worker 完成。`dedupe_key` 让可重算的提醒天然幂等，`status='failed'` 的记录不占用唯一键，配置补齐后可用同一键重新登记。
+- 任务到达终态（成功、部分成功、失败）时在同一事务给归属身份写一条任务消息，取消不通知。
+- 邮件通道为可选 `MAIL_*` 配置：未配置时发件标记 `mail_not_configured` 并保留安全告警，不把收件地址或正文写入日志。到期提醒与找回密码的邮件消费随各自任务接入。
+
 ## 9. outbox
 
 **outbox_events**：id（UUID v7，天然有序）、topic、school_id、payload、status、attempts、next_retry_at、published_at。
