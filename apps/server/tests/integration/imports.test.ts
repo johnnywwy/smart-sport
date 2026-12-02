@@ -116,6 +116,23 @@ async function upload(token: string, schoolId: string, filename = "学生.xlsx")
   return uploadBuffer(token, schoolId, workbook(), filename);
 }
 
+function studentWorkbookWithUnknownClass() {
+  const sheet = XLSX.utils.json_to_sheet([
+    {
+      学号: "S-901",
+      姓名: "缺班学生",
+      性别: "男",
+      出生日期: "2012-05-06",
+      证件类型: "居民身份证",
+      证件号: "310101201205060033",
+      班级显示名: "不存在的一年级(9)班",
+    },
+  ]);
+  const book = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(book, sheet, "学生");
+  return XLSX.write(book, { type: "buffer", bookType: "xlsx" }) as Buffer;
+}
+
 function teachingClassWorkbook() {
   const sheet = XLSX.utils.json_to_sheet([
     { 教学班名称: "篮球选修班", 运动项目: "basketball" },
@@ -296,6 +313,38 @@ it("导入能力按feature精确返回，缺权限时整体拒绝", async () => 
       )
     ).status,
   ).toBe(403);
+});
+
+it("有失败行时返回可下载的失败行文件", async () => {
+  const school = await f.seed("school", "school-admin");
+  await provisionSchool(f, school.orgId);
+  const term = await seedCalendar(f, 2031);
+  const file = await uploadBuffer(
+    school.token,
+    school.orgId,
+    studentWorkbookWithUnknownClass(),
+    "缺班学生.xlsx",
+  );
+  const confirm = await f.request(
+    `/schools/${school.orgId}/imports/confirm`,
+    "POST",
+    { feature: "student", fileId: file.id, ...term, version: 0 },
+    school.token,
+  );
+  const confirmBody = await confirm.json();
+  expect(confirm.status, JSON.stringify(confirmBody)).toBe(201);
+  const batch = successResponseSchema(importMutationResultSchema).parse(
+    confirmBody,
+  ).data;
+  expect(batch.failedCount).toBe(1);
+  expect(batch.resultFileId).not.toBeNull();
+  const download = await f.request(
+    `/schools/${school.orgId}/files/${batch.resultFileId}/url`,
+    "GET",
+    undefined,
+    school.token,
+  );
+  expect(download.status).toBe(200);
 });
 
 it("教学班导入确认写入真实数据并可撤销本批新增", async () => {

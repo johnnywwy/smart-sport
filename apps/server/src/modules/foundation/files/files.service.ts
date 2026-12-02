@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { Inject, Injectable, Logger } from "@nestjs/common";
 import { fileDownloadSchema, storedFileSchema } from "@smart-sport/contracts";
 import { v7 } from "uuid";
@@ -71,6 +72,73 @@ export class FilesService {
         expiresAt: row.expiresAt.toISOString(),
         allowedActions: [],
       });
+    } catch (error) {
+      if (created) {
+        try {
+          await this.repository.abandon(id, context.identityId);
+        } catch {
+          this.logger.error("失败文件元数据待对账清理");
+        }
+      }
+      try {
+        await this.storage.remove(objectKey);
+      } catch {
+        this.logger.error("失败文件对象待对账清理");
+      }
+      throw error;
+    }
+  }
+  /**
+   * 保存服务端生成的结果文件（如导入失败行文件）。与上传使用同一套归属与
+   * 补偿逻辑，但不重复做 Excel 结构校验——调用方负责保证内容是合法工作簿。
+   */
+  async storeGenerated(
+    actor: IdentityContext,
+    schoolId: string,
+    input: { filename: string; contentType: string; buffer: Buffer },
+  ) {
+    const { context, revision } = await this.access.snapshot(actor, schoolId);
+    const now = new Date();
+    const id = v7();
+    const [year, month] = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Shanghai",
+      year: "numeric",
+      month: "2-digit",
+    })
+      .format(now)
+      .split("-");
+    const objectKey = `${schoolId.toLowerCase()}/${year}/${month}/${id}`;
+    const sha256 = createHash("sha256").update(input.buffer).digest("hex");
+    await this.access.current(revision);
+    let created = false;
+    try {
+      await this.storage.put(
+        objectKey,
+        input.buffer,
+        input.contentType,
+        sha256,
+      );
+      await this.access.current(revision);
+      const row = await this.repository.create({
+        id,
+        objectKey,
+        filename: input.filename,
+        contentType: input.contentType,
+        size: input.buffer.length,
+        sha256,
+        identityId: context.identityId,
+        orgId: context.orgId,
+        schoolId: schoolId.toLowerCase(),
+        purpose: "import",
+        createdAt: now,
+        updatedAt: now,
+        createdBy: context.identityId,
+        updatedBy: context.identityId,
+        expiresAt: new Date(now.getTime() + 86_400_000),
+      });
+      created = true;
+      await this.access.current(revision);
+      return row;
     } catch (error) {
       if (created) {
         try {

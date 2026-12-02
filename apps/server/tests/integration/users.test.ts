@@ -101,6 +101,7 @@ describe("用户表 PostgreSQL 18.6 迁移与约束", () => {
       "0039_create_student_index.sql",
       "0040_create_import_batches.sql",
       "0041_import_batch_calendar.sql",
+      "0042_import_batch_result_file.sql",
     ]);
     expect(await migratePublic(pool)).toEqual([]);
   });

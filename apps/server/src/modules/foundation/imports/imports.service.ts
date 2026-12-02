@@ -19,9 +19,17 @@ import {
 import { StudentMutationsService } from "../../school/students/index.js";
 import { TeacherMutationsService } from "../../school/teachers/index.js";
 import { TeachingClassMutationsService } from "../../school/teaching-classes/index.js";
-import { FileAccessService, FilesRepository } from "../files/index.js";
+import {
+  FileAccessService,
+  FilesRepository,
+  FilesService,
+} from "../files/index.js";
 import { NumbersService } from "../numbers/index.js";
 import { parseImportWorkbook } from "./excel-import.js";
+import {
+  buildFailureWorkbook,
+  type ImportFailure,
+} from "./import-failure-file.js";
 import { importPermissionFor } from "./import-features.js";
 import { ImportsRepository } from "./imports.repository.js";
 
@@ -30,6 +38,7 @@ export class ImportsService {
   constructor(
     @Inject(FileAccessService) private readonly access: FileAccessService,
     @Inject(FilesRepository) private readonly files: FilesRepository,
+    @Inject(FilesService) private readonly storedFiles: FilesService,
     @Inject(ObjectStorage) private readonly storage: ObjectStorage,
     @Inject(ImportsRepository) private readonly batches: ImportsRepository,
     @Inject(NumbersService) private readonly numbers: NumbersService,
@@ -110,6 +119,7 @@ export class ImportsService {
       });
     const createdIds: string[] = [];
     const createdIdentities: string[] = [];
+    const failures: ImportFailure[] = [];
     let skippedCount = preview.invalid + preview.duplicate;
     if (feature !== "teacher" && (!input.academicYearId || !input.semesterId))
       throw new ApiException(90001, {
@@ -214,10 +224,29 @@ export class ImportsService {
           createdIdentities.push(result.memberId);
         }
         createdIds.push(resultId);
-      } catch {
+      } catch (error) {
         skippedCount += 1;
+        failures.push({
+          row: row.row,
+          values,
+          reason:
+            error instanceof ApiException
+              ? error.message
+              : "写入失败，请检查该行数据",
+        });
       }
     }
+    const resultFileId =
+      failures.length > 0
+        ? (
+            await this.storedFiles.storeGenerated(actor, schoolId, {
+              filename: `${feature}-失败行-${preview.filename.replace(/\.[^.]+$/, "")}.xlsx`,
+              contentType:
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+              buffer: buildFailureWorkbook(preview.rows, failures),
+            })
+          ).id
+        : null;
     return this.batches.transaction(async (tx) => {
       const now = new Date();
       const row = await this.batches.create(
@@ -237,6 +266,7 @@ export class ImportsService {
           createdCount: createdIds.length,
           updatedCount: 0,
           skippedCount,
+          resultFileId,
           createdIds:
             feature === "student"
               ? { students: createdIds }
@@ -256,7 +286,12 @@ export class ImportsService {
         },
         tx,
       );
-      return { id: row.id, version: row.version };
+      return {
+        id: row.id,
+        version: row.version,
+        failedCount: skippedCount,
+        resultFileId,
+      };
     });
   }
 }

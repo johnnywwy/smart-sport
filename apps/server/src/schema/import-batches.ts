@@ -28,6 +28,7 @@ export const importBatches = pgTable("import_batches", {
     .$type<Record<string, string[]>>()
     .notNull()
     .default({}),
+  resultFileId: uuid("result_file_id"),
   expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
   confirmedBy: uuid("confirmed_by"),
   confirmedAt: timestamp("confirmed_at", { withTimezone: true }),
