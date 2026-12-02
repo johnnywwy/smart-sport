@@ -3,6 +3,7 @@ import { Sidebar } from "@heroui-pro/react/sidebar";
 import type { IdentitySummary } from "@smart-sport/contracts";
 import { useNavigate } from "react-router";
 import { useSignOut } from "../../../../pages/login/hooks/use-sign-out";
+import { TaskCenter } from "../../../../shared/components/task-center/TaskCenter";
 import {
   AcademicSwitcher,
   type AcademicSwitcherProps,
@@ -47,6 +48,7 @@ export function ModuleHeader({
         <strong>{pageName}</strong>
       </div>
       <div className="module-header-actions">
+        <TaskCenter identityId={identity.id} />
         <AcademicSwitcher key={identity.id} {...academic} />
         <IdentitySwitcher identity={identity} />
         <Dropdown>
