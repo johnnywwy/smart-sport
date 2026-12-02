@@ -1,7 +1,10 @@
 import { Button, Spinner } from "@heroui/react";
 import type { ClassCalendarQuery, Student } from "@smart-sport/contracts";
 import { type ReactNode, useState } from "react";
+import { ExportDialog } from "../../../../shared/components/export-dialog/ExportDialog";
 import { ImportWizard } from "../../../../shared/components/import-wizard/ImportWizard";
+import { useExportCapabilities } from "../../../../shared/hooks/export/use-export-capability";
+import { useExportDownload } from "../../../../shared/hooks/export/use-export-download";
 import { useImportWizard } from "../../../../shared/hooks/import/use-import-wizard";
 import { useAcademicSelection } from "../../../../shared/hooks/use-academic-selection";
 import { StudentDetailDialog } from "../components/student-detail/StudentDetailDialog";
@@ -10,6 +13,7 @@ import { StudentList } from "../components/student-list/StudentList";
 import {
   initialStudentQuery,
   type StudentScope,
+  studentExportRequest,
 } from "../hooks/student-requests";
 import { useStudentMutations } from "../hooks/use-student-mutations";
 import { useStudents } from "../hooks/use-students";
@@ -102,6 +106,16 @@ function StudentWorkspace({
   const [importing, setImporting] = useState(false);
   const data = useStudents(scope, query);
   const mutations = useStudentMutations(scope);
+  const exportCaps = useExportCapabilities(
+    scope.identityId,
+    scope.schoolId,
+    "student",
+  );
+  const exporter = useExportDownload({
+    schoolId: scope.schoolId,
+    request: (includeSensitive) =>
+      studentExportRequest(scope, query, includeSensitive),
+  });
   const page = data.list.data ?? {
     items: [],
     total: 0,
@@ -146,11 +160,23 @@ function StudentWorkspace({
         }}
         canCreate={data.capabilities.data?.canCreate ?? false}
         canImport={data.capabilities.data?.canImport ?? false}
+        canExport={exportCaps.canExport}
         classOptions={data.classes.data ?? []}
         teachingClassOptions={data.teachingClasses.data ?? []}
         onOpen={setTarget}
         onImport={() => setImporting(true)}
+        onExport={() => exporter.setOpen(true)}
         onInspect={setInspectTarget}
+      />
+      <ExportDialog
+        open={exporter.open}
+        label="学生"
+        canViewSensitive={exportCaps.canViewSensitive}
+        includeSensitive={exporter.includeSensitive}
+        busy={exporter.busy}
+        onIncludeSensitiveChange={exporter.setIncludeSensitive}
+        onOpenChange={exporter.setOpen}
+        onConfirm={() => void exporter.requestExport()}
       />
       {target && (
         <StudentForm

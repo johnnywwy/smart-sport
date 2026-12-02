@@ -18,8 +18,10 @@ export function ClassList({
   isUniversity = false,
   canCreate = false,
   canImport = false,
+  canExport = false,
   onCreate = () => {},
   onImport = () => {},
+  onExport = () => {},
   ...table
 }: Omit<DataTableProps<AdministrativeClass>, "config"> & {
   onOpen: (target: ClassTarget) => void;
@@ -28,8 +30,10 @@ export function ClassList({
   isUniversity?: boolean;
   canCreate?: boolean;
   canImport?: boolean;
+  canExport?: boolean;
   onCreate?: () => void;
   onImport?: () => void;
+  onExport?: () => void;
 }) {
   return (
     <div className="class-list">
@@ -57,6 +61,7 @@ export function ClassList({
           permissions: [
             ...(canCreate ? ["school:class:create" as const] : []),
             ...(canImport ? ["school:class:import" as const] : []),
+            ...(canExport ? ["school:class:export" as const] : []),
           ],
           actions: [
             ...(canImport
@@ -66,6 +71,16 @@ export function ClassList({
                     label: "导入",
                     permission: "school:class:import" as const,
                     onPress: onImport,
+                  },
+                ]
+              : []),
+            ...(canExport
+              ? [
+                  {
+                    id: "export" as const,
+                    label: "导出",
+                    permission: "school:class:export" as const,
+                    onPress: onExport,
                   },
                 ]
               : []),

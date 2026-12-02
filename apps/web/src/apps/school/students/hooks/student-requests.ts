@@ -6,6 +6,7 @@ import {
   createStudentSchema,
   type DeleteStudent,
   deleteStudentSchema,
+  type ExportRequest,
   type StudentCheckInput,
   studentCapabilitiesSchema,
   studentCheckInputSchema,
@@ -57,17 +58,7 @@ function queryString(values: Record<string, string | number | undefined>) {
 }
 
 export function studentsOptions(scope: StudentScope, query: TableQuery) {
-  const input = studentListQuerySchema.parse({
-    ...scope.period,
-    page: query.page,
-    pageSize: query.pageSize,
-    keyword: query.keyword.trim() || undefined,
-    ...(query.filters.status ? { status: query.filters.status } : {}),
-    ...(query.filters.classId ? { classId: query.filters.classId } : {}),
-    ...(query.filters.teachingClassId
-      ? { teachingClassId: query.filters.teachingClassId }
-      : {}),
-  });
+  const input = studentListInput(scope, query);
   return queryOptions({
     ...defaults,
     queryKey: [...studentKey(scope), "list", input],
@@ -78,6 +69,33 @@ export function studentsOptions(scope: StudentScope, query: TableQuery) {
         { signal, notify: false },
       ),
   });
+}
+
+/** 导出复用列表筛选，页面只需提供当前查询条件与是否包含明文敏感信息。 */
+function studentListInput(scope: StudentScope, query: TableQuery) {
+  return studentListQuerySchema.parse({
+    ...scope.period,
+    page: query.page,
+    pageSize: query.pageSize,
+    keyword: query.keyword.trim() || undefined,
+    ...(query.filters.status ? { status: query.filters.status } : {}),
+    ...(query.filters.classId ? { classId: query.filters.classId } : {}),
+    ...(query.filters.teachingClassId
+      ? { teachingClassId: query.filters.teachingClassId }
+      : {}),
+  });
+}
+
+export function studentExportRequest(
+  scope: StudentScope,
+  query: TableQuery,
+  includeSensitive: boolean,
+): ExportRequest {
+  return {
+    feature: "student",
+    includeSensitive,
+    query: studentListInput(scope, query),
+  };
 }
 
 export function studentCapabilitiesOptions(scope: StudentScope) {

@@ -14,6 +14,7 @@ import {
   createTeacherSchema,
   type DeleteTeacher,
   deleteTeacherSchema,
+  type ExportRequest,
   teacherListQuerySchema,
   teacherListSchema,
   teacherMutationResultSchema,
@@ -41,12 +42,7 @@ const params = (input: Record<string, unknown>) =>
     Object.entries(input).map(([key, value]) => [key, String(value)]),
   );
 export const teachersOptions = (scope: TeacherScope, query: TableQuery) => {
-  const input = teacherListQuerySchema.parse({
-    ...scope.period,
-    page: query.page,
-    pageSize: query.pageSize,
-    keyword: query.keyword || undefined,
-  });
+  const input = teacherListInput(scope, query);
   return queryOptions({
     ...defaults,
     queryKey: [...teacherKey(scope), "list", "teachers", input],
@@ -58,6 +54,28 @@ export const teachersOptions = (scope: TeacherScope, query: TableQuery) => {
       ),
   });
 };
+
+function teacherListInput(scope: TeacherScope, query: TableQuery) {
+  return teacherListQuerySchema.parse({
+    ...scope.period,
+    page: query.page,
+    pageSize: query.pageSize,
+    keyword: query.keyword || undefined,
+  });
+}
+
+/** 导出复用教师列表筛选，页面只需提供当前查询条件与是否包含明文手机号。 */
+export function teacherExportRequest(
+  scope: TeacherScope,
+  query: TableQuery,
+  includeSensitive: boolean,
+): ExportRequest {
+  return {
+    feature: "teacher",
+    includeSensitive,
+    query: teacherListInput(scope, query),
+  };
+}
 export const assignmentsOptions = (scope: TeacherScope, query: TableQuery) => {
   const input = assignmentListQuerySchema.parse({
     ...scope.period,

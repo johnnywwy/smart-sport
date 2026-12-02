@@ -11,6 +11,7 @@ import {
   classWorkspaceOptionsSchema,
   createClassSchema,
   deleteClassSchema,
+  type ExportRequest,
   type UpdateClass,
   updateClassSchema,
 } from "@smart-sport/contracts";
@@ -32,15 +33,7 @@ function path(scope: ClassScope, id?: string) {
 }
 const defaults = { retry: false, staleTime: 0, refetchOnWindowFocus: true };
 export const classesOptions = (scope: ClassScope, query: TableQuery) => {
-  const input = classWorkspaceListQuerySchema.parse({
-    ...scope.period,
-    page: query.page,
-    pageSize: query.pageSize,
-    keyword: query.keyword,
-    ...(query.filters.grade ? { grade: query.filters.grade } : {}),
-    ...(query.filters.collegeId ? { collegeId: query.filters.collegeId } : {}),
-    ...(query.filters.majorId ? { majorId: query.filters.majorId } : {}),
-  });
+  const input = classListInput(scope, query);
   return queryOptions({
     ...defaults,
     queryKey: [...classKey(scope), "list", input],
@@ -52,6 +45,26 @@ export const classesOptions = (scope: ClassScope, query: TableQuery) => {
       ),
   });
 };
+
+function classListInput(scope: ClassScope, query: TableQuery) {
+  return classWorkspaceListQuerySchema.parse({
+    ...scope.period,
+    page: query.page,
+    pageSize: query.pageSize,
+    keyword: query.keyword,
+    ...(query.filters.grade ? { grade: query.filters.grade } : {}),
+    ...(query.filters.collegeId ? { collegeId: query.filters.collegeId } : {}),
+    ...(query.filters.majorId ? { majorId: query.filters.majorId } : {}),
+  });
+}
+
+/** 导出复用班级列表筛选，行政班不含敏感字段。 */
+export function classExportRequest(
+  scope: ClassScope,
+  query: TableQuery,
+): ExportRequest {
+  return { feature: "class", query: classListInput(scope, query) };
+}
 export const classOptions = (scope: ClassScope, id: string) =>
   queryOptions({
     ...defaults,

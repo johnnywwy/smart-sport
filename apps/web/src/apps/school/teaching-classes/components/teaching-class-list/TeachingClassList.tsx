@@ -10,16 +10,20 @@ import "./TeachingClassList.css";
 export function TeachingClassList({
   canCreate,
   canImport,
+  canExport,
   onOpen,
   onManageStudents,
   onImport,
+  onExport,
   ...table
 }: Omit<DataTableProps<TeachingClass>, "config"> & {
   canCreate: boolean;
   canImport: boolean;
+  canExport: boolean;
   onOpen: (target: TeachingClassTarget) => void;
   onManageStudents: (row: TeachingClass) => void;
   onImport: () => void;
+  onExport: () => void;
 }) {
   return (
     <div className="teaching-class-list">
@@ -33,6 +37,7 @@ export function TeachingClassList({
           permissions: [
             ...(canCreate ? ["school:teaching-class:create" as const] : []),
             ...(canImport ? ["school:teaching-class:import" as const] : []),
+            ...(canExport ? ["school:teaching-class:export" as const] : []),
           ],
           filters: [
             {
@@ -52,6 +57,16 @@ export function TeachingClassList({
                     label: "导入",
                     permission: "school:teaching-class:import" as const,
                     onPress: onImport,
+                  },
+                ]
+              : []),
+            ...(canExport
+              ? [
+                  {
+                    id: "export" as const,
+                    label: "导出",
+                    permission: "school:teaching-class:export" as const,
+                    onPress: onExport,
                   },
                 ]
               : []),

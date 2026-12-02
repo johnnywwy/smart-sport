@@ -1,10 +1,14 @@
 import { Button } from "@heroui/react";
 import type { ClassCalendarQuery } from "@smart-sport/contracts";
 import { type ReactNode, useEffect, useState } from "react";
+import { ExportDialog } from "../../../../../shared/components/export-dialog/ExportDialog";
 import { ImportWizard } from "../../../../../shared/components/import-wizard/ImportWizard";
+import { useExportCapabilities } from "../../../../../shared/hooks/export/use-export-capability";
+import { useExportDownload } from "../../../../../shared/hooks/export/use-export-download";
 import { useImportCapability } from "../../../../../shared/hooks/import/use-import-capability";
 import { useImportWizard } from "../../../../../shared/hooks/import/use-import-wizard";
 import { initialClassQuery } from "../../class-state";
+import { classExportRequest } from "../../hooks/class-requests";
 import { useClasses } from "../../hooks/use-classes";
 import { ClassList, type ClassTarget } from "../class-list/ClassList";
 import { ClassRecord } from "../class-record/ClassRecord";
@@ -49,6 +53,11 @@ export function ClassWorkspace({
   const scope = { identityId, schoolId, period };
   const data = useClasses(scope, query);
   const canImport = useImportCapability(identityId, schoolId, "class");
+  const exportCaps = useExportCapabilities(identityId, schoolId, "class");
+  const exporter = useExportDownload({
+    schoolId,
+    request: () => classExportRequest(scope, query),
+  });
   useEffect(() => {
     if (!data.items.isSuccess) return;
     const last = Math.max(1, Math.ceil(data.items.data.total / query.pageSize));
@@ -90,17 +99,27 @@ export function ClassWorkspace({
         structure={data.candidates.isSuccess ? data.candidates.data : undefined}
         canCreate={data.candidates.isSuccess && data.candidates.data.canCreate}
         canImport={canImport}
+        canExport={exportCaps.canExport}
         onCreate={() => setCreating(true)}
         onImport={() => setImporting(true)}
+        onExport={() => exporter.setOpen(true)}
         status={{
           loading: data.items.isPending,
           error: data.items.isError,
           onRetry: () => void data.items.refetch(),
         }}
       />
-      <p className="classes-note">
-        当前展示行政班；教学班、任课调整及导入导出暂未开放。
-      </p>
+      <p className="classes-note">当前展示行政班；教学班与任课调整暂未开放。</p>
+      <ExportDialog
+        open={exporter.open}
+        label="行政班"
+        canViewSensitive={false}
+        includeSensitive={false}
+        busy={exporter.busy}
+        onIncludeSensitiveChange={() => undefined}
+        onOpenChange={exporter.setOpen}
+        onConfirm={() => void exporter.requestExport()}
+      />
       {data.candidates.isError && (
         <div className="classes-state" role="alert">
           年级候选加载失败，新增暂不可用。

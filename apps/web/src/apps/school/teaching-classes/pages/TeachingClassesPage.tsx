@@ -1,7 +1,10 @@
 import { Button, Spinner } from "@heroui/react";
 import type { TeachingClass } from "@smart-sport/contracts";
 import { type ReactNode, useState } from "react";
+import { ExportDialog } from "../../../../shared/components/export-dialog/ExportDialog";
 import { ImportWizard } from "../../../../shared/components/import-wizard/ImportWizard";
+import { useExportCapabilities } from "../../../../shared/hooks/export/use-export-capability";
+import { useExportDownload } from "../../../../shared/hooks/export/use-export-download";
 import { useImportCapability } from "../../../../shared/hooks/import/use-import-capability";
 import { useImportWizard } from "../../../../shared/hooks/import/use-import-wizard";
 import { useAcademicSelection } from "../../../../shared/hooks/use-academic-selection";
@@ -11,6 +14,7 @@ import { TeachingClassStudentsDialog } from "../components/teaching-class-studen
 import {
   initialTeachingClassQuery,
   type TeachingClassScope,
+  teachingClassExportRequest,
 } from "../hooks/teaching-class-requests";
 import { useTeachingClassMutations } from "../hooks/use-teaching-class-mutations";
 import { useTeachingClasses } from "../hooks/use-teaching-classes";
@@ -108,6 +112,15 @@ function TeachingClassWorkspace({
     scope.schoolId,
     "teaching-class",
   );
+  const exportCaps = useExportCapabilities(
+    scope.identityId,
+    scope.schoolId,
+    "teaching-class",
+  );
+  const exporter = useExportDownload({
+    schoolId: scope.schoolId,
+    request: () => teachingClassExportRequest(scope, query),
+  });
   const page = data.list.data ?? {
     items: [],
     total: 0,
@@ -147,9 +160,21 @@ function TeachingClassWorkspace({
         }}
         canCreate={data.capabilities.data?.canCreate ?? false}
         canImport={canImport}
+        canExport={exportCaps.canExport}
         onOpen={setTarget}
         onManageStudents={setRosterTarget}
         onImport={() => setImporting(true)}
+        onExport={() => exporter.setOpen(true)}
+      />
+      <ExportDialog
+        open={exporter.open}
+        label="教学班"
+        canViewSensitive={false}
+        includeSensitive={false}
+        busy={exporter.busy}
+        onIncludeSensitiveChange={() => undefined}
+        onOpenChange={exporter.setOpen}
+        onConfirm={() => void exporter.requestExport()}
       />
       {target && (
         <TeachingClassForm

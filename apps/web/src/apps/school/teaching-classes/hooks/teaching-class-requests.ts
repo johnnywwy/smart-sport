@@ -5,6 +5,7 @@ import {
   createTeachingClassSchema,
   type DeleteTeachingClass,
   deleteTeachingClassSchema,
+  type ExportRequest,
   type SetTeachingClassStudents,
   setTeachingClassStudentsResultSchema,
   setTeachingClassStudentsSchema,
@@ -51,15 +52,7 @@ export function teachingClassesOptions(
   scope: TeachingClassScope,
   query: TableQuery,
 ) {
-  const input = teachingClassListQuerySchema.parse({
-    ...scope.period,
-    page: query.page,
-    pageSize: query.pageSize,
-    keyword: query.keyword || undefined,
-    ...(query.filters.status !== undefined && query.filters.status !== ""
-      ? { status: query.filters.status }
-      : {}),
-  });
+  const input = teachingClassListInput(scope, query);
   return queryOptions({
     ...defaults,
     queryKey: [...teachingClassKey(scope), "list", input],
@@ -70,6 +63,29 @@ export function teachingClassesOptions(
         { signal, notify: false },
       ),
   });
+}
+
+function teachingClassListInput(scope: TeachingClassScope, query: TableQuery) {
+  return teachingClassListQuerySchema.parse({
+    ...scope.period,
+    page: query.page,
+    pageSize: query.pageSize,
+    keyword: query.keyword || undefined,
+    ...(query.filters.status !== undefined && query.filters.status !== ""
+      ? { status: query.filters.status }
+      : {}),
+  });
+}
+
+/** 导出复用教学班列表筛选，教学班不含敏感字段。 */
+export function teachingClassExportRequest(
+  scope: TeachingClassScope,
+  query: TableQuery,
+): ExportRequest {
+  return {
+    feature: "teaching-class",
+    query: teachingClassListInput(scope, query),
+  };
 }
 
 export function teachingClassCapabilitiesOptions(scope: TeachingClassScope) {

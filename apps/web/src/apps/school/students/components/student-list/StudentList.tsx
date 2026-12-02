@@ -12,19 +12,23 @@ import "./StudentList.css";
 export function StudentList({
   canCreate,
   canImport,
+  canExport,
   classOptions,
   teachingClassOptions,
   onOpen,
   onImport,
+  onExport,
   onInspect,
   ...table
 }: Omit<DataTableProps<Student>, "config"> & {
   canCreate: boolean;
   canImport: boolean;
+  canExport: boolean;
   classOptions: readonly StudentFilterOption[];
   teachingClassOptions: readonly StudentFilterOption[];
   onOpen: (target: StudentTarget) => void;
   onImport: () => void;
+  onExport: () => void;
   onInspect: (row: Student) => void;
 }) {
   return (
@@ -39,6 +43,7 @@ export function StudentList({
           permissions: [
             ...(canCreate ? ["school:student:create" as const] : []),
             ...(canImport ? ["school:student:import" as const] : []),
+            ...(canExport ? ["school:student:export" as const] : []),
           ],
           filters: [
             {
@@ -78,6 +83,16 @@ export function StudentList({
                     label: "导入",
                     permission: "school:student:import" as const,
                     onPress: onImport,
+                  },
+                ]
+              : []),
+            ...(canExport
+              ? [
+                  {
+                    id: "export" as const,
+                    label: "导出",
+                    permission: "school:student:export" as const,
+                    onPress: onExport,
                   },
                 ]
               : []),

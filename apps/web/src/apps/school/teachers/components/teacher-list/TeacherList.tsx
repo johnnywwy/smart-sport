@@ -6,9 +6,11 @@ export function TeacherList(
   props: Omit<DataTableProps<Teacher>, "config"> & {
     canCreate?: boolean;
     canImport?: boolean;
+    canExport?: boolean;
     onCreate?: () => void;
     onAppend?: () => void;
     onImport?: () => void;
+    onExport?: () => void;
     onAssign?: (row: Teacher) => void;
     onEdit?: (row: Teacher) => void;
     onDelete?: (row: Teacher) => void;
@@ -17,9 +19,11 @@ export function TeacherList(
   const {
     canCreate = false,
     canImport = false,
+    canExport = false,
     onCreate = () => {},
     onAppend = () => {},
     onImport = () => {},
+    onExport = () => {},
     onAssign = () => {},
     onEdit = () => {},
     onDelete = () => {},
@@ -36,6 +40,7 @@ export function TeacherList(
         permissions: [
           ...(canCreate ? ["school:teacher:create" as const] : []),
           ...(canImport ? ["school:teacher:import" as const] : []),
+          ...(canExport ? ["school:teacher:export" as const] : []),
         ],
         actions: [
           ...(canImport
@@ -45,6 +50,16 @@ export function TeacherList(
                   label: "导入",
                   permission: "school:teacher:import" as const,
                   onPress: onImport,
+                },
+              ]
+            : []),
+          ...(canExport
+            ? [
+                {
+                  id: "export" as const,
+                  label: "导出",
+                  permission: "school:teacher:export" as const,
+                  onPress: onExport,
                 },
               ]
             : []),

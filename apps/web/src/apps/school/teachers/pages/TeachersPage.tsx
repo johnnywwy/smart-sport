@@ -1,7 +1,10 @@
 import { Button, Spinner } from "@heroui/react";
 import type { Teacher } from "@smart-sport/contracts";
 import { type ReactNode, useState } from "react";
+import { ExportDialog } from "../../../../shared/components/export-dialog/ExportDialog";
 import { ImportWizard } from "../../../../shared/components/import-wizard/ImportWizard";
+import { useExportCapabilities } from "../../../../shared/hooks/export/use-export-capability";
+import { useExportDownload } from "../../../../shared/hooks/export/use-export-download";
 import { useImportCapability } from "../../../../shared/hooks/import/use-import-capability";
 import { useImportWizard } from "../../../../shared/hooks/import/use-import-wizard";
 import { useAcademicSelection } from "../../../../shared/hooks/use-academic-selection";
@@ -12,7 +15,10 @@ import { TeacherDeleteDialog } from "../components/teacher-delete-dialog/Teacher
 import { TeacherEditDialog } from "../components/teacher-edit-dialog/TeacherEditDialog";
 import { TeacherForm } from "../components/teacher-form/TeacherForm";
 import { TeacherList } from "../components/teacher-list/TeacherList";
-import { initialTeacherQuery } from "../hooks/teacher-requests";
+import {
+  initialTeacherQuery,
+  teacherExportRequest,
+} from "../hooks/teacher-requests";
 import { useTeacherMutations } from "../hooks/use-teacher-mutations";
 import { useTeachers } from "../hooks/use-teachers";
 import type { TeacherCreateMode } from "../teacher-state";
@@ -105,6 +111,12 @@ function TeacherWorkspace({
   const data = useTeachers(scope, teacherQuery, assignmentQuery);
   const mutations = useTeacherMutations(scope);
   const canImport = useImportCapability(identityId, schoolId, "teacher");
+  const exportCaps = useExportCapabilities(identityId, schoolId, "teacher");
+  const exporter = useExportDownload({
+    schoolId,
+    request: (includeSensitive) =>
+      teacherExportRequest(scope, teacherQuery, includeSensitive),
+  });
   const teacherPage = data.teachers.data ?? {
     items: [],
     total: 0,
@@ -151,12 +163,24 @@ function TeacherWorkspace({
         }}
         canCreate
         canImport={canImport}
+        canExport={exportCaps.canExport}
         onCreate={() => setCreateMode("new")}
         onAppend={() => setCreateMode("existing")}
         onImport={() => setImporting(true)}
+        onExport={() => exporter.setOpen(true)}
         onAssign={setAssigningTeacher}
         onEdit={setEditingTeacher}
         onDelete={setDeletingTeacher}
+      />
+      <ExportDialog
+        open={exporter.open}
+        label="教师"
+        canViewSensitive={exportCaps.canViewSensitive}
+        includeSensitive={exporter.includeSensitive}
+        busy={exporter.busy}
+        onIncludeSensitiveChange={exporter.setIncludeSensitive}
+        onOpenChange={exporter.setOpen}
+        onConfirm={() => void exporter.requestExport()}
       />
       <AssignmentList
         scopeKey={JSON.stringify([scope, "assignments"])}
