@@ -57,6 +57,9 @@ export class FoundationJobsWorker {
       this.create("export.create.requested", (reference) =>
         executions.exports.execute(reference),
       ),
+      this.create("import.undo.requested", (reference) =>
+        executions.importsUndo.execute(reference),
+      ),
     ];
     for (const worker of this.workers) {
       await worker.waitUntilReady();
@@ -71,6 +74,7 @@ export class FoundationJobsWorker {
       {
         queues: [
           outboxQueue("import.confirm.requested"),
+          outboxQueue("import.undo.requested"),
           outboxQueue("export.create.requested"),
         ],
       },
@@ -79,7 +83,10 @@ export class FoundationJobsWorker {
   }
 
   private create(
-    topic: "import.confirm.requested" | "export.create.requested",
+    topic:
+      | "import.confirm.requested"
+      | "import.undo.requested"
+      | "export.create.requested",
     run: (reference: OutboxReference) => Promise<unknown>,
   ) {
     const worker = new Worker(

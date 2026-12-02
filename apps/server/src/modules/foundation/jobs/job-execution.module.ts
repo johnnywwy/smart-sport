@@ -77,6 +77,8 @@ import {
 import {
   ImportsExecutionService,
   ImportsRepository,
+  ImportsUndoExecutionService,
+  ImportUndoApplier,
 } from "../imports/index.js";
 import { NumbersRepository, NumbersService } from "../numbers/index.js";
 import { outboxProviders } from "../outbox/index.js";
@@ -150,6 +152,8 @@ export async function createJobExecutions(input: {
         FilesService,
         ImportsRepository,
         ImportsExecutionService,
+        ImportUndoApplier,
+        ImportsUndoExecutionService,
         ExportsRepository,
         ExportsService,
         ExportsExecutionService,
@@ -195,6 +199,7 @@ export async function createJobExecutions(input: {
   );
   return {
     imports: app.get(ImportsExecutionService),
+    importsUndo: app.get(ImportsUndoExecutionService),
     exports: app.get(ExportsExecutionService),
     close: async () => {
       await app.close();

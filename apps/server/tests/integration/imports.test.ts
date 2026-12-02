@@ -6,7 +6,6 @@ import {
   importCapabilitiesSchema,
   importMutationResultSchema,
   importPreviewSchema,
-  importUndoResultSchema,
   storedFileSchema,
   successResponseSchema,
   taskListSchema,
@@ -21,7 +20,10 @@ import { v7 } from "uuid";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import * as XLSX from "xlsx";
 import { TenantMigrator } from "../../src/infra/tenant/index.js";
-import { ImportsExecutionService } from "../../src/modules/foundation/imports/index.js";
+import {
+  ImportsExecutionService,
+  ImportsUndoExecutionService,
+} from "../../src/modules/foundation/imports/index.js";
 import { createJobExecutions } from "../../src/modules/foundation/jobs/job-execution.module.js";
 import { roleManagementFixture } from "../helpers/role-management.js";
 
@@ -174,6 +176,27 @@ async function runImport(token: string, schoolId: string, batchId: string) {
   expect(eventId).toBeTruthy();
   await f.app
     .get(ImportsExecutionService)
+    .execute({ datasource: "default", eventId: eventId as string });
+  const detail = await f.request(
+    `/schools/${schoolId}/imports/${batchId}`,
+    "GET",
+    undefined,
+    token,
+  );
+  expect(detail.status).toBe(200);
+  return successResponseSchema(importBatchSchema).parse(await detail.json())
+    .data;
+}
+
+async function runUndo(token: string, schoolId: string, batchId: string) {
+  const { rows } = await f.pool.query(
+    "SELECT id FROM public.outbox_events WHERE topic='import.undo.requested' AND payload->>'recordId'=$1",
+    [batchId],
+  );
+  const eventId = rows[0]?.id as string | undefined;
+  expect(eventId).toBeTruthy();
+  await f.app
+    .get(ImportsUndoExecutionService)
     .execute({ datasource: "default", eventId: eventId as string });
   const detail = await f.request(
     `/schools/${schoolId}/imports/${batchId}`,
@@ -446,11 +469,14 @@ it("教学班导入确认写入真实数据并可撤销本批新增", async () =
   );
   const undoBody = await undo.json();
   expect(undo.status, JSON.stringify(undoBody)).toBe(201);
-  const undone = successResponseSchema(importUndoResultSchema).parse(
-    undoBody,
-  ).data;
+  // 请求线程只标记 undoing；逐条删除由 worker 消费执行。
+  expect(
+    successResponseSchema(importBatchSchema).parse(undoBody).data.status,
+  ).toBe("undoing");
+  const undone = await runUndo(school.token, school.orgId, batch.id);
+  expect(undone.status).toBe("undone");
   expect(undone.undoneCount).toBe(1);
-  expect(undone.skippedCount).toBe(0);
+  expect(undone.undoSkipped).toHaveLength(0);
   const after = await f.request(listPath, "GET", undefined, school.token);
   expect(
     successResponseSchema(teachingClassListSchema).parse(await after.json())

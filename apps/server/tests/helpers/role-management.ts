@@ -76,7 +76,9 @@ import {
   ImportsExecutionService,
   ImportsRepository,
   ImportsService,
+  ImportsUndoExecutionService,
   ImportsUndoService,
+  ImportUndoApplier,
 } from "../../src/modules/foundation/imports/index.js";
 import {
   NumberRulesController,
@@ -357,6 +359,8 @@ export async function roleManagementFixture(
             ImportsService,
             ImportsExecutionService,
             ImportsRepository,
+            ImportUndoApplier,
+            ImportsUndoExecutionService,
             ImportsUndoService,
             ExportsService,
             ExportsExecutionService,

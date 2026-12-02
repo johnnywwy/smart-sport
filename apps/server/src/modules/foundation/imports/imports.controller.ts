@@ -13,7 +13,6 @@ import {
   importMutationResultSchema,
   importPreviewQuerySchema,
   importPreviewSchema,
-  importUndoResultSchema,
   importUndoSchema,
   successResponseSchema,
 } from "@smart-sport/contracts";
@@ -153,8 +152,8 @@ export class ImportsController {
   })
   @ApiZodResponse(
     201,
-    successResponseSchema(importUndoResultSchema),
-    "撤销导入批次",
+    successResponseSchema(importBatchSchema),
+    "发起导入批次撤销（异步执行）",
   )
   undo(
     @ZodRequest("params", classParamsSchema) params: {
@@ -163,7 +162,7 @@ export class ImportsController {
     },
     @ZodRequest("body", importUndoSchema) input: ImportUndo,
   ) {
-    return this.undoService.undo(
+    return this.undoService.request(
       this.cls.get<IdentityContext>("identityContext"),
       params.schoolId,
       params.id,

@@ -6,7 +6,6 @@ import {
   type ImportFeature,
   type ImportMutationResult,
   type ImportPreview,
-  importBatchSchema,
   importCapabilitiesSchema,
   importMutationResultSchema,
 } from "@smart-sport/contracts";
@@ -19,11 +18,9 @@ import { NumbersService } from "../numbers/index.js";
 import { OutboxService } from "../outbox/index.js";
 import { TasksService } from "../tasks/index.js";
 import { parseImportWorkbook } from "./excel-import.js";
+import { toImportBatch } from "./import-batch-view.js";
 import { importPermissionFor } from "./import-features.js";
-import {
-  type ImportBatchRow,
-  ImportsRepository,
-} from "./imports.repository.js";
+import { ImportsRepository } from "./imports.repository.js";
 
 const undoWindowMs = 24 * 60 * 60 * 1000;
 
@@ -87,7 +84,7 @@ export class ImportsService {
     if (!row) throw new ApiException(90004);
     if (!actor.permissions.has(importPermissionFor[row.feature]))
       throw new ApiException(90004);
-    return this.toBatch(row);
+    return toImportBatch(row);
   }
 
   /**
@@ -178,27 +175,6 @@ export class ImportsService {
         failedCount: 0,
         resultFileId: null,
       });
-    });
-  }
-
-  private toBatch(row: ImportBatchRow): ImportBatch {
-    const allowed: ImportBatch["allowedActions"] = [];
-    if (row.status === "done" && row.expiresAt.getTime() > Date.now())
-      allowed.push("undo");
-    return importBatchSchema.parse({
-      id: row.id,
-      no: row.no,
-      feature: row.feature,
-      fileId: row.fileId,
-      status: row.status,
-      total: row.total,
-      createdCount: row.createdCount,
-      updatedCount: row.updatedCount,
-      skippedCount: row.skippedCount,
-      resultFileId: row.resultFileId,
-      expiresAt: row.expiresAt.toISOString(),
-      version: row.version,
-      allowedActions: allowed,
     });
   }
 }
