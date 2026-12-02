@@ -18,6 +18,7 @@ import {
   type TransferReject,
   transferApproveSchema,
   transferCancelSchema,
+  transferCapabilitiesSchema,
   transferCreateSchema,
   transferListQuerySchema,
   transferListSchema,
@@ -58,6 +59,18 @@ export class TransfersController {
       query,
       this.cls.get<IdentityContext>("identityContext"),
     );
+  }
+
+  @Get("options")
+  @RequirePermissions("school:transfer:view")
+  @Header("Cache-Control", "no-store")
+  @ApiZodResponse(
+    200,
+    successResponseSchema(transferCapabilitiesSchema),
+    "转学新增能力",
+  )
+  options() {
+    return this.service.capabilities(this.actor());
   }
 
   @Post()

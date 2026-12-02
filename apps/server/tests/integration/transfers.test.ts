@@ -1,6 +1,7 @@
 import {
   studentMutationResultSchema,
   successResponseSchema,
+  transferCapabilitiesSchema,
   transferListSchema,
   transferSchema,
 } from "@smart-sport/contracts";
@@ -158,6 +159,19 @@ it("目标学校发起、原学校同意后原校转出、新校建档、索引�
   ).data;
   expect(all.total).toBe(1);
   expect(all.items[0]?.direction).toBe("out");
+
+  // 新增能力按动作单独返回，查看范围不能放大为发起权限
+  const caps = successResponseSchema(transferCapabilitiesSchema).parse(
+    await (
+      await f.request(
+        `/schools/${ctx.to.schoolId}/transfers/options`,
+        "GET",
+        undefined,
+        ctx.toAdmin.token,
+      )
+    ).json(),
+  ).data;
+  expect(caps.canCreate).toBe(true);
 
   // 待办落在原学校：由待办中心直接处理应回到同一套业务动作
   const todos = await f.pool.query(

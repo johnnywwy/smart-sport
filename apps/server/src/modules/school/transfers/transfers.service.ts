@@ -5,6 +5,7 @@ import {
   type TransferCreate,
   type TransferListQuery,
   type TransferReject,
+  transferCapabilitiesSchema,
   transferSchema,
 } from "@smart-sport/contracts";
 import { and, eq, isNull } from "drizzle-orm";
@@ -29,6 +30,7 @@ import {
 type Metadata = { traceId: string; ip: string; userAgent: string };
 const APPROVE = "school:transfer:approve";
 const UPDATE = "school:transfer:update";
+const CREATE = "school:transfer:create";
 
 /**
  * 转学双方确认：目标学校发起、原学校同意或拒绝、发起方撤回。
@@ -188,6 +190,13 @@ export class TransfersService implements OnModuleInit {
       page: query.page,
       pageSize: query.pageSize,
     };
+  }
+
+  /** 只报告发起转入的能力；查看范围不能放大为新增权限。 */
+  capabilities(actor: IdentityContext) {
+    return transferCapabilitiesSchema.parse({
+      canCreate: actor.permissions.has(CREATE),
+    });
   }
 
   approve(
