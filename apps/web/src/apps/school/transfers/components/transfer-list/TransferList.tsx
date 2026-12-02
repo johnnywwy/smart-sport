@@ -1,7 +1,6 @@
 import { DataTable } from "../../../../../shared/components/data-table/DataTable";
 import type { DataTableProps } from "../../../../../shared/components/data-table/types";
 import {
-  formatTransferDate,
   type TransferRow,
   type TransferTarget,
   transferDirectionFilters,
@@ -93,11 +92,6 @@ export function TransferList({
               id: "status",
               label: "状态",
               render: (row) => transferStatusLabel(row),
-            },
-            {
-              id: "createdAt",
-              label: "发起时间",
-              render: (row) => formatTransferDate(row.createdAt),
             },
           ],
           rowLabel: (row) => row.no,
