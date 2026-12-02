@@ -1,9 +1,5 @@
 import { AlertDialog, Button, Chip, Spinner } from "@heroui/react";
-import type {
-  ImportBatch,
-  ImportMutationResult,
-  ImportUndoResult,
-} from "@smart-sport/contracts";
+import type { ImportBatch, ImportMutationResult } from "@smart-sport/contracts";
 import { useState } from "react";
 import type { ImportFeatureMeta } from "../import-wizard/import-state";
 import "./ImportResultStep.css";
@@ -12,7 +8,6 @@ export function ImportResultStep({
   meta,
   result,
   batch,
-  undoResult,
   busy,
   error,
   onUndo,
@@ -23,7 +18,6 @@ export function ImportResultStep({
   meta: ImportFeatureMeta;
   result: ImportMutationResult;
   batch: ImportBatch | null;
-  undoResult: ImportUndoResult | null;
   busy: boolean;
   error: string | null;
   onUndo: () => void;
@@ -34,6 +28,8 @@ export function ImportResultStep({
   const [undoOpen, setUndoOpen] = useState(false);
   const running =
     !batch || batch.status === "importing" || batch.status === "previewed";
+  const undoing = batch?.status === "undoing";
+  const undone = batch?.status === "undone";
   const done = batch?.status === "done";
   const failedBatch = batch?.status === "failed";
   const failedCount = batch?.skippedCount ?? result.failedCount;
@@ -43,12 +39,16 @@ export function ImportResultStep({
       <div className="import-result-summary">
         <strong>
           {running && "正在导入…"}
+          {undoing && "正在撤销…"}
+          {undone && "已撤销"}
           {done && `${meta.title}完成`}
           {failedBatch && `${meta.title}失败`}
         </strong>
         {running && (
           <p>批次已登记，正在后台写入数据；完成后可在此撤销本批新增的记录。</p>
         )}
+        {undoing && <p>正在撤销本批新增的记录，完成后会在此列出结果。</p>}
+        {undone && <p>本批新增的记录已撤销；更新过的已有记录不会回退。</p>}
         {done && (
           <p>
             批次编号已生成，可在 24
@@ -62,22 +62,30 @@ export function ImportResultStep({
           </p>
         )}
       </div>
-      {undoResult ? (
+      {undone && batch ? (
         <div className="import-result-undone" role="status">
           <p>
-            已撤销 {undoResult.undoneCount} 条本批新增记录。
-            {undoResult.skippedCount > 0 &&
-              `其中 ${undoResult.skippedCount} 条因被引用或状态变化未能撤销。`}
+            已撤销 {batch.undoneCount} 条本批新增记录。
+            {batch.undoSkipped.length > 0 &&
+              `其中 ${batch.undoSkipped.length} 条因被引用或状态变化未能撤销。`}
           </p>
-          {undoResult.skipped.length > 0 && (
+          {batch.undoSkipped.length > 0 && (
             <ul>
-              {undoResult.skipped.map((item) => (
+              {batch.undoSkipped.map((item) => (
                 <li key={item.id}>
                   {item.id}：{item.reason}
                 </li>
               ))}
             </ul>
           )}
+        </div>
+      ) : undoing ? (
+        <div className="import-result-actions">
+          <Chip variant="soft">
+            <Chip.Label>批次 {result.id.slice(0, 8)}</Chip.Label>
+          </Chip>
+          <Spinner size="sm" />
+          <span>正在撤销…</span>
         </div>
       ) : done ? (
         <div className="import-result-actions">

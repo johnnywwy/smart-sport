@@ -26,7 +26,6 @@ const base: Omit<ImportWizardProps, "step"> = {
   preview: null,
   result: null,
   batch: null,
-  undoResult: null,
   busy: false,
   error: null,
   ...handlers,
@@ -63,6 +62,8 @@ const doneBatch: ImportBatch = {
   createdCount: 2,
   updatedCount: 0,
   skippedCount: 0,
+  undoneCount: 0,
+  undoSkipped: [],
   resultFileId: null,
   expiresAt: "2026-12-03T00:00:00.000Z",
   version: 1,
@@ -112,4 +113,28 @@ it("存在失败行时结果步骤提供失败行文件下载", () => {
   );
   expect(html).toContain("本批 2 行未能写入");
   expect(html).toContain("下载失败行");
+});
+
+it("撤销完成后结果步骤展示撤销条数与跳过原因", () => {
+  const html = renderToStaticMarkup(
+    <ImportWizard
+      {...base}
+      step="result"
+      result={result}
+      batch={{
+        ...doneBatch,
+        status: "undone",
+        undoneCount: 1,
+        undoSkipped: [
+          {
+            id: "01900000-0000-7000-8000-000000000321",
+            reason: "学生已被教学班引用",
+          },
+        ],
+      }}
+    />,
+  );
+  expect(html).toContain("已撤销 1 条本批新增记录");
+  expect(html).toContain("1 条因被引用或状态变化未能撤销");
+  expect(html).not.toContain("撤销本批");
 });

@@ -7,12 +7,10 @@ import {
   type ImportFeature,
   type ImportPreview,
   type ImportUndo,
-  type ImportUndoResult,
   importBatchSchema,
   importCapabilitiesSchema,
   importMutationResultSchema,
   importPreviewSchema,
-  importUndoResultSchema,
   type StoredFile,
   storedFileSchema,
 } from "@smart-sport/contracts";
@@ -109,15 +107,16 @@ export function loadImportBatch(
   );
 }
 
+/** 撤销接口只把批次置为 undoing；向导轮询批次详情直到 undone/failed。 */
 export function undoImport(
   schoolId: string,
   batchId: string,
   input: ImportUndo,
   context: { signal?: AbortSignal; idempotencyKey?: string } = {},
-): Promise<ImportUndoResult> {
+): Promise<ImportBatch> {
   return apiClient.request(
     `${basePath(schoolId)}/${batchId}/undo`,
-    importUndoResultSchema,
+    importBatchSchema,
     { method: "POST", body: input, ...context },
   );
 }

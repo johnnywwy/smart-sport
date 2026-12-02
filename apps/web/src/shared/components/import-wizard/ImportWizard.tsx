@@ -3,7 +3,6 @@ import type {
   ImportBatch,
   ImportMutationResult,
   ImportPreview,
-  ImportUndoResult,
 } from "@smart-sport/contracts";
 import { ImportPreviewStep } from "../import-preview-step/ImportPreviewStep";
 import { ImportResultStep } from "../import-result-step/ImportResultStep";
@@ -26,7 +25,6 @@ export type ImportWizardProps = {
   preview: ImportPreview | null;
   result: ImportMutationResult | null;
   batch: ImportBatch | null;
-  undoResult: ImportUndoResult | null;
   busy: boolean;
   error: string | null;
   onSelectFile: (file: File) => void;
@@ -48,7 +46,6 @@ export function ImportWizard({
   preview,
   result,
   batch,
-  undoResult,
   busy,
   error,
   onSelectFile,
@@ -98,7 +95,6 @@ export function ImportWizard({
             meta={meta}
             result={result}
             batch={batch}
-            undoResult={undoResult}
             busy={busy}
             error={error}
             onUndo={onUndo}

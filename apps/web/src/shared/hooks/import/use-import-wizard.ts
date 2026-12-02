@@ -4,7 +4,6 @@ import type {
   ImportFeature,
   ImportMutationResult,
   ImportPreview,
-  ImportUndoResult,
 } from "@smart-sport/contracts";
 import { useRef, useState } from "react";
 import { ApiError } from "../../api/api-error";
@@ -30,6 +29,12 @@ function errorMessage(error: unknown, fallback: string) {
 const pollIntervalMs = 1500;
 const pollAttempts = 80;
 
+function isBatchPending(status: ImportBatch["status"]) {
+  return (
+    status === "previewed" || status === "importing" || status === "undoing"
+  );
+}
+
 /**
  * 导入向导的数据与状态机。确认后请求线程只登记 `importing` 批次，
  * 这里轮询批次详情直到终态，再把失败行文件与撤销入口展示给用户。
@@ -54,7 +59,6 @@ export function useImportWizard({
   const [preview, setPreview] = useState<ImportPreview | null>(null);
   const [result, setResult] = useState<ImportMutationResult | null>(null);
   const [batch, setBatch] = useState<ImportBatch | null>(null);
-  const [undoResult, setUndoResult] = useState<ImportUndoResult | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const pollToken = useRef(0);
@@ -67,7 +71,6 @@ export function useImportWizard({
     setPreview(null);
     setResult(null);
     setBatch(null);
-    setUndoResult(null);
     setError(null);
   };
 
@@ -110,7 +113,7 @@ export function useImportWizard({
     }
   };
 
-  /** 轮询批次终态；用户重启或退出后旧轮询自动失效。 */
+  /** 轮询批次终态（含撤销）；用户重启或退出后旧轮询自动失效。 */
   const watchBatch = async (batchId: string) => {
     pollToken.current += 1;
     const token = pollToken.current;
@@ -118,7 +121,7 @@ export function useImportWizard({
       const detail = await loadImportBatch(schoolId, batchId);
       if (pollToken.current !== token) return;
       setBatch(detail);
-      if (detail.status !== "importing" && detail.status !== "previewed") {
+      if (!isBatchPending(detail.status)) {
         onChanged?.();
         return;
       }
@@ -161,11 +164,14 @@ export function useImportWizard({
     setBusy(true);
     setError(null);
     try {
-      const undone = await undoImport(schoolId, result.id, {
+      const next = await undoImport(schoolId, result.id, {
         version: batch?.version ?? result.version,
       });
-      setUndoResult(undone);
+      setBatch(next);
       onChanged?.();
+      void watchBatch(next.id).catch(() =>
+        setError("撤销状态查询失败，请返回列表后重试。"),
+      );
     } catch (cause) {
       setError(errorMessage(cause, "撤销失败，请稍后重试。"));
     } finally {
@@ -195,7 +201,6 @@ export function useImportWizard({
     preview,
     result,
     batch,
-    undoResult,
     busy,
     error,
     onSelectFile,
