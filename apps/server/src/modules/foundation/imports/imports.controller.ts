@@ -5,6 +5,7 @@ import {
   type ImportCapabilitiesQuery,
   type ImportConfirm,
   type ImportUndo,
+  importBatchSchema,
   importCapabilitiesQuerySchema,
   importCapabilitiesSchema,
   importConfirmSchema,
@@ -81,6 +82,27 @@ export class ImportsController {
       params.schoolId,
       importFeatureSchema.parse(query.feature),
       query.fileId,
+    );
+  }
+
+  @Get(":id")
+  @RequireAnyPermissions(
+    "school:class:import",
+    "school:student:import",
+    "school:teacher:import",
+    "school:teaching-class:import",
+  )
+  @ApiZodResponse(200, successResponseSchema(importBatchSchema), "导入批次详情")
+  detail(
+    @ZodRequest("params", classParamsSchema) params: {
+      schoolId: string;
+      id: string;
+    },
+  ) {
+    return this.service.detail(
+      this.cls.get<IdentityContext>("identityContext"),
+      params.schoolId,
+      params.id,
     );
   }
 

@@ -2,6 +2,7 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { CreateBucketCommand, S3Client } from "@aws-sdk/client-s3";
 import {
   apiResponseSchema,
+  importBatchSchema,
   importCapabilitiesSchema,
   importMutationResultSchema,
   importPreviewSchema,
@@ -20,6 +21,8 @@ import { v7 } from "uuid";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import * as XLSX from "xlsx";
 import { TenantMigrator } from "../../src/infra/tenant/index.js";
+import { ImportsExecutionService } from "../../src/modules/foundation/imports/index.js";
+import { createJobExecutions } from "../../src/modules/foundation/jobs/job-execution.module.js";
 import { roleManagementFixture } from "../helpers/role-management.js";
 
 let f: Awaited<ReturnType<typeof roleManagementFixture>>;
@@ -156,6 +159,31 @@ async function provisionSchool(fixture: typeof f, schoolId: string) {
   const migrator = fixture.app.get(TenantMigrator);
   const result = await migrator.provisionSchool(schoolId);
   if (result.status !== "active") throw new Error("测试学校建库失败");
+}
+
+/**
+ * 确认接口只登记批次与事件；测试显式消费 outbox 事件模拟 worker，
+ * 再读取批次详情验证终态与失败行文件。
+ */
+async function runImport(token: string, schoolId: string, batchId: string) {
+  const { rows } = await f.pool.query(
+    "SELECT id FROM public.outbox_events WHERE topic='import.confirm.requested' AND payload->>'recordId'=$1",
+    [batchId],
+  );
+  const eventId = rows[0]?.id as string | undefined;
+  expect(eventId).toBeTruthy();
+  await f.app
+    .get(ImportsExecutionService)
+    .execute({ datasource: "default", eventId: eventId as string });
+  const detail = await f.request(
+    `/schools/${schoolId}/imports/${batchId}`,
+    "GET",
+    undefined,
+    token,
+  );
+  expect(detail.status).toBe(200);
+  return successResponseSchema(importBatchSchema).parse(await detail.json())
+    .data;
 }
 
 async function seedCalendar(fixture: typeof f, startYear: number) {
@@ -337,10 +365,14 @@ it("有失败行时返回可下载的失败行文件", async () => {
   const batch = successResponseSchema(importMutationResultSchema).parse(
     confirmBody,
   ).data;
-  expect(batch.failedCount).toBe(1);
-  expect(batch.resultFileId).not.toBeNull();
+  expect(batch.failedCount).toBe(0);
+  expect(batch.resultFileId).toBeNull();
+  const detail = await runImport(school.token, school.orgId, batch.id);
+  expect(detail.status).toBe("done");
+  expect(detail.skippedCount).toBe(1);
+  expect(detail.resultFileId).not.toBeNull();
   const download = await f.request(
-    `/schools/${school.orgId}/files/${batch.resultFileId}/url`,
+    `/schools/${school.orgId}/files/${detail.resultFileId}/url`,
     "GET",
     undefined,
     school.token,
@@ -358,7 +390,7 @@ it("有失败行时返回可下载的失败行文件", async () => {
     .data.items.find((task) => task.type === "import");
   expect(importTask?.status).toBe("partial");
   expect(importTask?.progress).toBe(100);
-  expect(importTask?.resultFileId).toBe(batch.resultFileId);
+  expect(importTask?.resultFileId).toBe(detail.resultFileId);
   expect(importTask?.summary.failed).toBe(1);
 });
 
@@ -383,6 +415,19 @@ it("教学班导入确认写入真实数据并可撤销本批新增", async () =
   const batch = successResponseSchema(importMutationResultSchema).parse(
     confirmBody,
   ).data;
+  // 请求线程只登记 importing 批次：尚未写入教学班数据。
+  const registered = await f.request(
+    `/schools/${school.orgId}/imports/${batch.id}`,
+    "GET",
+    undefined,
+    school.token,
+  );
+  expect(
+    successResponseSchema(importBatchSchema).parse(await registered.json()).data
+      .status,
+  ).toBe("importing");
+  const detail = await runImport(school.token, school.orgId, batch.id);
+  expect(detail.createdCount).toBe(1);
   const query = `academicYearId=${term.academicYearId}&semesterId=${term.semesterId}`;
   const listPath = `/schools/${school.orgId}/teaching-classes?${query}&page=1&pageSize=20`;
   const listed = await f.request(listPath, "GET", undefined, school.token);
@@ -396,7 +441,7 @@ it("教学班导入确认写入真实数据并可撤销本批新增", async () =
   const undo = await f.request(
     `/schools/${school.orgId}/imports/${batch.id}/undo`,
     "POST",
-    { version: batch.version },
+    { version: detail.version },
     school.token,
   );
   const undoBody = await undo.json();
@@ -412,6 +457,67 @@ it("教学班导入确认写入真实数据并可撤销本批新增", async () =
       .data.items,
   ).toHaveLength(0);
 });
+
+it("同一导入事件重复消费不会重复写入业务数据", async () => {
+  const school = await f.seed("school", "school-admin");
+  await provisionSchool(f, school.orgId);
+  const term = await seedCalendar(f, 2027);
+  const file = await uploadBuffer(
+    school.token,
+    school.orgId,
+    teachingClassWorkbook(),
+    "教学班.xlsx",
+  );
+  const confirm = await f.request(
+    `/schools/${school.orgId}/imports/confirm`,
+    "POST",
+    { feature: "teaching-class", fileId: file.id, ...term, version: 0 },
+    school.token,
+  );
+  const batch = successResponseSchema(importMutationResultSchema).parse(
+    await confirm.json(),
+  ).data;
+  const { rows } = await f.pool.query(
+    "SELECT id FROM public.outbox_events WHERE topic='import.confirm.requested' AND payload->>'recordId'=$1",
+    [batch.id],
+  );
+  const reference = {
+    datasource: "default",
+    eventId: rows[0].id as string,
+  };
+  const execution = f.app.get(ImportsExecutionService);
+  await execution.execute(reference);
+  await execution.execute(reference);
+  const query = `academicYearId=${term.academicYearId}&semesterId=${term.semesterId}`;
+  const listed = await f.request(
+    `/schools/${school.orgId}/teaching-classes?${query}&page=1&pageSize=20`,
+    "GET",
+    undefined,
+    school.token,
+  );
+  expect(
+    successResponseSchema(teachingClassListSchema).parse(await listed.json())
+      .data.items,
+  ).toHaveLength(1);
+});
+
+it("worker 执行组合可在不加载 HTTP 应用的情况下独立装配", async () => {
+  const database = {
+    DATABASE_URL: f.pool.options.connectionString ?? "",
+    EXTRA_DATASOURCES: {},
+  };
+  const executions = await createJobExecutions({
+    config: f.config,
+    database,
+  });
+  try {
+    // worker 组合入口必须能在不加载 HTTP 应用的情况下独立装配两个执行器。
+    expect(typeof executions.imports.execute).toBe("function");
+    expect(typeof executions.exports.execute).toBe("function");
+  } finally {
+    await executions.close();
+  }
+}, 60000);
 
 it("批次撤销超过24小时或重复撤销返回业务错误码", async () => {
   const school = await f.seed("school", "school-admin");
@@ -434,6 +540,8 @@ it("批次撤销超过24小时或重复撤销返回业务错误码", async () =>
   const batch = successResponseSchema(importMutationResultSchema).parse(
     confirmBody,
   ).data;
+  const detail = await runImport(school.token, school.orgId, batch.id);
+  expect(detail.status).toBe("done");
   await f.pool.query(
     "UPDATE public.import_batches SET expires_at=now()-interval '1 hour' WHERE id=$1",
     [batch.id],
@@ -441,7 +549,7 @@ it("批次撤销超过24小时或重复撤销返回业务错误码", async () =>
   const late = await f.request(
     `/schools/${school.orgId}/imports/${batch.id}/undo`,
     "POST",
-    { version: 0 },
+    { version: detail.version },
     school.token,
   );
   expect(late.status).toBe(409);
@@ -454,7 +562,7 @@ it("批次撤销超过24小时或重复撤销返回业务错误码", async () =>
   const first = await f.request(
     `/schools/${school.orgId}/imports/${batch.id}/undo`,
     "POST",
-    { version: 0 },
+    { version: detail.version },
     school.token,
   );
   const firstBody = await first.json();
@@ -462,7 +570,7 @@ it("批次撤销超过24小时或重复撤销返回业务错误码", async () =>
   const repeat = await f.request(
     `/schools/${school.orgId}/imports/${batch.id}/undo`,
     "POST",
-    { version: 1 },
+    { version: detail.version + 1 },
     school.token,
   );
   expect(repeat.status).toBe(409);

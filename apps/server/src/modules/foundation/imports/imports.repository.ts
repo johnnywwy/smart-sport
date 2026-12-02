@@ -7,6 +7,7 @@ import { auditLogs, importBatches } from "../../../schema/public.js";
 export type ImportTransaction = Parameters<
   Parameters<NodePgDatabase["transaction"]>[0]
 >[0];
+export type ImportBatchRow = typeof importBatches.$inferSelect;
 
 @Injectable()
 export class ImportsRepository {
@@ -37,6 +38,64 @@ export class ImportsRepository {
           isNull(importBatches.deletedAt),
         ),
       );
+    return row;
+  }
+
+  /** worker 内部按主键读取批次；不复用请求线程的归属过滤。 */
+  async byId(id: string) {
+    const [row] = await this.db
+      .select()
+      .from(importBatches)
+      .where(and(eq(importBatches.id, id), isNull(importBatches.deletedAt)));
+    return row;
+  }
+
+  /** worker 结束时锁定批次行，和任务状态一起提交，重复消费不覆盖终态。 */
+  async lockById(tx: ImportTransaction, id: string) {
+    const [row] = await tx
+      .select()
+      .from(importBatches)
+      .where(and(eq(importBatches.id, id), isNull(importBatches.deletedAt)))
+      .for("update");
+    return row;
+  }
+
+  /** 结束导入：只在 importing 且版本匹配时写入，重复消费不会覆盖终态。 */
+  async finish(
+    tx: ImportTransaction,
+    params: {
+      id: string;
+      version: number;
+      status: "done" | "failed";
+      createdCount: number;
+      skippedCount: number;
+      createdIds: Record<string, string[]>;
+      resultFileId: string | null;
+      updatedBy: string;
+    },
+  ) {
+    const now = new Date();
+    const [row] = await tx
+      .update(importBatches)
+      .set({
+        status: params.status,
+        createdCount: params.createdCount,
+        skippedCount: params.skippedCount,
+        createdIds: params.createdIds,
+        resultFileId: params.resultFileId,
+        updatedBy: params.updatedBy,
+        updatedAt: now,
+        version: sql`${importBatches.version} + 1`,
+      })
+      .where(
+        and(
+          eq(importBatches.id, params.id),
+          eq(importBatches.version, params.version),
+          eq(importBatches.status, "importing"),
+          isNull(importBatches.deletedAt),
+        ),
+      )
+      .returning();
     return row;
   }
 

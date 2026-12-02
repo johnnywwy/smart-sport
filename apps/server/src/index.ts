@@ -1,6 +1,7 @@
 /** worker通过公开入口复用基础设施和服务，不启动HTTP应用。 */
 
 export {
+  type OutboxReference,
   type OutboxTopic,
   outboxReferenceSchema,
   outboxTopicSchema,
@@ -12,6 +13,7 @@ export {
   provisionJobSchema,
   provisionQueue,
 } from "./infra/tenant/provision-job.js";
+export { createJobExecutions } from "./modules/foundation/jobs/job-execution.module.js";
 export {
   createOutboxServices,
   OutboxConsumerService,

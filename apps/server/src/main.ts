@@ -48,6 +48,7 @@ import {
 } from "./infra/tenant/index.js";
 import {
   ExportsController,
+  ExportsExecutionService,
   ExportsRepository,
   ExportsService,
 } from "./modules/foundation/exports/index.js";
@@ -62,6 +63,7 @@ import {
 } from "./modules/foundation/files/index.js";
 import {
   ImportsController,
+  ImportsExecutionService,
   ImportsRepository,
   ImportsService,
   ImportsUndoService,
@@ -360,9 +362,11 @@ const databaseConfig = loadDatabaseConfig();
     FilesService,
     FilesExpiryService,
     ImportsService,
+    ImportsExecutionService,
     ImportsRepository,
     ImportsUndoService,
     ExportsService,
+    ExportsExecutionService,
     ExportsRepository,
     AuditQueryRepository,
     AuditQueryService,

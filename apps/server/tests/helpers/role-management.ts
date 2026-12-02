@@ -58,6 +58,7 @@ import { PasswordHasher } from "../../src/infra/crypto/password-hasher.js";
 import { ObjectStorage } from "../../src/infra/storage/object-storage.js";
 import {
   ExportsController,
+  ExportsExecutionService,
   ExportsRepository,
   ExportsService,
 } from "../../src/modules/foundation/exports/index.js";
@@ -72,6 +73,7 @@ import {
 } from "../../src/modules/foundation/files/index.js";
 import {
   ImportsController,
+  ImportsExecutionService,
   ImportsRepository,
   ImportsService,
   ImportsUndoService,
@@ -353,9 +355,11 @@ export async function roleManagementFixture(
             FilesService,
             FilesExpiryService,
             ImportsService,
+            ImportsExecutionService,
             ImportsRepository,
             ImportsUndoService,
             ExportsService,
+            ExportsExecutionService,
             ExportsRepository,
           ]
         : []),

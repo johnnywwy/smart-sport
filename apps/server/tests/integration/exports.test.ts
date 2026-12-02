@@ -7,6 +7,7 @@ import {
   exportResultSchema,
   fileDownloadSchema,
   successResponseSchema,
+  taskSchema,
 } from "@smart-sport/contracts";
 import {
   GenericContainer,
@@ -17,6 +18,7 @@ import { v7 } from "uuid";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import * as XLSX from "xlsx";
 import { TenantMigrator } from "../../src/infra/tenant/index.js";
+import { ExportsExecutionService } from "../../src/modules/foundation/exports/index.js";
 import { FilesExpiryService } from "../../src/modules/foundation/files/index.js";
 import { roleManagementFixture } from "../helpers/role-management.js";
 
@@ -157,6 +159,35 @@ async function downloadWorkbook(
   return XLSX.utils.sheet_to_json<unknown[]>(sheet, { header: 1 });
 }
 
+/**
+ * 请求线程只登记任务与导出请求；测试显式消费对应的 outbox 事件，
+ * 等价于生产环境的 worker，然后读取任务终态与产物。
+ */
+async function runExport(token: string, taskId: string) {
+  const { rows } = await f.pool.query(
+    `SELECT e.id FROM public.outbox_events e
+       JOIN public.export_requests r ON r.id::text = e.payload->>'recordId'
+      WHERE r.task_id=$1 AND e.topic='export.create.requested'`,
+    [taskId],
+  );
+  const eventId = rows[0]?.id as string | undefined;
+  expect(eventId).toBeTruthy();
+  await f.app
+    .get(ExportsExecutionService)
+    .execute({ datasource: "default", eventId: eventId as string });
+  const detail = await f.request(`/tasks/${taskId}`, "GET", undefined, token);
+  expect(detail.status).toBe(200);
+  const task = successResponseSchema(taskSchema).parse(
+    await detail.json(),
+  ).data;
+  expect(task.status).toBe("succeeded");
+  expect(task.resultFileId).not.toBeNull();
+  return {
+    fileId: task.resultFileId as string,
+    rowCount: task.summary.total ?? 0,
+  };
+}
+
 it("导出行政班写审计并生成带水印的私有文件", async () => {
   const school = await f.seed("school", "school-admin");
   await provisionSchool(f, school.orgId);
@@ -198,12 +229,21 @@ it("导出行政班写审计并生成带水印的私有文件", async () => {
   expect(response.status, JSON.stringify(body)).toBe(201);
   const result = successResponseSchema(exportResultSchema).parse(body).data;
   expect(result.task.type).toBe("export");
-  expect(result.task.status).toBe("succeeded");
-  expect(result.task.progress).toBe(100);
-  expect(result.task.resultFileId).toBe(result.fileId);
-  expect(result.rowCount).toBe(1);
+  expect(result.task.status).toBe("queued");
+  // 请求线程只登记：产物尚未生成，必须先由 worker 消费事件。
+  const pending = await f.pool.query(
+    "SELECT status FROM public.export_requests WHERE task_id=$1",
+    [result.task.id],
+  );
+  expect(pending.rows[0].status).toBe("queued");
+  const finished = await runExport(school.token, result.task.id);
+  expect(finished.rowCount).toBe(1);
 
-  const aoa = await downloadWorkbook(school.token, school.orgId, result.fileId);
+  const aoa = await downloadWorkbook(
+    school.token,
+    school.orgId,
+    finished.fileId,
+  );
   expect(String(aoa[0]?.[0])).toContain("导出身份");
   expect(String(aoa[0]?.[0])).toContain(school.orgId.toLowerCase());
   expect(aoa[1]?.[0]).toBe("本文件敏感字段已脱敏");
@@ -276,10 +316,11 @@ it("学生导出默认脱敏，显式申请且有敏感权限时输出明文", a
   const maskedResult = successResponseSchema(exportResultSchema).parse(
     await masked.json(),
   ).data;
+  const maskedFile = await runExport(school.token, maskedResult.task.id);
   const maskedRows = await downloadWorkbook(
     school.token,
     school.orgId,
-    maskedResult.fileId,
+    maskedFile.fileId,
   );
   expect(maskedRows[4]?.[5]).toBe("330***********123X");
   expect(maskedRows[1]?.[0]).toBe("本文件敏感字段已脱敏");
@@ -298,10 +339,11 @@ it("学生导出默认脱敏，显式申请且有敏感权限时输出明文", a
   const plainResult = successResponseSchema(exportResultSchema).parse(
     await plain.json(),
   ).data;
+  const plainFile = await runExport(school.token, plainResult.task.id);
   const plainRows = await downloadWorkbook(
     school.token,
     school.orgId,
-    plainResult.fileId,
+    plainFile.fileId,
   );
   expect(plainRows[4]?.[5]).toBe(plainIdNo);
   expect(plainRows[1]?.[0]).toBe("本文件含明文敏感信息，仅限授权人员使用");
@@ -376,20 +418,21 @@ it("到期清理删除对象与元数据，下载随即失效", async () => {
   const result = successResponseSchema(exportResultSchema).parse(
     await response.json(),
   ).data;
+  const finished = await runExport(school.token, result.task.id);
   await f.pool.query(
     "UPDATE public.files SET created_at = now() - interval '3 hours', expires_at = now() - interval '1 hour' WHERE id=$1",
-    [result.fileId],
+    [finished.fileId],
   );
   const service = f.app.get(FilesExpiryService) as unknown as {
     sweep(): Promise<void>;
   };
   await service.sweep();
   const rows = await f.pool.query("SELECT id FROM public.files WHERE id=$1", [
-    result.fileId,
+    finished.fileId,
   ]);
   expect(rows.rowCount).toBe(0);
   const download = await f.request(
-    `/schools/${school.orgId}/files/${result.fileId}/url`,
+    `/schools/${school.orgId}/files/${finished.fileId}/url`,
     "GET",
     undefined,
     school.token,
