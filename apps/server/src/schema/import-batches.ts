@@ -1,4 +1,8 @@
-import type { ImportBatchStatus, ImportFeature } from "@smart-sport/contracts";
+import type {
+  ImportBatchStatus,
+  ImportFeature,
+  ImportSkippedRow,
+} from "@smart-sport/contracts";
 import {
   integer,
   jsonb,
@@ -25,6 +29,11 @@ export const importBatches = pgTable("import_batches", {
   createdCount: integer("created_count").notNull().default(0),
   updatedCount: integer("updated_count").notNull().default(0),
   skippedCount: integer("skipped_count").notNull().default(0),
+  undoneCount: integer("undone_count").notNull().default(0),
+  undoSkipped: jsonb("undo_skipped")
+    .$type<ImportSkippedRow[]>()
+    .notNull()
+    .default([]),
   createdIds: jsonb("created_ids")
     .$type<Record<string, string[]>>()
     .notNull()
