@@ -1,5 +1,14 @@
 # 地基 M1 进度记录
 
+## 2026-12-03 · T-168 转学与代理商授权前端
+
+- 转学契约与服务端补齐：列表新增 `direction=all`（默认）并在单条申请返回相对本校的 `direction`；新增 `transferCapabilitiesSchema` 与 `GET /schools/:schoolId/transfers/options`，按 `school:transfer:create` 单独判断能否发起。
+- 代理商授权补齐：新增 `agentGrantOptionsSchema` 与 `GET /schools/:schoolId/agent-grants/options`，返回可授权代理商、当前学年结束日期（`validToMax`）与 `canCreate`；列表 `allowedActions` 改为按 `school:agent-grant:update` 与 `school:agent-grant:delete` 返回，只读角色不再出现点了必 403 的按钮。
+- 前端新增 `/m/base/transfers`：默认“全部方向”的申请列表，行内同意、拒绝、撤回与只读查看；发起转入走“查找学生、填写信息、等待确认、完成”四步，查重只有原学校在读才放行，等待步骤可刷新状态或撤回，完成页按同意、拒绝、撤回、超时给出不同结果。学校与教师身份固定本校，公司与教育局通过学校选择器进入。
+- 前端新增 `/m/base/agent-grants`：列表按状态筛选，行内调整、收回与重新授权；授权走“设置授权、已生效、收回确认”三步，右侧实时显示“对方能做的 / 任何授权都不包括的”，到期日必填且上限取真实当前学年结束，重新授权带出上一次内容。
+- 组件复用 HeroUI/HeroUI Pro 的 Button、Modal、SchemaForm、DataTable、Checkbox 与 StepFlow；CSS 归属各自组件与页面目录。`StepFlow` 增加可选 `columns`，转学 4 步与授权 3 步按真实步数排布，开通向导与导入向导保持 6 列。
+- 验证：契约 128 项、转学集成 3 项、代理商授权集成 5 项（新增候选代理商与到期日上限用例）、前端 72 文件 366 项；全仓类型检查、Biome、依赖规则与前端构建通过。浏览器视觉复核需要真实学校数据，本次未跑；本地开发库已补齐 0039–0050 迁移并重启 worker。
+
 ## 2026-12-03 · T-101 转学双方确认
 
 - 新增 `public.transfer_requests`（迁移 `0050`）：编号复用 `transfer / ZX`，保存 `id_hash`、双方学校、学生姓名、证件密文、目标班级与学号、状态、`todo_id` 及撤回处理信息；`(id_hash, to_school_id)` 在 `pending` 期间唯一，避免重复派单。
