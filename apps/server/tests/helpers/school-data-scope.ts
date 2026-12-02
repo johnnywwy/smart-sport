@@ -14,6 +14,7 @@ import {
 import { IdentityContextService } from "../../src/modules/platform/identity-context/index.js";
 import { ScopeService } from "../../src/modules/platform/scope/index.js";
 import { SubscriptionStateService } from "../../src/modules/platform/subscription/index.js";
+import { AgentGrantsRepository } from "../../src/modules/school/agent-grants/index.js";
 import {
   SchoolDataScopeRepository,
   SchoolDataScopeService,
@@ -34,6 +35,7 @@ export async function schoolDataScopeFixture() {
     f.app.get(ScopeService),
     tenants,
     f.app.get(SubscriptionStateService),
+    f.app.get(AgentGrantsRepository),
   );
   let code = 7000000000;
   async function school(stageYears: Record<string, number> = { "2": 3 }) {
@@ -131,18 +133,21 @@ export async function schoolDataScopeFixture() {
     calendarId: string,
     classIds: string[],
   ) {
-    const rows = classIds.map((classId, i) => ({
-      id: v7(),
-      studentNo: v7(),
-      name: `学生${i}`,
-      gender: 1,
-      birthday: new Date("2012-01-01"),
-      idType: "id_card",
-      idCardEnc: "测试密文",
-      idCardHash: "a".repeat(64),
-      classId,
-      studentIndexId: v7(),
-    }));
+    const rows = classIds.map((classId, i) => {
+      const idNo = `11010120120101${String(1000 + i).slice(-4)}`;
+      return {
+        id: v7(),
+        studentNo: v7(),
+        name: `学生${i}`,
+        gender: 1,
+        birthday: new Date("2012-01-01"),
+        idType: "id_card",
+        idCardEnc: credentials.encryptIdCard(idNo),
+        idCardHash: credentials.idCardHash("id_card", idNo),
+        classId,
+        studentIndexId: v7(),
+      };
+    });
     await s.db.insert(s.t.students).values(rows);
     await s.db.insert(s.t.studentEnrollments).values(
       rows.map((row) => ({

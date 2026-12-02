@@ -1,3 +1,8 @@
+import {
+  administrativeClassListSchema,
+  studentListSchema,
+  successResponseSchema,
+} from "@smart-sport/contracts";
 import { and, eq } from "drizzle-orm";
 import { v7 } from "uuid";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
@@ -390,4 +395,114 @@ it("计算途中范围改变会重读，连续变更拒绝返回不稳定结果"
     f.service.resolve(actor.identityId, "school:class:view", s.schoolId, term),
   ).rejects.toMatchObject({ status: 503 });
   unstable.mockRestore();
+});
+
+it("年级组长通过 HTTP 只看到本年级班级与学生，跨年级详情返回 404", async () => {
+  const s = await f.school({ "2": 3 });
+  const term = await f.calendar(2035);
+  const actor = await f.actor(s.schoolId);
+  const dep = await f.department(s.schoolId);
+  await f.assign(actor.identityId, dep.id);
+  await f.responsibility(dep.id, "grade", "23");
+  await f.role(actor.identityId, s.schoolId, "dept", "view");
+  const ids = await f.classes(s, [2035, 2034, 2033]);
+  const roster = await f.students(s, term.academicYearId, ids);
+  const query = `?academicYearId=${term.academicYearId}&semesterId=${term.semesterId}`;
+  const listed = successResponseSchema(administrativeClassListSchema).parse(
+    await (
+      await f.request(
+        `/schools/${s.schoolId}/classes${query}`,
+        "GET",
+        undefined,
+        actor.token,
+      )
+    ).json(),
+  ).data;
+  expect(listed.items.map((row) => row.id)).toEqual([ids[2]]);
+  expect(
+    (
+      await f.request(
+        `/schools/${s.schoolId}/classes/${ids[0]}${query}`,
+        "GET",
+        undefined,
+        actor.token,
+      )
+    ).status,
+  ).toBe(404);
+  const students = successResponseSchema(studentListSchema).parse(
+    await (
+      await f.request(
+        `/schools/${s.schoolId}/students${query}`,
+        "GET",
+        undefined,
+        actor.token,
+      )
+    ).json(),
+  ).data;
+  expect(students.items.map((row) => row.id)).toEqual([roster[2]]);
+});
+
+it("授权代理商经校内过滤看到整校脱敏学生，未授权学校仍拒绝", async () => {
+  const s = await f.school({ "2": 3 });
+  const other = await f.school({ "2": 3 });
+  const term = await f.calendar(2036);
+  const ids = await f.classes(s, [2036, 2035, 2034]);
+  const roster = await f.students(s, term.academicYearId, ids);
+  await f.pool.query(
+    "UPDATE public.academic_years SET status='current', is_current=true WHERE id=$1",
+    [term.academicYearId],
+  );
+  const agent = await f.seed("agent", null);
+  const roleId = v7();
+  await f.pool.query(
+    "INSERT INTO public.roles(id,kind,identity_type,org_id,code,name,data_scope,base_role_id) SELECT $1,'custom','agent',$2,$1::uuid::text,'代理范围测试','all',id FROM public.roles WHERE code='agent-admin'",
+    [roleId, agent.orgId],
+  );
+  await f.pool.query(
+    "INSERT INTO public.role_grants(role_id,app_code,feature_code,level) SELECT $1,app_code,code,CASE WHEN app_code='school' AND code='student' THEN 'view' ELSE 'none' END FROM public.features",
+    [roleId],
+  );
+  await f.pool.query("INSERT INTO public.identity_roles VALUES($1,$2)", [
+    agent.identityId,
+    roleId,
+  ]);
+  const validTo = new Date("2037-08-31T00:00:00+08:00").toISOString();
+  const created = await f.request(
+    `/schools/${s.schoolId}/agent-grants`,
+    "POST",
+    {
+      agentId: agent.orgId,
+      permissions: ["school:student:view"],
+      validTo,
+      version: 0,
+    },
+    f.admin.token,
+  );
+  expect(created.status).toBe(201);
+  const query = `?academicYearId=${term.academicYearId}&semesterId=${term.semesterId}`;
+  const students = successResponseSchema(studentListSchema).parse(
+    await (
+      await f.request(
+        `/schools/${s.schoolId}/students${query}`,
+        "GET",
+        undefined,
+        agent.token,
+      )
+    ).json(),
+  ).data;
+  expect(students.items.map((row) => row.id).sort()).toEqual(
+    [...roster].sort(),
+  );
+  expect(students.items[0]?.maskedIdNo).not.toBe("测试密文");
+  // 未授权学校：校外人员即使有角色也被数据范围层拒绝。
+  expect(
+    (
+      await f.request(
+        `/schools/${other.schoolId}/students${query}`,
+        "GET",
+        undefined,
+        agent.token,
+      )
+    ).status,
+  ).toBe(404);
 });
