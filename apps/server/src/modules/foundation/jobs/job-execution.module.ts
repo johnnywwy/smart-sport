@@ -21,6 +21,10 @@ import {
   MemberPolicy,
   MembersRepository,
 } from "../../platform/members/index.js";
+import {
+  ParamsRepository,
+  ParamsService,
+} from "../../platform/params/index.js";
 import { RolesRepository, RolesService } from "../../platform/roles/index.js";
 import { ScopeRepository, ScopeService } from "../../platform/scope/index.js";
 import {
@@ -44,6 +48,11 @@ import {
   SchoolDataScopeRepository,
   SchoolDataScopeService,
 } from "../../school/data-scope/index.js";
+import {
+  RolloverExecutionService,
+  RolloverPlanner,
+  RolloverRepository,
+} from "../../school/rollover/index.js";
 import {
   StudentIndexRepository,
   StudentIndexService,
@@ -201,6 +210,11 @@ export async function createJobExecutions(input: {
         StudentsRepository,
         StudentsService,
         StudentMutationsService,
+        ParamsRepository,
+        ParamsService,
+        RolloverRepository,
+        RolloverPlanner,
+        RolloverExecutionService,
       ],
     },
     { logger: false },
@@ -209,6 +223,7 @@ export async function createJobExecutions(input: {
     imports: app.get(ImportsExecutionService),
     importsUndo: app.get(ImportsUndoExecutionService),
     exports: app.get(ExportsExecutionService),
+    rollover: app.get(RolloverExecutionService),
     close: async () => {
       await app.close();
       await dataSources.onApplicationShutdown();

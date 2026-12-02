@@ -7,6 +7,7 @@ import { EmailDeliveryWorker } from "./email-delivery-worker.js";
 import { FoundationJobsWorker } from "./foundation-jobs-worker.js";
 import { OutboxPublisherWorker } from "./outbox-publisher-worker.js";
 import { QueueWorker, WORKER_CONFIG } from "./queue-worker.js";
+import { RolloverWorker } from "./rollover-worker.js";
 import { SchoolProvisionWorker } from "./school-provision-worker.js";
 import { SubscriptionStatusWorker } from "./subscription-status-worker.js";
 import { TransferTimeoutWorker } from "./transfer-timeout-worker.js";
@@ -38,6 +39,10 @@ const database = loadDatabaseConfig();
       useFactory: () => new FoundationJobsWorker(config, database),
     },
     {
+      provide: RolloverWorker,
+      useFactory: () => new RolloverWorker(config, database),
+    },
+    {
       provide: EmailDeliveryWorker,
       useFactory: () => new EmailDeliveryWorker(config, database),
     },
@@ -59,6 +64,7 @@ try {
   await app.get(OnboardingProvisionWorker).start();
   await app.get(OutboxPublisherWorker).start();
   await app.get(FoundationJobsWorker).start();
+  await app.get(RolloverWorker).start();
   await app.get(EmailDeliveryWorker).start();
   await app.get(SubscriptionStatusWorker).start();
   await app.get(TransferTimeoutWorker).start();

@@ -237,6 +237,14 @@ import {
   SchoolDataScopeService,
 } from "../../src/modules/school/data-scope/index.js";
 import {
+  RolloverAdminController,
+  RolloverController,
+  RolloverExecutionService,
+  RolloverPlanner,
+  RolloverRepository,
+  RolloverService,
+} from "../../src/modules/school/rollover/index.js";
+import {
   StudentIndexController,
   StudentIndexRepository,
   StudentIndexService,
@@ -315,6 +323,8 @@ export async function roleManagementFixture(
       TeachersController,
       TeachingClassesController,
       TransfersController,
+      RolloverAdminController,
+      RolloverController,
       StudentIndexController,
       StudentsController,
       OnboardingController,
@@ -395,6 +405,7 @@ export async function roleManagementFixture(
             ExportsRepository,
           ]
         : []),
+      RolloverExecutionService,
       AuditQueryRepository,
       AuditQueryService,
       MenuManagementRepository,
@@ -454,6 +465,9 @@ export async function roleManagementFixture(
       TeachingClassWriteGuard,
       TransfersRepository,
       TransfersService,
+      RolloverRepository,
+      RolloverPlanner,
+      RolloverService,
       StudentIndexRepository,
       StudentIndexService,
       StudentsRepository,

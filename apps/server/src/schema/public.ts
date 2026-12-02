@@ -26,6 +26,7 @@ export { academicYears, semesters } from "./academic.js";
 export { dictItems, dictTypes } from "./dicts.js";
 export { emailMessages, notifications } from "./notifications.js";
 export { numberIssues, numberRules } from "./numbers.js";
+export { schoolRollovers } from "./rollovers.js";
 
 export const users = pgTable(
   "users",
