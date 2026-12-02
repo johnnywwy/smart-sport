@@ -49,6 +49,10 @@ export const transferRejectSchema = z.strictObject({
   comment: z.string().trim().min(1).max(500),
 });
 export const transferCancelSchema = z.strictObject({ version: versionSchema });
+/** 页面对新能力按动作单独判断，不能从查看范围推断能否发起转入。 */
+export const transferCapabilitiesSchema = z.strictObject({
+  canCreate: z.boolean(),
+});
 export const transferSchema = z.strictObject({
   id: idSchema,
   no: z.string().min(1),
@@ -75,6 +79,7 @@ export type TransferCreate = z.infer<typeof transferCreateSchema>;
 export type TransferApprove = z.infer<typeof transferApproveSchema>;
 export type TransferReject = z.infer<typeof transferRejectSchema>;
 export type TransferCancel = z.infer<typeof transferCancelSchema>;
+export type TransferCapabilities = z.infer<typeof transferCapabilitiesSchema>;
 export type Transfer = z.infer<typeof transferSchema>;
 export type TransferList = z.infer<typeof transferListSchema>;
 export type TransferListQuery = z.infer<typeof transferListQuerySchema>;
