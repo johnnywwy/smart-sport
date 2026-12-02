@@ -98,6 +98,11 @@ import {
   TasksService,
 } from "../../src/modules/foundation/tasks/index.js";
 import {
+  TodosController,
+  TodosRepository,
+  TodosService,
+} from "../../src/modules/foundation/todos/index.js";
+import {
   AcademicController,
   AcademicRepository,
   AcademicService,
@@ -309,6 +314,7 @@ export async function roleManagementFixture(
       OnboardingController,
       TasksController,
       NotificationsController,
+      TodosController,
       SubscriptionsController,
       SchoolAppsController,
       ...(storage
@@ -361,6 +367,8 @@ export async function roleManagementFixture(
       TasksService,
       NotificationsRepository,
       NotificationsService,
+      TodosRepository,
+      TodosService,
       TaskExecutionService,
       ...(storage
         ? [

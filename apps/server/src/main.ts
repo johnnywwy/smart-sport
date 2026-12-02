@@ -87,6 +87,11 @@ import {
   TasksService,
 } from "./modules/foundation/tasks/index.js";
 import {
+  TodosController,
+  TodosRepository,
+  TodosService,
+} from "./modules/foundation/todos/index.js";
+import {
   AcademicController,
   AcademicRepository,
   AcademicService,
@@ -320,6 +325,7 @@ const databaseConfig = loadDatabaseConfig();
     OnboardingController,
     TasksController,
     NotificationsController,
+    TodosController,
     FilesController,
     SchoolFilesController,
     ImportsController,
@@ -370,6 +376,8 @@ const databaseConfig = loadDatabaseConfig();
     TasksService,
     NotificationsRepository,
     NotificationsService,
+    TodosRepository,
+    TodosService,
     TaskExecutionService,
     ObjectStorage,
     FileAccessService,
