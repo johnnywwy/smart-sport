@@ -47,9 +47,15 @@ import {
   TenantService,
 } from "./infra/tenant/index.js";
 import {
+  ExportsController,
+  ExportsRepository,
+  ExportsService,
+} from "./modules/foundation/exports/index.js";
+import {
   FileAccessService,
   FileBoundaryGuard,
   FilesController,
+  FilesExpiryService,
   FilesRepository,
   FilesService,
   SchoolFilesController,
@@ -303,6 +309,7 @@ const databaseConfig = loadDatabaseConfig();
     FilesController,
     SchoolFilesController,
     ImportsController,
+    ExportsController,
     AuditQueryController,
     MenuManagementController,
     ParamsController,
@@ -351,9 +358,12 @@ const databaseConfig = loadDatabaseConfig();
     FileBoundaryGuard,
     FilesRepository,
     FilesService,
+    FilesExpiryService,
     ImportsService,
     ImportsRepository,
     ImportsUndoService,
+    ExportsService,
+    ExportsRepository,
     AuditQueryRepository,
     AuditQueryService,
     AuditPartitionsRepository,

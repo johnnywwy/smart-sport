@@ -102,6 +102,39 @@ export class TeachersService {
       });
     });
   }
+
+  /**
+   * 供导出框架按当前筛选条件抓取全部可见教师；只有调用方已核验敏感权限且显式申请时
+   * 才解密手机号，否则一律返回脱敏值。
+   */
+  exportRows(
+    schoolId: string,
+    query: TeacherListQuery,
+    actor: IdentityContext,
+    includeSensitive: boolean,
+  ) {
+    return this.withScope(schoolId, query, actor, async (school, scope) => {
+      const rows: { name: string; gender: 1 | 2; phone: string | null }[] = [];
+      for (let page = 1; ; page += 1) {
+        const result = await this.repository.teachers(school, scope, {
+          ...query,
+          page,
+          pageSize: 100,
+        });
+        for (const row of result.items)
+          rows.push({
+            name: row.name,
+            gender: row.gender as 1 | 2,
+            phone: includeSensitive
+              ? this.credentials.decryptPhone(row.phoneEnc)
+              : this.credentials.maskedPhone(row.phoneEnc),
+          });
+        if (result.items.length === 0 || rows.length >= result.total) break;
+      }
+      return rows;
+    });
+  }
+
   assignments(
     schoolId: string,
     query: AssignmentListQuery,

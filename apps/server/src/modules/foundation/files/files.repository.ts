@@ -1,5 +1,5 @@
 import { Inject, Injectable } from "@nestjs/common";
-import { and, eq, gt, isNull, sql } from "drizzle-orm";
+import { and, asc, eq, gt, isNull, lt, sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { DRIZZLE } from "../../../database/registry.js";
 import { files } from "../../../schema/public.js";
@@ -57,5 +57,25 @@ export class FilesRepository {
           isNull(files.deletedAt),
         ),
       );
+  }
+
+  /** 到期文件按最早到期顺序取，供清理任务分批处理。 */
+  expired(limit: number) {
+    return this.database
+      .select()
+      .from(files)
+      .where(
+        and(
+          isNull(files.deletedAt),
+          lt(files.expiresAt, sql`clock_timestamp()`),
+        ),
+      )
+      .orderBy(asc(files.expiresAt))
+      .limit(limit);
+  }
+
+  /** 对象删除失败时保留元数据，下一次清理重试，不对账丢对象。 */
+  async purge(id: string) {
+    await this.database.delete(files).where(eq(files.id, id));
   }
 }

@@ -57,9 +57,15 @@ import { MemberCredentials } from "../../src/infra/crypto/member-credentials.js"
 import { PasswordHasher } from "../../src/infra/crypto/password-hasher.js";
 import { ObjectStorage } from "../../src/infra/storage/object-storage.js";
 import {
+  ExportsController,
+  ExportsRepository,
+  ExportsService,
+} from "../../src/modules/foundation/exports/index.js";
+import {
   FileAccessService,
   FileBoundaryGuard,
   FilesController,
+  FilesExpiryService,
   FilesRepository,
   FilesService,
   SchoolFilesController,
@@ -290,7 +296,12 @@ export async function roleManagementFixture(
       SubscriptionsController,
       SchoolAppsController,
       ...(storage
-        ? [FilesController, SchoolFilesController, ImportsController]
+        ? [
+            FilesController,
+            SchoolFilesController,
+            ImportsController,
+            ExportsController,
+          ]
         : []),
       AuditQueryController,
       MenuManagementController,
@@ -340,9 +351,12 @@ export async function roleManagementFixture(
             FileBoundaryGuard,
             FilesRepository,
             FilesService,
+            FilesExpiryService,
             ImportsService,
             ImportsRepository,
             ImportsUndoService,
+            ExportsService,
+            ExportsRepository,
           ]
         : []),
       AuditQueryRepository,

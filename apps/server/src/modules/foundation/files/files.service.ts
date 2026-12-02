@@ -95,7 +95,12 @@ export class FilesService {
   async storeGenerated(
     actor: IdentityContext,
     schoolId: string,
-    input: { filename: string; contentType: string; buffer: Buffer },
+    input: {
+      filename: string;
+      contentType: string;
+      buffer: Buffer;
+      purpose?: "import" | "export";
+    },
   ) {
     const { context, revision } = await this.access.snapshot(actor, schoolId);
     const now = new Date();
@@ -129,7 +134,7 @@ export class FilesService {
         identityId: context.identityId,
         orgId: context.orgId,
         schoolId: schoolId.toLowerCase(),
-        purpose: "import",
+        purpose: input.purpose ?? "import",
         createdAt: now,
         updatedAt: now,
         createdBy: context.identityId,

@@ -167,6 +167,60 @@ export class StudentsService {
     );
   }
 
+  /**
+   * 供导出框架按当前筛选条件抓取全部可见学生：分页只作为取数手段，
+   * 每页仍在同一数据范围内读取；只有显式申请且调用方已核验敏感权限时才解密证件号。
+   */
+  exportRows(
+    schoolId: string,
+    query: StudentListQuery,
+    actor: IdentityContext,
+    includeSensitive: boolean,
+  ) {
+    return this.withScope(
+      schoolId,
+      query,
+      actor,
+      "school:student:view",
+      async (school, scope) => {
+        const rows: {
+          studentNo: string;
+          name: string;
+          gender: 1 | 2;
+          birthday: Date;
+          idType: string;
+          idNo: string | null;
+          className: string;
+          teachingClasses: string[];
+          status: string;
+        }[] = [];
+        for (let page = 1; ; page += 1) {
+          const result = await this.repository.list(school, scope, {
+            ...query,
+            page,
+            pageSize: 100,
+          });
+          for (const row of result.items)
+            rows.push({
+              studentNo: row.studentNo,
+              name: row.name,
+              gender: row.gender,
+              birthday: row.birthday,
+              idType: row.idType,
+              idNo: includeSensitive
+                ? this.credentials.decryptIdCard(row.idCardEnc)
+                : this.credentials.maskedIdCard(row.idCardEnc),
+              className: row.className,
+              teachingClasses: row.teachingClasses,
+              status: row.status,
+            });
+          if (result.items.length === 0 || rows.length >= result.total) break;
+        }
+        return rows;
+      },
+    );
+  }
+
   async read(
     schoolId: string,
     id: string,

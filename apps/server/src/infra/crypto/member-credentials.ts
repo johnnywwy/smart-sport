@@ -52,6 +52,12 @@ export class MemberCredentials {
     return decrypted;
   }
 
+  decryptPhone(value: string | null) {
+    const decrypted = this.decryptField(value, "手机号密文格式无效");
+    if (decrypted === null) return null;
+    return decrypted;
+  }
+
   maskedIdCard(value: string | null) {
     const idCard = this.decryptField(value, "证件号密文格式无效");
     if (idCard === null) return null;
