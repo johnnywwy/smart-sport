@@ -1,10 +1,17 @@
 # 地基 M1 进度记录
 
+## 2026-12-02 · T-113/T-114 导入导出改为 worker 异步消费
+
+- 导入确认与导出生成的业务执行从请求线程移到 `apps/worker`：确认/创建接口只在同一事务内登记任务、写入批次或 `export_requests` 占位并追加 outbox 事件（`import.confirm.requested`、`export.create.requested`），由 `FoundationJobsWorker` 消费执行；`apps/server` 新增 `createJobExecutions` 组装 worker 端依赖，不装配 HTTP guard。
+- 新增批量导出登记表 `export_requests`（迁移 `0044`）与 `import_batches.task_id`（迁移 `0045`），outbox 主题白名单（`0003`）允许两个新主题；worker 沿用 `outbox_consumptions` 去重，重复事件不重复写业务数据，执行失败把任务与批次置失败并保留事件。
+- 前端确认导入后轮询批次详情（`GET /imports/:id`），导出创建后轮询任务终态再取签名链接；任务未结束时提示到任务中心下载。任务中心组件从 `shared/components` 迁到 `layouts/module-layout/components` 以符合依赖边界。
+- 验证：contracts 116 项、Web 67 文件 354 项与生产构建、服务端单元 22 文件 89 项、服务端集成 61 文件 484 项、全仓类型检查 10/10、依赖检查 992 模块无违规、依赖规则 17 项与 lint 通过；未部署生产。撤销异步化与导出中心页面仍待后续。
+
 ## 2026-12-02 · T-169 顶栏任务中心（任务部分）
 
 - 顶栏身份切换旁新增任务入口与进行中角标；任务列表按身份查询本人任务，展示类型、状态、成功/失败统计与创建时间，支持翻页，有进行中任务时每 5 秒轮询并在全部结束后停止。
 - 排队任务可直接取消，执行中任务申请取消并由执行程序在安全节点确认；导入失败行与导出产物可换取签名链接下载，复用同一入口。
-- 请求集中在 `shared/hooks/tasks`，组件与样式在 `shared/components/task-center`；不新增菜单，消息与待办仍按约定等 T-118/T-119。
+- 请求集中在 `shared/hooks/tasks`，组件与样式在 `layouts/module-layout/components/task-center`；不新增菜单，消息与待办仍按约定等 T-118/T-119。
 - 验证：Web 67 文件 354 项、生产构建、前端类型检查与 Biome 通过；未部署生产。完成后发站内消息与消息/待办页面仍待后续。
 
 ## 2026-12-02 · T-114 导出框架

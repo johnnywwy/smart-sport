@@ -18,7 +18,7 @@
 
 **导入批次与撤销**
 
-**import_batches**（学校内的导入放学校库，平台级导入放 public）：no（系统编号 `DR-…`）、feature、file_id、status（previewed · importing · done · undoing · undone · failed）、total / created_count / updated_count / skipped_count、created_ids jsonb（本批新增的记录：表名 → id 列表，含自动新建的班级）、confirmed_by、confirmed_at、undone_by、undone_at。
+**import_batches**（学校内的导入放学校库，平台级导入放 public）：no（系统编号 `DR-…`）、feature、file_id、task_id、status（previewed · importing · done · undoing · undone · failed）、total / created_count / updated_count / skipped_count、created_ids jsonb（本批新增的记录：表名 → id 列表，含自动新建的班级）、result_file_id（失败行文件）、confirmed_by、confirmed_at、undone_by、undone_at。
 
 - 确认导入后 24 小时内可以撤销本批（参数 `import.undo_hours`，默认 24）。
 - 撤销只软删除本批**新增**的记录；本批**更新**过的已有记录不回退，结果页要写明这一点。
@@ -30,13 +30,21 @@
 
 - `GET /api/v1/schools/:schoolId/imports/options?feature=` 返回该功能的真实导入能力 `canImport`，与预览、确认共用同一份功能级权限映射；只能返回布尔值，不能借查看或新增权限推断，也不暴露范围外信息。
 - `GET /api/v1/schools/:schoolId/imports/preview?feature=&fileId=` 已接入真实暂存文件读取。服务端按 feature 精确检查导入权限，再解析首个工作表并返回逐行状态；不能用其他身份、其他学校或过期文件的 fileId 绕过归属校验。
-- `POST /api/v1/schools/:schoolId/imports/confirm` 要求 `feature`、`fileId` 和版本字段。确认时重新从私有对象读取并解析，不接受客户端提交的行内容；存在错误或重复行时返回参数错误。合法预览会创建 `import_batches` 批次并保存 `DR-` 编号、计数、确认身份与24小时截止时间。
+- `POST /api/v1/schools/:schoolId/imports/confirm` 要求 `feature`、`fileId` 和版本字段。确认时重新从私有对象读取并解析，不接受客户端提交的行内容；存在错误或重复行时返回参数错误。合法提交在同一事务内创建 `import_batches`（`status=importing`、绑定任务）、登记任务中心任务并写入 outbox 事件 `import.confirm.requested`，随后由队列 worker 消费执行，请求线程不再同步落库。
+- `GET /api/v1/schools/:schoolId/imports/:id` 返回批次详情，供前端轮询执行进度与终态、失败行文件与可撤销窗口。
 - 学生导入确认已接入真实学生创建服务，要求学年/学期上下文并按班级显示名或学段、入学年份、班号匹配班级；查重、证件加密、student_index 和审计沿用学生写入事务。行政班确认已接入班级创建服务，沿用大学院系专业组合、动作范围、重复班号和审计校验。教师确认已接入教师创建服务，模板要求姓名、性别、手机号、任教班级，默认以手机号生成账号标识并沿用教师账号、身份、角色、手机号加密和审计逻辑。教学班确认已接入教学班创建服务，要求学年/学期上下文，读取教学班名称与可选运动项目。
 - `POST /api/v1/schools/:schoolId/imports/:id/undo` 已实现同步撤销：批次必须是本人本校确认且具备该功能 `import` 权限；24 小时内允许，超时返回 `20301`，已撤销或撤销中返回 `20302`。撤销按 `created_ids` 只软删除本批新增记录并写审计，学生连带学籍、教学班关联与在读索引，行政班或教学班仍有在读学生、记录不存在或状态已变化时跳过并在结果中列出原因；教师撤销会软删除教师档案与本校身份并注销会话。`import_batches` 保存导入时的学年/学期，供撤销重建数据范围。
 - 确认写入时对失败行生成“失败行文件”：沿用原表头追加“错误原因”，只含本批未写入的行，保存为确认身份本人私有文件并通过 `import_batches.result_file_id` 关联；确认结果返回 `failedCount` 与 `resultFileId`，用文件下载接口换取带附件的签名链接。
 - 前端 ImportWizard 已接入学生、行政班、教师、教学班四个列表页：上传（模板与规则）、核对（逐行状态与阻断确认）、结果（批次编号、失败行文件下载与 24 小时内撤销），入口按 `options` 能力的 `canImport` 显示。
 - 确认导入在写业务数据前登记任务中心任务（类型 `import`，`queued` → `running`），只归属确认身份；结束后置 `succeeded`，存在失败行时置 `partial` 并写 `progress=100`，同时把失败行文件写入任务 `result_file_id`，任务中心的“与我相关”可直接下载。任务登记位于确认接口的幂等键范围内，重复提交会重放同一结果而不是再次投递。
-- 撤销按规格应最终在 worker 中异步执行，当前仍在请求内同步完成（见下方撤销小节）；由队列 worker 消费导入任务、撤销异步化与长任务进度拆分仍在 T-113 后续阶段。
+- 撤销按规格应最终在 worker 中异步执行，当前仍在请求内同步完成（见下方撤销小节）；撤销异步化与长任务进度拆分仍在 T-113 后续阶段。
+
+### T-113/T-114 异步 worker 消费（2026-12-02）
+
+- 导入确认与导出生成的业务执行已从请求线程移到 `apps/worker`：请求接口只在同一事务内登记任务、写入业务记录占位（导入批次 / `export_requests`）并追加 outbox 事件，返回排队结果；`apps/server` 的 `createJobExecutions` 组装 worker 端依赖，`apps/worker` 的 `FoundationJobsWorker` 按主题消费事件并回源执行。
+- 新增 outbox 主题 `import.confirm.requested` 与 `export.create.requested`；批量导出登记表 `export_requests`（迁移 `0044`）保存执行所需参数与终态，`import_batches` 增加 `task_id`（迁移 `0045`）。
+- worker 消费沿用 `outbox_consumptions` 去重：重复投递同一事件不会重复写入业务数据；抢占时校验任务未取消/未完成，失败会把任务与批次置失败并保留事件。
+- 前端确认导入后轮询批次详情，导出创建后轮询任务终态再取签名链接；任务未结束时提示到任务中心下载。撤销异步化与导出中心页面仍待后续。
 
 ## 2. 导出
 
@@ -51,7 +59,7 @@
 - 导出前校验该功能的 `export` 动作与学校服务可导出状态；学生、教师显式 `includeSensitive` 时再单独校验该功能的 `sensitive` 动作，失败返回 403。默认一律脱敏，明文文件与审计都不记录明文敏感值。
 - 生成的 xlsx 首行写入导出身份、组织、学校、时间与条数水印，第二行注明“已脱敏”或“含明文敏感信息”，表头之后才是数据；导出成功写 `export.create` 审计，记录功能、条数、是否含明文与文件标识。
 - 导出结果登记任务中心任务（类型 `export`，`queued` → `running` → `succeeded`）并关联 `result_file_id`，前端用文件下载接口换取签名链接。文件 24 小时后过期；清理任务按小时先删对象再删元数据，对象删除失败时保留记录重试，避免孤儿对象。
-- 生成仍在请求内同步执行，队列 worker 消费与导出中心/任务列表页面（T-169）仍待后续；本轮不整体标记 S-12 或 T-169 完成。
+- 生成改由队列 worker 消费 `export.create.requested` 执行：请求接口只在事务内登记任务、写入 `export_requests` 并追加事件，worker 重新解析参数、复核服务状态后分页取数、生成 xlsx、存文件并写审计，终态收敛到任务与 `export_requests`。导出中心/任务列表页面（T-169）仍待后续；本轮不整体标记 S-12 或 T-169 完成。
 
 ## 3. 任务中心
 
@@ -159,7 +167,7 @@
 
 - 业务写库时在同一事务写入事件；worker 轮询投递到 BullMQ，消费者需幂等。
 - 失败指数退避重试，超过 10 次进入运维面板告警。
-- M1 使用的事件：`school.student.created`、`school.student.status_changed`、`subscription.changed`、`scope.changed`（触发缓存失效）。
+- M1 使用的事件：`school.student.created`、`school.student.status_changed`、`subscription.changed`、`scope.changed`（触发缓存失效），以及导入导出的任务事件 `import.confirm.requested`、`export.create.requested`（worker 回源执行，事件载荷只带记录 `recordId` 与 `version`）。
 
 ### T-117 实施约定（用户确认）
 
