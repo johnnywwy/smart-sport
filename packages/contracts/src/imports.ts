@@ -68,6 +68,17 @@ export const importMutationResultSchema = z.strictObject({
   id: idSchema,
   version: versionSchema,
 });
+export const importSkippedRowSchema = z.strictObject({
+  id: idSchema,
+  reason: z.string().min(1).max(200),
+});
+export const importUndoResultSchema = z.strictObject({
+  id: idSchema,
+  version: versionSchema,
+  undoneCount: z.int().nonnegative(),
+  skippedCount: z.int().nonnegative(),
+  skipped: z.array(importSkippedRowSchema).max(10_000),
+});
 export type ImportFeature = z.infer<typeof importFeatureSchema>;
 export type ImportBatchStatus = z.infer<typeof importBatchStatusSchema>;
 export type ImportPreview = z.infer<typeof importPreviewSchema>;
@@ -75,3 +86,5 @@ export type ImportBatch = z.infer<typeof importBatchSchema>;
 export type ImportPreviewQuery = z.infer<typeof importPreviewQuerySchema>;
 export type ImportConfirm = z.infer<typeof importConfirmSchema>;
 export type ImportUndo = z.infer<typeof importUndoSchema>;
+export type ImportSkippedRow = z.infer<typeof importSkippedRowSchema>;
+export type ImportUndoResult = z.infer<typeof importUndoResultSchema>;

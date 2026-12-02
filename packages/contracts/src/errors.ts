@@ -67,6 +67,11 @@ export const transferErrors = {
   20203: { status: 409, message: "转学申请已处理" },
 } as const;
 
+export const importErrors = {
+  20301: { status: 409, message: "已超过批次可撤销时间" },
+  20302: { status: 409, message: "该批次已撤销或正在撤销" },
+} as const;
+
 export const academicErrors = {
   20001: { status: 409, message: "学年已存在" },
   20002: { status: 409, message: "学年已关闭，不能修改" },
@@ -111,6 +116,7 @@ export const apiErrors = {
   ...teacherErrors,
   ...studentErrors,
   ...transferErrors,
+  ...importErrors,
   ...numberErrors,
   ...dictErrors,
   12008: { status: 409, message: "账号信息已存在，请使用追加身份" },
