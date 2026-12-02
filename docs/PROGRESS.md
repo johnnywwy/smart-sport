@@ -1,5 +1,13 @@
 # 地基 M1 进度记录
 
+## 2026-12-03 · T-119 待办分发与处理
+
+- 新增 `public.todos`（迁移 `0049`）：`no`、`type`（transfer_confirm · subscription_review · tenant_delivery_confirm）、`title`、`assignee_org_id`、`required_permission`、`ref_type/ref_id`、`payload`、`status`（pending · approved · rejected · cancelled · expired）、`handled_by/handled_at/comment`。待办编号复用编号规则 `todo / DB`。
+- 分发口径为「组织 + 所需权限」：`GET /todos?tab=pending|done|mine` 只返回归属于当前身份所在组织且当前身份具备 `required_permission` 的行；`mine` 只返回我发起的。`GET /todos/count` 返回 pending/done/mine 计数，待处理数独立于页签，供顶栏角标在任意分页取值。
+- `POST /todos/:id/approve`（可附言）与 `POST /todos/:id/reject`（必须填原因）携带 `version`：非本组织按 404 / 90004、缺所需权限按 403 / 11101、旧版本按 409 / 90002、已被其他人处理按 409 / 20401、已过期按 409 / 20402。
+- 处理在单个事务内完成：一人处理后其他人刷新即看到已处理与处理人；同一事务内向发起人写入站内消息并写审计（`todo.approve` / `todo.reject`）。`TodosService.create` 供业务模块在事务内分发，`(type, ref_type, ref_id)` 在待处理期间唯一，避免同一业务对象重复派单；不做可配置多级审批流。
+- 验证：契约 124 项、待办集成 5 项、服务端类型检查通过；全量回归与前端待办中心（T-169）随后。
+
 ## 2026-12-03 · T-118 站内消息与邮件通道
 
 - 新增 `public.notifications` 与 `public.email_messages`（迁移 `0048`）：消息按 `user_id + client` 收发、`identity_id` 可空，非读部分索引；待发邮件带去重键，`status='failed'` 的记录不占用唯一键，配置补齐后可用同一键重新登记。

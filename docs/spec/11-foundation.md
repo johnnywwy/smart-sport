@@ -202,6 +202,13 @@
 - 接口：`GET /todos?tab=pending|done|mine`、`GET /todos/count`、`POST /todos/:id/approve`、`POST /todos/:id/reject`（带 comment）。
 - 不做可配置多级审批流。
 
+### T-119 实施约定（2026-12-03）
+
+- `public.todos` 保存 `no`、`type`、`title`、`assignee_org_id`、`required_permission`、`ref_type/ref_id`、`payload`、`status`、`handled_by/handled_at/comment`；待办编号复用编号规则对象 `todo`（前缀 `DB`）。
+- 可见与可处理口径一致：待办归属当前身份所在组织，且当前身份具备 `required_permission`；`tab=pending` 为待处理、`tab=done` 为已处理（approved · rejected · cancelled · expired）、`tab=mine` 只返回我发起的（`created_by`）。身份失去所需权限后该待办对其不可见。`GET /todos/count` 返回 `pending/done/mine`，待处理数独立于页签。
+- 处理携带 `version`：非本组织 404 / 90004、缺所需权限 403 / 11101、版本过期 409 / 90002、已被他人处理 409 / 20401、已过期 409 / 20402；通过可附言，驳回必须填原因。处理在单事务内更新状态与处理人、向发起人写一条 `category='todo'` 站内消息、写审计 `todo.approve` / `todo.reject`。
+- `TodosService.create(actor, tx, input)` 供业务模块在业务事务内分发，`no` 由编号服务在同一事务生成；`(type, ref_type, ref_id)` 在 `pending` 期间唯一，重新提交须在上一待办被处理后。没有公开创建接口，不实现可配置多级审批流。
+
 ## 12. 验收标准
 
 - 导入含错误行的文件，预览准确列出错误，确认后只导入正确行，失败行可下载。
