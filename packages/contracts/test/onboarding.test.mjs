@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  completeOnboardingSchema,
   onboardingExamples,
   onboardingProfileSchema,
   onboardingSchoolSchema,
@@ -8,6 +9,23 @@ import {
   onboardingStepSchema,
   submitOnboardingSchema,
 } from "../dist/index.js";
+
+test("提交与完成请求只接受版本号，拒绝额外字段", () => {
+  assert.deepEqual(submitOnboardingSchema.parse({ version: 3 }), {
+    version: 3,
+  });
+  assert.deepEqual(completeOnboardingSchema.parse({ version: 6 }), {
+    version: 6,
+  });
+  assert.equal(
+    completeOnboardingSchema.safeParse({ version: -1 }).success,
+    false,
+  );
+  assert.equal(
+    completeOnboardingSchema.safeParse({ version: 1, force: true }).success,
+    false,
+  );
+});
 
 test("学校开通每步复用共享校验，拒绝错误学制和额外系统字段", () => {
   assert.deepEqual(

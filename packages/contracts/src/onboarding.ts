@@ -84,6 +84,9 @@ export const onboardingStepSchema = z.discriminatedUnion("step", [
 export const submitOnboardingSchema = z.strictObject({
   version: versionSchema,
 });
+export const completeOnboardingSchema = z.strictObject({
+  version: versionSchema,
+});
 export const onboardingListQuerySchema = paginationQuerySchema
   .extend({ status: onboardingStatusSchema.optional() })
   .strict();
@@ -115,4 +118,5 @@ export type OnboardingProfile = z.infer<typeof onboardingProfileSchema>;
 export type OnboardingService = z.infer<typeof onboardingServiceSchema>;
 export type OnboardingDraft = z.infer<typeof onboardingDraftSchema>;
 export type OnboardingStep = z.infer<typeof onboardingStepSchema>;
+export type CompleteOnboarding = z.infer<typeof completeOnboardingSchema>;
 export type OnboardingListQuery = z.infer<typeof onboardingListQuerySchema>;
