@@ -615,12 +615,16 @@ export const tenantRegistryRevision = pgTable(
 
 export { outboxConsumptions, outboxEvents } from "./outbox.js";
 
-export const { schoolSubscriptions, schoolApps, schoolSubscriptionLogs } =
-  createSubscriptionTables({
-    school: organizations.id,
-    identity: identities.id,
-    application: applications.code,
-  });
+export const {
+  schoolSubscriptions,
+  schoolApps,
+  schoolSubscriptionLogs,
+  schoolSubscriptionRequests,
+} = createSubscriptionTables({
+  school: organizations.id,
+  identity: identities.id,
+  application: applications.code,
+});
 
 export const onboardingDrafts = createOnboardingTable({
   organization: organizations.id,

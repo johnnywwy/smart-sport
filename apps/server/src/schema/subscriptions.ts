@@ -1,5 +1,10 @@
-import type { SchoolApp, SubscriptionStatus } from "@smart-sport/contracts";
-import { sql } from "drizzle-orm";
+import type {
+  SchoolApp,
+  SubscriptionRequestStatus,
+  SubscriptionRequestType,
+  SubscriptionStatus,
+} from "@smart-sport/contracts";
+import { desc, sql } from "drizzle-orm";
 import {
   type AnyPgColumn,
   check,
@@ -86,7 +91,9 @@ export function createSubscriptionTables(refs: {
       subscriptionId: uuid("subscription_id")
         .notNull()
         .references(() => schoolSubscriptions.id),
-      action: text("action").$type<"initialize" | "status_changed">().notNull(),
+      action: text("action")
+        .$type<"initialize" | "status_changed" | "request_approved">()
+        .notNull(),
       previousStatus: text("previous_status").$type<SubscriptionStatus>(),
       status: text("status").$type<SubscriptionStatus>().notNull(),
       serviceStart: timestamp("service_start", {
@@ -108,6 +115,62 @@ export function createSubscriptionTables(refs: {
       ),
     ],
   );
+  const schoolSubscriptionRequests = pgTable(
+    "school_subscription_requests",
+    {
+      ...commonColumns(),
+      schoolId: uuid("school_id")
+        .notNull()
+        .references(() => refs.school),
+      no: text("no").notNull(),
+      type: text("type").$type<SubscriptionRequestType>().notNull(),
+      status: text("status").$type<SubscriptionRequestStatus>().notNull(),
+      contractNo: text("contract_no"),
+      serviceStart: timestamp("service_start", {
+        withTimezone: true,
+      }).notNull(),
+      serviceEnd: timestamp("service_end", {
+        withTimezone: true,
+      }).notNull(),
+      graceDays: integer("grace_days").notNull(),
+      salesIdentityId: uuid("sales_identity_id").references(
+        () => refs.identity,
+      ),
+      apps: jsonb("apps").$type<SchoolApp[]>().notNull(),
+      requesterIdentityId: uuid("requester_identity_id")
+        .notNull()
+        .references(() => refs.identity),
+      requesterOrgId: uuid("requester_org_id")
+        .notNull()
+        .references(() => refs.school),
+      todoId: uuid("todo_id"),
+      decidedBy: uuid("decided_by").references(() => refs.identity),
+      decidedAt: timestamp("decided_at", { withTimezone: true }),
+      comment: text("comment"),
+    },
+    (t) => [
+      uniqueIndex("school_subscription_requests_no_active_unique")
+        .on(t.no)
+        .where(sql`${t.deletedAt} IS NULL`),
+      uniqueIndex("school_subscription_requests_pending_unique")
+        .on(t.schoolId)
+        .where(sql`${t.deletedAt} IS NULL AND ${t.status}='pending'`),
+      index("school_subscription_requests_school_idx").on(
+        t.schoolId,
+        desc(t.createdAt),
+        t.id,
+      ),
+      check(
+        "school_subscription_requests_values",
+        sql`${t.version}>=0 AND ${t.serviceStart}<=${t.serviceEnd} AND ${t.graceDays} BETWEEN 0 AND 365 AND ${t.type} IN ('open','renew','change') AND ${t.status} IN ('pending','approved','rejected','cancelled') AND (${t.contractNo} IS NULL OR length(btrim(${t.contractNo})) BETWEEN 1 AND 128) AND (${t.comment} IS NULL OR length(${t.comment})<=500)`,
+      ),
+    ],
+  );
 
-  return { schoolSubscriptions, schoolApps, schoolSubscriptionLogs };
+  return {
+    schoolSubscriptions,
+    schoolApps,
+    schoolSubscriptionLogs,
+    schoolSubscriptionRequests,
+  };
 }
