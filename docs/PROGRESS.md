@@ -1,5 +1,13 @@
 # 地基 M1 进度记录
 
+## 2026-12-03 · T-142 第⑥步可选导入与开通完成
+
+- 新增 `completeOnboardingSchema` 与 `POST /onboarding/:id/complete`（`platform:onboarding:create`，带 `Idempotency-Key`、`version` 与专用资源守卫）。仅本人公司身份可在草稿进入第⑥步后结束向导；未建库、未创建首管、越校或旧版本分别返回 400 / 90004 / 90002。
+- 完成在同一事务内：草稿状态 `import` → `completed`、写 `onboarding.completed` 审计、追加 `onboarding.completed` 可靠事件（携带 `recordId` 与版本，schoolId 非空），并按 `service.salesIdentityId` 给负责销售写 `system` 站内消息；销售未填写或已停用则静默跳过。完成后失效身份上下文。
+- 第⑥步前端不再是占位：草稿进入 `import` 后，向导渲染真实 `ImportWizard`，可在“行政班 / 学生 / 教师”之间切换，复用学校业务导入接口完成上传、预览、确认、失败行下载与 24 小时内撤销；导入为可选，未导入也可点“完成开通”结束向导。
+- 完成能力复用 `onboardingEditable`：第⑥步仅当草稿为 `import` 且当前身份具备 `platform:onboarding:create` 时可点完成；无权限身份只看结果与说明。`ImportWizard` 仅在拿到 `draft.schoolId` 后挂载，满足 Hook 调用规则。
+- 验证：新增 3 项真实 PostgreSQL/Redis 集成用例（完成写入审计与事件、同键重放不重复、未到第⑥步/越权/账号令牌/旧版本、销售站内消息），`onboarding` 相关 5 个集成文件共 29 项通过；契约 133 项、前端 82 文件 388 项、Web 生产构建、全仓类型检查、Biome 与 HeroUI 约定检查、依赖边界检查（17 项）全部通过。合同开通审核打通、第⑥步真实浏览器逐屏复核仍待补。
+
 ## 2026-12-03 · T-165 服务与应用前端
 
 - 新增 `/m/platform-admin/subscription` 页面（平台管理模块 `subscription` 菜单）：默认展示服务与应用列表，按学校名称搜索，可按服务状态与到期时间（30 / 90 天内）筛选，列表列展示服务编号、合同编号、服务期、宽限期、状态与负责销售。
