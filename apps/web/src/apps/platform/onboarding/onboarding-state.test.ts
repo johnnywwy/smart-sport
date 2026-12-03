@@ -129,6 +129,32 @@ describe("学校开通前端契约适配", () => {
       ),
     ).toBe(true);
     expect(
+      onboardingEditable(
+        {
+          ...base,
+          status: "import",
+          step: 6,
+          allowedActions: [],
+        },
+        6,
+        options,
+      ),
+    ).toBe(true);
+    expect(
+      onboardingEditable(
+        { ...base, status: "administrator", step: 6, allowedActions: [] },
+        6,
+        options,
+      ),
+    ).toBe(false);
+    expect(
+      onboardingEditable(
+        { ...base, status: "import", step: 6, allowedActions: [] },
+        6,
+        { ...options, allowedActions: ["update"] },
+      ),
+    ).toBe(false);
+    expect(
       onboardingQueryString({
         ...{
           page: 2,

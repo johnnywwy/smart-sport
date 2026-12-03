@@ -44,3 +44,28 @@
   font-size: 13px;
   line-height: 1.7;
 }
+.onboarding-import-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.onboarding-import-error {
+  margin: 0;
+  color: var(--danger);
+  font-size: 13px;
+}
+.onboarding-import > .import-wizard {
+  align-self: stretch;
+}
+.onboarding-import-footer {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  align-self: stretch;
+}
+.onboarding-import-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
+}

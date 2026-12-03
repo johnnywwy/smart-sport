@@ -1,4 +1,5 @@
 import {
+  completeOnboardingSchema,
   type OnboardingAdministrator,
   type OnboardingDraft,
   type OnboardingStep,
@@ -122,5 +123,16 @@ export const createOnboardingAdministrator = (
     `/api/v1/onboarding/${id}/administrator`,
     onboardingAdministratorResultSchema,
     onboardingAdministratorSchema.parse(input),
+    context,
+  );
+/** 第⑥步完成向导：导入为可选，未导入也可直接结束并记录开通完成。 */
+export const completeOnboarding = (
+  row: OnboardingDraft,
+  context: FormSubmissionContext,
+) =>
+  onboardingWrite(
+    `/api/v1/onboarding/${row.id}/complete`,
+    onboardingDraftSchema,
+    completeOnboardingSchema.parse({ version: row.version }),
     context,
   );

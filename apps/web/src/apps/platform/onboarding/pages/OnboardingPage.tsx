@@ -5,6 +5,7 @@ import { useApiEvents } from "../../../../shared/stores/api-events";
 import { OnboardingList } from "../components/onboarding-list/OnboardingList";
 import { OnboardingWizard } from "../components/onboarding-wizard/OnboardingWizard";
 import {
+  completeOnboarding,
   createOnboarding,
   createOnboardingAdministrator,
   saveOnboarding,
@@ -102,6 +103,12 @@ export function OnboardingPage({ identityId }: { identityId: string }) {
             .notifySuccess(
               retry ? "已重新提交学校库开通。" : "已提交学校库开通任务。",
             );
+        }}
+        onComplete={async (context) => {
+          if (!data.detail.data) return;
+          const saved = await completeOnboarding(data.detail.data, context);
+          await data.updated(saved);
+          useApiEvents.getState().notifySuccess("学校开通已完成。");
         }}
       />
     );

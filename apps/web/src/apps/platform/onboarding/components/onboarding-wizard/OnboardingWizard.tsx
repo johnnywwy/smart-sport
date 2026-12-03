@@ -26,6 +26,7 @@ export function OnboardingWizard({
   onSave,
   onAdministrator,
   onProvision,
+  onComplete,
   onBack,
   onReload,
 }: {
@@ -44,6 +45,7 @@ export function OnboardingWizard({
     retry: boolean,
     context: FormSubmissionContext,
   ) => Promise<void>;
+  onComplete: (context: FormSubmissionContext) => Promise<void>;
   onBack: () => void;
   onReload: () => Promise<OnboardingDraft>;
 }) {
@@ -52,10 +54,15 @@ export function OnboardingWizard({
   const step = draft.status === "draft" ? selectedStep : draft.step;
   const [busy, setBusy] = useState(false);
   const [provisionSubmission] = useState(createFormSubmission);
+  const [completionSubmission] = useState(createFormSubmission);
   useEffect(() => {
     provisionSubmission.reset();
     return () => provisionSubmission.dispose();
   }, [provisionSubmission]);
+  useEffect(() => {
+    completionSubmission.reset();
+    return () => completionSubmission.dispose();
+  }, [completionSubmission]);
   const [error, setError] = useState("");
   const [credentials, setCredentials] = useState<ReturnType<
     typeof onboardingAdministratorResultSchema.parse
@@ -85,6 +92,23 @@ export function OnboardingWizard({
     } catch (error) {
       setError(
         error instanceof Error ? error.message : "提交失败，请稍后重试。",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function complete() {
+    if (busy) return;
+    setBusy(true);
+    setError("");
+    try {
+      await completionSubmission.run(
+        { id: draft.id, version: draft.version },
+        async (_, context) => onComplete(context),
+      );
+    } catch (error) {
+      setError(
+        error instanceof Error ? error.message : "结束开通失败，请稍后重试。",
       );
     } finally {
       setBusy(false);
@@ -183,7 +207,16 @@ export function OnboardingWizard({
               }}
             />
           )}
-          {step >= 6 && <OnboardingImport draft={draft} onBack={onBack} />}
+          {step >= 6 && (
+            <OnboardingImport
+              draft={draft}
+              disabled={!editable}
+              busy={busy}
+              error={error}
+              onBack={onBack}
+              onComplete={() => void complete()}
+            />
+          )}
           {step > 1 && step <= 4 && draft.status === "draft" && (
             <Button
               variant="secondary"

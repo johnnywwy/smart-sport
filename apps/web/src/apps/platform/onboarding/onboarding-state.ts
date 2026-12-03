@@ -55,11 +55,19 @@ export function onboardingEditable(
   step: number,
   options: OnboardingOptions,
 ) {
-  return step <= 3
-    ? row.status === "draft" && row.allowedActions.includes("update")
-    : step === 5 &&
-        row.status === "administrator" &&
-        options.allowedActions.includes("create");
+  if (step <= 3)
+    return row.status === "draft" && row.allowedActions.includes("update");
+  if (step === 5)
+    return (
+      row.status === "administrator" &&
+      options.allowedActions.includes("create")
+    );
+  // 第⑥步导入可选；只要建库与首管完成，具备 create 能力的本人即可结束向导。
+  return (
+    step === 6 &&
+    row.status === "import" &&
+    options.allowedActions.includes("create")
+  );
 }
 export const schoolFormSchema = onboardingSchoolSchema.extend({
   version: versionSchema,
