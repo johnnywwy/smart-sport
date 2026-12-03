@@ -1,0 +1,41 @@
+.subscription-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.subscription-list-status {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  padding: 2px 10px;
+  font-size: 12px;
+  background: var(--color-surface-tertiary, #f2f3f5);
+  color: var(--color-text-secondary, #5a5f6a);
+}
+
+.subscription-list-status[data-status="active"] {
+  background: rgba(16, 185, 129, 0.12);
+  color: #047857;
+}
+
+.subscription-list-status[data-status="trial"] {
+  background: rgba(59, 130, 246, 0.12);
+  color: #1d4ed8;
+}
+
+.subscription-list-status[data-status="grace"] {
+  background: rgba(245, 158, 11, 0.16);
+  color: #b45309;
+}
+
+.subscription-list-status[data-status="suspended"] {
+  background: rgba(239, 68, 68, 0.12);
+  color: #b91c1c;
+}
+
+.subscription-list-note {
+  margin: 0;
+  font-size: 12px;
+  color: var(--color-text-tertiary, #8b909a);
+}

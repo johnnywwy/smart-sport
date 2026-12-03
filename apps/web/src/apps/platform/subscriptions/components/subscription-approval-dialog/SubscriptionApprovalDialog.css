@@ -1,0 +1,16 @@
+.subscription-approval-dialog .subscription-approval-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 8px 24px;
+  margin: 0 0 12px;
+}
+
+.subscription-approval-dialog .subscription-approval-summary dt {
+  font-size: 12px;
+  color: var(--color-text-tertiary, #8b909a);
+}
+
+.subscription-approval-dialog .subscription-approval-summary dd {
+  margin: 2px 0 0;
+  font-size: 13px;
+}

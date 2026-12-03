@@ -10,6 +10,7 @@ import {
   ScopeWorkspace,
 } from "../../apps/organization/scopes";
 import { OnboardingPage } from "../../apps/platform/onboarding";
+import { SubscriptionsPage } from "../../apps/platform/subscriptions";
 import { AgentGrantsPage } from "../../apps/school/agent-grants";
 import { ClassesPage } from "../../apps/school/classes";
 import { CollegesPage } from "../../apps/school/colleges";
@@ -356,6 +357,9 @@ export function WorkbenchPage() {
         />
       ) : selected?.key === "onboarding" && module.code === "platform-admin" ? (
         <OnboardingPage key={identity.id} identityId={identity.id} />
+      ) : selected?.key === "subscription" &&
+        module.code === "platform-admin" ? (
+        <SubscriptionsPage key={identity.id} identityId={identity.id} />
       ) : selected?.key === "academic" && module.code === "platform-admin" ? (
         <AcademicYearsPage key={identity.id} identityId={identity.id} />
       ) : selected?.key === "dictionaries" &&
