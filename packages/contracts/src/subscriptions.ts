@@ -218,6 +218,9 @@ export type SubscriptionRequestReject = z.infer<
   typeof subscriptionRequestRejectSchema
 >;
 export type SubscriptionRequest = z.infer<typeof subscriptionRequestSchema>;
+export type SubscriptionRequestApp = z.infer<
+  typeof subscriptionRequestAppSchema
+>;
 export type SubscriptionRequestOptions = z.infer<
   typeof subscriptionRequestOptionsSchema
 >;
