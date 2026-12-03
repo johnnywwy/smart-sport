@@ -144,7 +144,7 @@ export class SubscriptionLifecycleService {
     tx: SubscriptionTransaction,
     row: SubscriptionRow,
     previousStatus: SubscriptionRow["status"] | null,
-    action: "initialize" | "status_changed",
+    action: "initialize" | "status_changed" | "request_approved",
     actorId: string | null,
   ) {
     const { apps } = await this.repository.snapshot(row.schoolId, tx);
@@ -178,5 +178,14 @@ export class SubscriptionLifecycleService {
       },
       actorId,
     );
+  }
+  /** 审核通过后的续约/变更复用同一套历史、审计与失效事件写入。 */
+  recordChange(
+    tx: SubscriptionTransaction,
+    row: SubscriptionRow,
+    previousStatus: SubscriptionRow["status"],
+    actorId: string,
+  ) {
+    return this.record(tx, row, previousStatus, "request_approved", actorId);
   }
 }

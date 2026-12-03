@@ -17,6 +17,8 @@ import {
 import {
   SchoolAppsController,
   SubscriptionLifecycleService,
+  SubscriptionRequestsRepository,
+  SubscriptionRequestsService,
   SubscriptionsController,
   SubscriptionsService,
 } from "../../src/modules/platform/subscription/index.js";
@@ -379,6 +381,8 @@ export async function roleManagementFixture(
       OnboardingSubmissionService,
       OnboardingResourceGuard,
       TasksRepository,
+      SubscriptionRequestsRepository,
+      SubscriptionRequestsService,
       SubscriptionsService,
       TasksService,
       NotificationsRepository,

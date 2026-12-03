@@ -1,5 +1,6 @@
 import type {
   SchoolApp,
+  SubscriptionRequestApp,
   SubscriptionRequestStatus,
   SubscriptionRequestType,
   SubscriptionStatus,
@@ -136,7 +137,7 @@ export function createSubscriptionTables(refs: {
       salesIdentityId: uuid("sales_identity_id").references(
         () => refs.identity,
       ),
-      apps: jsonb("apps").$type<SchoolApp[]>().notNull(),
+      apps: jsonb("apps").$type<SubscriptionRequestApp[]>().notNull(),
       requesterIdentityId: uuid("requester_identity_id")
         .notNull()
         .references(() => refs.identity),

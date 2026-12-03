@@ -6,6 +6,7 @@ import type {
 } from "@smart-sport/contracts";
 import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
+import { v7 } from "uuid";
 import { DRIZZLE } from "../../../database/registry.js";
 import { auditWriter } from "../../../infra/audit/audit-writer.js";
 import {
@@ -217,6 +218,77 @@ export class SubscriptionRepository {
         )
         .returning()
     )[0];
+  }
+  /** 续约或变更应用时按版本整体替换服务期与合同信息。 */
+  async update(
+    tx: SubscriptionTransaction,
+    row: SubscriptionRow,
+    patch: {
+      contractNo: string | null;
+      serviceStart: Date;
+      serviceEnd: Date;
+      graceDays: number;
+      status: SubscriptionStatus;
+      salesIdentityId: string | null;
+      updatedBy: string;
+    },
+  ) {
+    return (
+      (
+        await tx
+          .update(schoolSubscriptions)
+          .set({
+            contractNo: patch.contractNo,
+            serviceStart: patch.serviceStart,
+            serviceEnd: patch.serviceEnd,
+            graceDays: patch.graceDays,
+            status: patch.status,
+            salesIdentityId: patch.salesIdentityId,
+            updatedBy: patch.updatedBy,
+            updatedAt: new Date(),
+            version: sql`${schoolSubscriptions.version}+1`,
+          })
+          .where(
+            and(
+              eq(schoolSubscriptions.id, row.id),
+              eq(schoolSubscriptions.version, row.version),
+              isNull(schoolSubscriptions.deletedAt),
+            ),
+          )
+          .returning()
+      )[0] ?? null
+    );
+  }
+  /** 应用开通采用记录级 upsert，重复审核不产生第二条有效记录。 */
+  upsertApp(
+    tx: SubscriptionTransaction,
+    input: {
+      schoolId: string;
+      appCode: string;
+      startDate: Date;
+      endDate: Date;
+      source: "contract" | "trial" | "gift";
+      actorId: string;
+    },
+  ) {
+    return tx.execute(
+      sql`INSERT INTO public.school_apps (id,school_id,app_code,start_date,end_date,source,created_by,updated_by)
+          VALUES (${v7()},${input.schoolId}::uuid,${input.appCode},${input.startDate},${input.endDate},${input.source},${input.actorId},${input.actorId})
+          ON CONFLICT (school_id,app_code) WHERE deleted_at IS NULL
+          DO UPDATE SET start_date=EXCLUDED.start_date,end_date=EXCLUDED.end_date,source=EXCLUDED.source,updated_by=EXCLUDED.updated_by,updated_at=now(),version=public.school_apps.version+1`,
+    );
+  }
+  /** 变更应用时只软删除本批未保留的应用，基础应用由调用方固定在保留清单。 */
+  softDeleteApps(
+    tx: SubscriptionTransaction,
+    schoolId: string,
+    keepCodes: string[],
+    actorId: string,
+  ) {
+    return tx.execute(
+      sql`UPDATE public.school_apps SET deleted_at=now(),updated_by=${actorId},updated_at=now(),version=version+1
+          WHERE school_id=${schoolId}::uuid AND deleted_at IS NULL AND app_code <> ALL(${keepCodes}::text[])`,
+    );
   }
   log(
     tx: SubscriptionTransaction,

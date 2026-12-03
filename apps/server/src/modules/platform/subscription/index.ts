@@ -11,6 +11,8 @@ import { SubscriptionLifecycleService } from "./subscription-lifecycle.service.j
 
 export { SubscriptionRepository } from "./subscription.repository.js";
 export { SubscriptionLifecycleService } from "./subscription-lifecycle.service.js";
+export { SubscriptionRequestsRepository } from "./subscription-requests.repository.js";
+export { SubscriptionRequestsService } from "./subscription-requests.service.js";
 export { SubscriptionStateService } from "./subscription-state.service.js";
 export {
   SchoolAppsController,
