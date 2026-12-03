@@ -1,5 +1,14 @@
 # 地基 M1 进度记录
 
+## 2026-12-03 · T-071 学校服务申请与审核
+
+- 新增 `public.school_subscription_requests`（迁移 `0052`）：保存学校、申请类型（open · renew · change）、状态（pending · approved · rejected · cancelled）、目标合同与服务期、宽限期、负责销售、应用快照、发起人与处理信息；同一学校 `deleted_at IS NULL AND status='pending'` 唯一，避免并发审核互相覆盖。服务历史动作补充 `request_approved`。
+- 接口：`GET /subscriptions/:schoolId/requests`、`GET /subscriptions/:schoolId/requests/options`、`POST /subscriptions/:schoolId/requests`（`platform:subscription:create`，带幂等键）、`POST /subscriptions/:schoolId/requests/:id/approve|reject`（`platform:subscription:approve`，带幂等键与版本）。查看与能力要求 `platform:subscription:view` 且服务动作范围包含该校；缺功能权限 403 / 11101，越校 404 / 90004，旧版本 409 / 90002。
+- 提交申请时校验学校存在、开通申请要求学校当前没有服务、续约与变更要求已有服务、负责销售是真实公司身份、应用必须在适用于学校的声明内；同一学校已有待审申请直接拒绝。基础应用 `school`、`org` 始终跟随服务期，额外应用由申请显式给出，续约未给出时沿用现值。
+- 审核在单个事务内完成：开通复用 T-070 服务初始化（写初始化历史与审计），续约/变更按版本更新合同、服务期、宽限期、销售与状态，应用记录级 upsert，变更申请对未保留应用软删除；随后写 `request_approved` 历史、审计与 `subscription.changed` 失效事件。驳回只改状态、写审计并通知发起人。
+- 申请通过 `subscription_review` 待办分发到发起人所属公司组织，所需权限为 `platform:subscription:approve`；待办中心处理与专用接口走同一套业务逻辑，发起人审核自己的申请返回 13004。审核结果给发起人写站内消息。
+- 验证：新增 4 项真实 PostgreSQL/Redis 集成用例，覆盖开通申请到应用立即可用、待办生成与处理、续约后服务期与基础应用同步延长、重复待审 409、自审 13004、无权限 403、不适用应用 400、跨校 404、旧版本 409；迁移清单断言补 `0052`，`users` 与 `subscriptions` 既有 18 项集成回归通过；服务端类型检查通过。前端“服务与应用”页面属 T-165，尚未接入。
+
 ## 2026-12-03 · T-199 学年升级页面
 
 - 新增 `/m/base/rollover` 页面：概览展示“从当前学年升到目标学年”、四个步骤摘要与“开始升级”；缺目标学年时禁用入口并指向“平台管理 → 学年学期”。

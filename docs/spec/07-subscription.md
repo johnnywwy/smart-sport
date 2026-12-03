@@ -86,3 +86,12 @@ suspended --学校申请--> 导出交付后归档或销毁（spec 06）
 - 日期输入为 `YYYY-MM-DD`，按上海零时保存为 timestamptz。试用默认天数和宽限天数在初始化时读取系统参数并固化，改默认参数不改变既有服务。合同服务必须给出合同编号和服务期；基础应用自动创建，其他应用只能来自适用于学校的代码声明。
 - `school_subscriptions`、`school_apps` 均带公共字段；每校一条未删除服务、每校每应用一条未删除开通记录。历史记录保存状态及应用快照；状态变化的历史、审计、outbox（subscription.changed）同事务提交。应用/服务变更触发数据库身份版本失效，不依赖进程内缓存广播。
 - 导航对学校类身份按本校服务和应用过滤，公司/教育局的全局导航不绑定某一所学校。停用管理员的基础应用导航允许以已授权的 export 动作保留对应菜单，不能将此例外扩展为 view 权限。T-053已接入公司/教育局/本校的全局逐动作学校守卫，位于上传与幂等处理之前；代理授权上限待T-052，年级/班级范围内核由T-054提供并等待业务接口接入，均不整体标完成。
+
+## 10. T-071 实施边界
+
+- `school_subscription_requests` 保存 open / renew / change 三类申请。同一学校同时只允许一条 `pending` 申请；撤销与再次提交通过先处理或驳回旧申请完成，不提供平行待审。
+- 申请内容包含目标合同编号、服务期、宽限期、负责销售和应用清单。open 要求学校当前没有服务；renew 要求已有服务且必须填写合同编号；change 以提交的应用清单为最终集合，基础应用 `school`、`org` 不允许移除。续约未提交应用清单时沿用现有额外应用。
+- 只有具备 `platform:subscription:create` 且其数据范围包含该校的公司身份可以提交；只有具备 `platform:subscription:approve` 且范围包含该校的人可以审核。发起人不能审核自己的申请，返回 13004。
+- 审核通过与驳回都生成 `subscription_review` 待办；待办处理与专用审核接口共用同一套事务逻辑。通过时在同一事务内写服务、应用、`school_subscription_logs`（action=`request_approved`，开通仍为 `initialize`）、审计与 `subscription.changed`，随后应用与菜单立即按新状态生效；驳回只改申请状态并通知发起人。
+- 接口：`GET /subscriptions/:schoolId/requests`、`GET /subscriptions/:schoolId/requests/options`、`POST /subscriptions/:schoolId/requests`、`POST /subscriptions/:schoolId/requests/:id/approve`、`POST /subscriptions/:schoolId/requests/:id/reject`。写接口带幂等键，审核带 `version`；旧版本 90002，越校 90004，缺功能权限 11101。
+- 前端“服务与应用”页面属于 T-165，需按上述接口展示服务列表、详情、申请与审核入口；不提供绕过审核的管理写入口。
