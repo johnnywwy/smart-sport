@@ -213,6 +213,24 @@ export class OnboardingRepository extends Repository<typeof onboardingDrafts> {
         )
     )[0];
   }
+  /** 完成开通需要通知负责销售；按身份定位其可登录账号，停用则不通知。 */
+  async identityUserId(tx: OnboardingTransaction, identityId: string) {
+    return (
+      await tx
+        .select({ id: users.id })
+        .from(identities)
+        .innerJoin(users, eq(users.id, identities.userId))
+        .where(
+          and(
+            eq(identities.id, identityId),
+            eq(identities.status, 1),
+            isNull(identities.deletedAt),
+            eq(users.status, 1),
+            isNull(users.deletedAt),
+          ),
+        )
+    )[0];
+  }
   audit(tx: OnboardingTransaction, input: typeof auditLogs.$inferInsert) {
     return auditWriter.write(tx, input);
   }

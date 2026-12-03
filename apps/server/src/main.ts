@@ -1,5 +1,6 @@
 import {
   OnboardingAdministratorService,
+  OnboardingCompletionService,
   OnboardingController,
   OnboardingRepository,
   OnboardingResourceGuard,
@@ -376,6 +377,7 @@ const databaseConfig = loadDatabaseConfig();
     AgentGrantsRepository,
     AgentGrantsService,
     OnboardingAdministratorService,
+    OnboardingCompletionService,
     OnboardingRepository,
     OnboardingService,
     OnboardingSubmissionService,

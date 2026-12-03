@@ -9,6 +9,7 @@ import {
   UseGuards,
 } from "@nestjs/common";
 import {
+  completeOnboardingSchema,
   createOnboardingSchema,
   type OnboardingAdministrator,
   type OnboardingListQuery,
@@ -31,6 +32,7 @@ import { ApiZodResponse, ZodRequest } from "../../../zod-route.js";
 import type { IdentityContext } from "../identity-context/index.js";
 import { OnboardingService } from "./onboarding.service.js";
 import { OnboardingAdministratorService } from "./onboarding-administrator.service.js";
+import { OnboardingCompletionService } from "./onboarding-completion.service.js";
 import { OnboardingResourceGuard } from "./onboarding-resource.guard.js";
 import { OnboardingSubmissionService } from "./onboarding-submission.service.js";
 @Controller("api/v1/onboarding")
@@ -38,6 +40,8 @@ export class OnboardingController {
   constructor(
     @Inject(OnboardingAdministratorService)
     private readonly administrators: OnboardingAdministratorService,
+    @Inject(OnboardingCompletionService)
+    private readonly completion: OnboardingCompletionService,
     @Inject(OnboardingService) private readonly service: OnboardingService,
     @Inject(OnboardingSubmissionService)
     private readonly submission: OnboardingSubmissionService,
@@ -197,6 +201,35 @@ export class OnboardingController {
       this.actor(),
       params.id,
       input,
+      this.cls.getId(),
+    );
+  }
+  @Post(":id/complete")
+  @HttpCode(200)
+  @RequirePermissions("platform:onboarding:create")
+  @UseGuards(OnboardingResourceGuard)
+  @Idempotent("onboarding.complete", (context) => {
+    const request = context
+      .switchToHttp()
+      .getRequest<{ auth: { identityId?: string }; params: { id: string } }>();
+    return request.auth.identityId
+      ? `${request.auth.identityId}:${request.params.id.toLowerCase()}`
+      : undefined;
+  })
+  @Header("Cache-Control", "no-store")
+  @ApiZodResponse(
+    200,
+    successResponseSchema(onboardingDraftSchema),
+    "完成学校开通向导并记录开通完成",
+  )
+  complete(
+    @ZodRequest("params", onboardingParamsSchema) params: { id: string },
+    @ZodRequest("body", completeOnboardingSchema) input: { version: number },
+  ) {
+    return this.completion.complete(
+      this.actor(),
+      params.id,
+      input.version,
       this.cls.getId(),
     );
   }

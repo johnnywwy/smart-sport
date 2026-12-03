@@ -2,6 +2,7 @@ export { OnboardingController } from "./onboarding.controller.js";
 export { OnboardingRepository } from "./onboarding.repository.js";
 export { OnboardingService } from "./onboarding.service.js";
 export { OnboardingAdministratorService } from "./onboarding-administrator.service.js";
+export { OnboardingCompletionService } from "./onboarding-completion.service.js";
 export { OnboardingResourceGuard } from "./onboarding-resource.guard.js";
 export { OnboardingSubmissionService } from "./onboarding-submission.service.js";
 

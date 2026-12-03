@@ -8,6 +8,7 @@ import {
 import { outboxProviders } from "../../src/modules/foundation/outbox/index.js";
 import {
   OnboardingAdministratorService,
+  OnboardingCompletionService,
   OnboardingController,
   OnboardingRepository,
   OnboardingResourceGuard,
@@ -374,6 +375,7 @@ export async function roleManagementFixture(
           }),
       },
       OnboardingAdministratorService,
+      OnboardingCompletionService,
       OnboardingRepository,
       ...outboxProviders,
       SubscriptionLifecycleService,
