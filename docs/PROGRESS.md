@@ -1,5 +1,15 @@
 # 地基 M1 进度记录
 
+## 2026-12-03 · T-165 服务与应用前端
+
+- 新增 `/m/platform-admin/subscription` 页面（平台管理模块 `subscription` 菜单）：默认展示服务与应用列表，按学校名称搜索，可按服务状态与到期时间（30 / 90 天内）筛选，列表列展示服务编号、合同编号、服务期、宽限期、状态与负责销售。
+- 列表点击“查看服务与应用”后通过 `?school=<id>` 进入详情：展示合同、服务期与宽限期、负责销售、已开通应用、申请与审核、变更历史（含 `initialize`、`status_changed`、`request_approved`）。
+- 详情右上角“提交续约申请”与审核行内“通过 / 驳回”复用公共 `FormDialog`：续约/变更申请按 `POST /subscriptions/:schoolId/requests` 提交，审核按 `approve` / `reject` 提交，均携带幂等键与取消信号，审核携带版本做乐观锁。
+- 申请表单按真实规则收集目标合同编号、服务期与宽限期，负责销售沿用 `detail.salesIdentityId`（无销售时为 `null`），基础应用 `school`、`org` 随服务期自动带上；表单校验复用 `subscriptionRequestCreateSchema`，不旁路后端校验。
+- 服务列表要求 `platform:subscription:view`，能力接口 `requests/options` 反馈当前身份能否提交申请（`canCreate`）；无提交能力时保留查看与审核入口并给出说明，不显示会静默失败的按钮。
+- 组件按目录拆分（列表、详情、申请表单、审核弹窗），CSS 归属各自组件与页面目录，未改全局 `styles.css`；交互组件全部来自 HeroUI / HeroUI Pro。
+- 验证：新增 2 项前端测试文件（状态规则与请求键、请求体共 6 项）；前端全量 82 文件 388 项、全仓类型检查、Biome 与 HeroUI 约定检查、依赖边界检查、前端构建均通过。修复既有 `RolloverFlow` 由 `shared/api` 直接引用 `ApiError` 造成的依赖违规，改为从 `shared/errors` 引用。
+
 ## 2026-12-03 · T-071 学校服务申请与审核
 
 - 新增 `public.school_subscription_requests`（迁移 `0052`）：保存学校、申请类型（open · renew · change）、状态（pending · approved · rejected · cancelled）、目标合同与服务期、宽限期、负责销售、应用快照、发起人与处理信息；同一学校 `deleted_at IS NULL AND status='pending'` 唯一，避免并发审核互相覆盖。服务历史动作补充 `request_approved`。

@@ -94,4 +94,4 @@ suspended --学校申请--> 导出交付后归档或销毁（spec 06）
 - 只有具备 `platform:subscription:create` 且其数据范围包含该校的公司身份可以提交；只有具备 `platform:subscription:approve` 且范围包含该校的人可以审核。发起人不能审核自己的申请，返回 13004。
 - 审核通过与驳回都生成 `subscription_review` 待办；待办处理与专用审核接口共用同一套事务逻辑。通过时在同一事务内写服务、应用、`school_subscription_logs`（action=`request_approved`，开通仍为 `initialize`）、审计与 `subscription.changed`，随后应用与菜单立即按新状态生效；驳回只改申请状态并通知发起人。
 - 接口：`GET /subscriptions/:schoolId/requests`、`GET /subscriptions/:schoolId/requests/options`、`POST /subscriptions/:schoolId/requests`、`POST /subscriptions/:schoolId/requests/:id/approve`、`POST /subscriptions/:schoolId/requests/:id/reject`。写接口带幂等键，审核带 `version`；旧版本 90002，越校 90004，缺功能权限 11101。
-- 前端“服务与应用”页面属于 T-165，需按上述接口展示服务列表、详情、申请与审核入口；不提供绕过审核的管理写入口。
+- 前端“服务与应用”页面（T-165）已接入：平台管理模块 `subscription` 菜单下展示服务列表与详情（含应用、申请审核、变更历史）；提交续约/变更申请与审核复用公共 `FormDialog`，只调用上述接口，不提供绕过审核的管理写入口。负责销售沿用在册销售身份，无销售时为空。
