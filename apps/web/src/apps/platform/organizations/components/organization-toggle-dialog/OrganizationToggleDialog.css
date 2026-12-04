@@ -1,0 +1,20 @@
+.organization-toggle-dialog {
+  max-width: 440px;
+}
+
+.organization-toggle-body {
+  display: grid;
+  gap: 8px;
+  font-size: 14px;
+}
+
+.organization-toggle-error {
+  color: var(--danger);
+  font-size: 13px;
+}
+
+.organization-toggle-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}

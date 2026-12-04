@@ -1,0 +1,31 @@
+.organization-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.organization-list-status {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  padding: 2px 10px;
+  font-size: 12px;
+  background: var(--color-surface-tertiary, #f2f3f5);
+  color: var(--color-text-secondary, #5a5f6a);
+}
+
+.organization-list-status[data-status="1"] {
+  background: rgba(16, 185, 129, 0.12);
+  color: #047857;
+}
+
+.organization-list-status[data-status="0"] {
+  background: rgba(148, 163, 184, 0.18);
+  color: #475569;
+}
+
+.organization-list-note {
+  margin: 0;
+  font-size: 12px;
+  color: var(--color-text-tertiary, #8b909a);
+}
