@@ -67,6 +67,17 @@ export const toggleOrganizationRequestSchema = z.object({
 export const organizationParamsSchema = z.object({ id: idSchema });
 export const organizationListSchema = paginatedSchema(organizationSchema);
 
+/**
+ * 列表的查看范围不能推断新增或修改能力：
+ * 新增按钮与行操作都按真实权限单独下发。
+ */
+export const organizationCapabilitiesSchema = z.strictObject({
+  allowedActions: z.array(z.enum(["create", "update"])),
+});
+export const organizationCapabilitiesExample = {
+  allowedActions: ["create", "update"],
+} satisfies z.infer<typeof organizationCapabilitiesSchema>;
+
 export type Organization = z.infer<typeof organizationSchema>;
 export type OrganizationListQuery = z.infer<typeof organizationListQuerySchema>;
 export type CreateOrganizationRequest = z.infer<
@@ -79,3 +90,6 @@ export type ToggleOrganizationRequest = z.infer<
   typeof toggleOrganizationRequestSchema
 >;
 export type OrganizationParams = z.infer<typeof organizationParamsSchema>;
+export type OrganizationCapabilities = z.infer<
+  typeof organizationCapabilitiesSchema
+>;
