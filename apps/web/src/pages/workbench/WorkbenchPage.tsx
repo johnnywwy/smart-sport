@@ -357,7 +357,7 @@ export function WorkbenchPage() {
         />
       ) : selected?.key === "onboarding" && module.code === "platform-admin" ? (
         <OnboardingPage key={identity.id} identityId={identity.id} />
-      ) : selected?.key === "subscription" &&
+      ) : selected?.key === "subscriptions" &&
         module.code === "platform-admin" ? (
         <SubscriptionsPage key={identity.id} identityId={identity.id} />
       ) : selected?.key === "academic" && module.code === "platform-admin" ? (
