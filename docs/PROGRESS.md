@@ -1,5 +1,16 @@
 # 地基 M1 进度记录
 
+## 2026-12-04 · T-165 机构管理前端
+
+- 新增 `/m/platform-admin/organizations` 机构管理页（平台管理 → 机构学校 → 机构管理）：列表展示机构名称、类型、上级机构、负责范围与状态，支持按机构类型筛选与名称/区划关键字搜索，复用公共 `DataTable`。
+- 新增与编辑复用公共 `FormDialog`/`SchemaForm`：新增按判别联合区分教育局（必填管辖区划）与代理商（区划可空），区划选择复用 `RegionPicker` + `useRegionTree` 的真实区划树；编辑沿用更新契约并要求版本，旧版本 409 / 90002 保留草稿并可重新加载。
+- 启用/停用走独立 HeroUI `Modal` 确认弹窗，携带行版本做乐观锁；新增、修改与启停成功后统一刷新列表与能力缓存，并复用右上角 2 秒提示。
+- 新增 `GET /api/v1/orgs/options`（`platform:org:view`）返回 `allowedActions`（`create` / `update`），新增按钮与行操作分别映射 `platform:org:create` / `platform:org:update`；行内编辑与启停仍按列表 `allowedActions` 决定，只读角色不出现点不开的按钮。
+- 修正 `GET /api/v1/orgs` 默认范围：不传 `type` 时只返回教育局与代理商，避免把平台公司与全部学校组织混进机构管理。
+- 修复平台管理“服务模块”菜单 key 由 `subscription` 改为真实 `subscriptions`，服务与应用页面打开即正常进入。
+- 组件按目录拆分（列表、表单、启停弹窗、页面、hooks、state），CSS 归属各自组件与页面目录，未改全局 `styles.css`；交互组件全部来自 HeroUI / HeroUI Pro。
+- 验证：契约 135 项（新增机构能力契约 1 项）、机构管理后端集成 10 项（新增能力接口与默认范围 2 项）、前端 85 文件 397 项（新增 3 文件 9 项）、Web 类型检查通过。合同开通审核打通、代理商授权总览与开通向导逐屏复核仍待补。
+
 ## 2026-12-03 · T-142 第⑥步可选导入与开通完成
 
 - 新增 `completeOnboardingSchema` 与 `POST /onboarding/:id/complete`（`platform:onboarding:create`，带 `Idempotency-Key`、`version` 与专用资源守卫）。仅本人公司身份可在草稿进入第⑥步后结束向导；未建库、未创建首管、越校或旧版本分别返回 400 / 90004 / 90002。
