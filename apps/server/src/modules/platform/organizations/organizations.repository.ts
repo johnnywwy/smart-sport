@@ -1,5 +1,15 @@
 import { Inject, Injectable } from "@nestjs/common";
-import { and, asc, count, eq, ilike, isNull, or, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  count,
+  eq,
+  ilike,
+  inArray,
+  isNull,
+  or,
+  sql,
+} from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { DRIZZLE } from "../../../database/registry.js";
 import { auditWriter } from "../../../infra/audit/audit-writer.js";
@@ -54,7 +64,7 @@ export class OrganizationsRepository {
   }
 
   async list(input: {
-    type?: "company" | "bureau" | "agent" | "school" | undefined;
+    types?: readonly ("company" | "bureau" | "agent" | "school")[] | undefined;
     keyword?: string | undefined;
     regionCode?: string | undefined;
     page: number;
@@ -62,7 +72,9 @@ export class OrganizationsRepository {
   }) {
     const filter = and(
       isNull(organizations.deletedAt),
-      input.type ? eq(organizations.type, input.type) : undefined,
+      input.types && input.types.length > 0
+        ? inArray(organizations.type, [...input.types])
+        : undefined,
       input.regionCode
         ? eq(organizations.regionCode, input.regionCode)
         : undefined,
