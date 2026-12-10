@@ -3,6 +3,7 @@ import {
   Controller,
   Delete,
   Get,
+  HttpCode,
   Inject,
   Patch,
   Post,
@@ -22,6 +23,8 @@ import {
   majorListQuerySchema,
   majorListSchema,
   majorSchema,
+  type RestoreCollegeResource,
+  restoreCollegeResourceSchema,
   successResponseSchema,
   type UpdateMajor,
   updateMajorSchema,
@@ -155,6 +158,35 @@ export class MajorsController {
       },
     );
   }
+  @Post(":id/restore")
+  @HttpCode(200)
+  @RequirePermissions("school:college:delete")
+  @UseGuards(CollegeWriteGuard)
+  @ApiZodResponse(
+    200,
+    successResponseSchema(collegeMutationResultSchema),
+    "专业恢复结果",
+  )
+  restore(
+    @ZodRequest("params", collegeParamsSchema) p: {
+      schoolId: string;
+      id: string;
+    },
+    @ZodRequest("body", restoreCollegeResourceSchema)
+    input: RestoreCollegeResource,
+    @Req() request: IncomingMessage,
+  ) {
+    return this.mutations.write(
+      { kind: "major", action: "restore", ...p, input },
+      this.actor(),
+      {
+        traceId: this.cls.getId(),
+        ip: request.socket.remoteAddress ?? "unknown",
+        userAgent: request.headers["user-agent"] ?? "",
+      },
+    );
+  }
+
   private actor() {
     return this.cls.get<IdentityContext>("identityContext");
   }

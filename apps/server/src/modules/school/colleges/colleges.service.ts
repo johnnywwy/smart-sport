@@ -16,6 +16,7 @@ import {
   type IdentityContext,
   IdentityContextService,
 } from "../../platform/identity-context/index.js";
+import { ParamsService } from "../../platform/params/index.js";
 import { SchoolDataScopeService } from "../data-scope/index.js";
 import { type CollegeKind, CollegesRepository } from "./colleges.repository.js";
 @Injectable()
@@ -27,6 +28,7 @@ export class CollegesService {
     private readonly scopes: SchoolDataScopeService,
     @Inject(IdentityContextService)
     private readonly contexts: IdentityContextService,
+    @Inject(ParamsService) private readonly params: ParamsService,
   ) {}
   /** 查看与新增分别计算，前端不能从当前可见学院推断专业新增能力。 */
   async capabilities(
@@ -146,6 +148,12 @@ export class CollegesService {
           schoolId,
         );
         const school = await this.tenants.forSchool(scope.schoolId);
+        const deletedAfter = query.deleted
+          ? new Date(
+              Date.now() -
+                (await this.params.get("recycle.retention_days")) * 86400000,
+            )
+          : undefined;
         if (
           query.collegeId &&
           !(await this.repository.visible(
@@ -168,10 +176,14 @@ export class CollegesService {
               : {}),
           },
           id?.toLowerCase(),
+          deletedAfter,
         );
         const actions = new Map<string, Set<string>>();
+        const actionNames: readonly ("update" | "delete")[] = query.deleted
+          ? ["delete"]
+          : ["update", "delete"];
         if (result.items.length)
-          for (const action of ["update", "delete"] as const) {
+          for (const action of actionNames) {
             try {
               const s = await this.scopes.resolveStructure(
                 actor.identityId,
@@ -185,6 +197,7 @@ export class CollegesService {
                   s,
                   kind,
                   result.items.map((r) => r.id),
+                  deletedAfter,
                 ),
               );
             } catch (error) {
@@ -204,9 +217,14 @@ export class CollegesService {
             pageSize: query.pageSize,
             items: result.items.map((row) => ({
               ...row,
-              allowedActions: ["update", "delete"].filter((a) =>
-                actions.get(a)?.has(row.id),
-              ),
+              deletedAt: row.deletedAt?.toISOString() ?? null,
+              allowedActions: (query.deleted
+                ? actions.get("delete")?.has(row.id)
+                  ? ["restore"]
+                  : []
+                : ["update", "delete"].filter((a) =>
+                    actions.get(a)?.has(row.id),
+                  )) as ("update" | "delete" | "restore")[],
             })),
           });
       } catch (error) {

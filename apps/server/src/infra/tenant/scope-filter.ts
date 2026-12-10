@@ -3,7 +3,9 @@ import {
   and,
   eq,
   exists,
+  gt,
   inArray,
+  isNotNull,
   isNull,
   or,
   type SQL,
@@ -188,6 +190,20 @@ export function collegeScopeFilter(
   school: SchoolDatabase,
   scope: SchoolStructureScope,
 ): SQL {
+  return collegeScopeWhere(school, scope, null);
+}
+export function deletedCollegeScopeFilter(
+  school: SchoolDatabase,
+  scope: SchoolStructureScope,
+  deletedAfter: Date,
+): SQL {
+  return collegeScopeWhere(school, scope, deletedAfter);
+}
+function collegeScopeWhere(
+  school: SchoolDatabase,
+  scope: SchoolStructureScope,
+  deletedAfter: Date | null,
+): SQL {
   const c = school.t.colleges;
   if (
     scope.schoolId !== school.schoolId ||
@@ -195,7 +211,9 @@ export function collegeScopeFilter(
   )
     return sql`false`;
   return and(
-    isNull(c.deletedAt),
+    deletedAfter
+      ? and(isNotNull(c.deletedAt), gt(c.deletedAt, deletedAfter))
+      : isNull(c.deletedAt),
     wholeSchool(scope.selection)
       ? sql`true`
       : scope.selection.collegeIds?.length
@@ -207,9 +225,25 @@ export function majorScopeFilter(
   school: SchoolDatabase,
   scope: SchoolStructureScope,
 ): SQL {
+  return majorScopeWhere(school, scope, null);
+}
+export function deletedMajorScopeFilter(
+  school: SchoolDatabase,
+  scope: SchoolStructureScope,
+  deletedAfter: Date,
+): SQL {
+  return majorScopeWhere(school, scope, deletedAfter);
+}
+function majorScopeWhere(
+  school: SchoolDatabase,
+  scope: SchoolStructureScope,
+  deletedAfter: Date | null,
+): SQL {
   const m = school.t.majors;
   return and(
-    isNull(m.deletedAt),
+    deletedAfter
+      ? and(isNotNull(m.deletedAt), gt(m.deletedAt, deletedAfter))
+      : isNull(m.deletedAt),
     exists(
       school.db
         .select({ id: school.t.colleges.id })
@@ -217,7 +251,7 @@ export function majorScopeFilter(
         .where(
           and(
             eq(school.t.colleges.id, m.collegeId),
-            collegeScopeFilter(school, scope),
+            deletedAfter ? sql`true` : collegeScopeFilter(school, scope),
           ),
         ),
     ),

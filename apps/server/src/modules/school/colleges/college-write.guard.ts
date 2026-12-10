@@ -11,6 +11,7 @@ import {
   createCollegeSchema,
   createMajorSchema,
   deleteCollegeResourceSchema,
+  restoreCollegeResourceSchema,
   updateCollegeSchema,
   updateMajorSchema,
 } from "@smart-sport/contracts";
@@ -29,15 +30,23 @@ export class CollegeWriteGuard implements CanActivate {
     @Inject(Reflector) private readonly reflector: Reflector,
   ) {}
   async canActivate(context: ExecutionContext) {
-    const request = context
-      .switchToHttp()
-      .getRequest<{ method: string; params: unknown; body: unknown }>();
+    const request = context.switchToHttp().getRequest<{
+      method: string;
+      params: unknown;
+      body: unknown;
+      url?: string;
+      originalUrl?: string;
+    }>();
     const kind = this.reflector.getAllAndOverride<CollegeKind>(COLLEGE_KIND, [
       context.getHandler(),
       context.getClass(),
     ]);
-    const action =
-      request.method === "POST"
+    const isRestore =
+      request.method === "POST" &&
+      /\/restore(?:\?|$)/.test(request.url ?? request.originalUrl ?? "");
+    const action = isRestore
+      ? "restore"
+      : request.method === "POST"
         ? "create"
         : request.method === "PATCH"
           ? "update"
@@ -46,8 +55,10 @@ export class CollegeWriteGuard implements CanActivate {
       action === "create" ? collegeSchoolParamsSchema : collegeParamsSchema
     ).safeParse(request.params);
     const schema =
-      action === "delete"
-        ? deleteCollegeResourceSchema
+      action === "delete" || action === "restore"
+        ? action === "restore"
+          ? restoreCollegeResourceSchema
+          : deleteCollegeResourceSchema
         : kind === "college"
           ? action === "create"
             ? createCollegeSchema

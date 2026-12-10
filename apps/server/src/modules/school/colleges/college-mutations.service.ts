@@ -8,6 +8,7 @@ import {
   type CreateMajor,
   collegeMutationResultSchema,
   type DeleteCollegeResource,
+  type RestoreCollegeResource,
   type UpdateCollege,
   type UpdateMajor,
 } from "@smart-sport/contracts";
@@ -23,7 +24,7 @@ import { SchoolDataScopeService } from "../data-scope/index.js";
 import { type CollegeKind, CollegesRepository } from "./colleges.repository.js";
 export type CollegeWrite = {
   kind: CollegeKind;
-  action: "create" | "update" | "delete";
+  action: "create" | "update" | "delete" | "restore";
   schoolId: string;
   id?: string;
   input:
@@ -31,7 +32,8 @@ export type CollegeWrite = {
     | CreateMajor
     | UpdateCollege
     | UpdateMajor
-    | DeleteCollegeResource;
+    | DeleteCollegeResource
+    | RestoreCollegeResource;
 };
 type Metadata = { traceId: string; ip: string; userAgent: string };
 @Injectable()
@@ -111,14 +113,22 @@ export class CollegeMutationsService {
         fresh.tokenVersion !== actor.tokenVersion
       )
         throw new ApiException(10005);
+      const permissionAction = action === "restore" ? "delete" : action;
       const scope = await this.scopes.resolveStructure(
         actor.identityId,
-        `school:college:${action}`,
+        `school:college:${permissionAction}`,
         schoolId,
       );
       const school = await this.tenants.forSchool(schoolId);
       const visible = id
-        ? await this.repository.visible(tx, school, scope, kind, id)
+        ? await this.repository.visible(
+            tx,
+            school,
+            scope,
+            kind,
+            id,
+            action === "restore" ? new Date(0) : undefined,
+          )
         : undefined;
       if (action !== "create" && !visible) throw new ApiException(90004);
       if (
@@ -148,7 +158,14 @@ export class CollegeMutationsService {
         throw new ApiException(90004);
       const before =
         id && metadata
-          ? await this.repository.target(tx, school, scope, kind, id)
+          ? await this.repository.target(
+              tx,
+              school,
+              scope,
+              kind,
+              id,
+              action === "restore" ? new Date(0) : undefined,
+            )
           : visible;
       if (action !== "create" && !before) throw new ApiException(90004);
       if (before && "collegeId" in before && before.collegeId !== oldParent)
@@ -174,7 +191,7 @@ export class CollegeMutationsService {
       )
         throw new ApiException(20106);
       const data =
-        action === "delete"
+        action === "delete" || action === "restore"
           ? null
           : kind === "college"
             ? {
@@ -205,6 +222,7 @@ export class CollegeMutationsService {
               (input as DeleteCollegeResource).version,
               data,
               actor.identityId,
+              action === "restore",
             );
       if (!row) throw new ApiException(90002);
       if (!(await this.contexts.isCurrent(revision)))
@@ -220,7 +238,7 @@ export class CollegeMutationsService {
         identityId: actor.identityId,
         orgId: fresh.orgId,
         schoolId,
-        action: `school.${kind}.${action}`,
+        action: `school.${kind}.${action === "restore" ? "restore" : action}`,
         targetType: kind,
         targetId,
         changes: Object.fromEntries(

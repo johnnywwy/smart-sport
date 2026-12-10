@@ -14,6 +14,8 @@ import {
 } from "../../../infra/tenant/school-write.repository.js";
 import {
   collegeScopeFilter,
+  deletedCollegeScopeFilter,
+  deletedMajorScopeFilter,
   majorScopeFilter,
   type SchoolStructureScope,
 } from "../../../infra/tenant/scope-filter.js";
@@ -27,7 +29,12 @@ export class CollegesRepository extends SchoolWriteRepository {
     school: SchoolDatabase,
     scope: SchoolStructureScope,
     kind: CollegeKind,
+    deletedAfter?: Date,
   ): SQL {
+    if (deletedAfter)
+      return kind === "college"
+        ? deletedCollegeScopeFilter(school, scope, deletedAfter)
+        : deletedMajorScopeFilter(school, scope, deletedAfter);
     return kind === "college"
       ? collegeScopeFilter(school, scope)
       : majorScopeFilter(school, scope);
@@ -38,11 +45,12 @@ export class CollegesRepository extends SchoolWriteRepository {
     kind: CollegeKind,
     query: MajorListQuery,
     id?: string,
+    deletedAfter?: Date,
   ) {
     const table = kind === "college" ? school.t.colleges : school.t.majors;
     const keyword = query.keyword?.replace(/[\\%_]/g, "\\$&");
     const where = and(
-      this.filter(school, scope, kind),
+      this.filter(school, scope, kind, deletedAfter),
       id ? eq(table.id, id) : undefined,
       kind === "major" && query.collegeId
         ? eq(school.t.majors.collegeId, query.collegeId)
@@ -61,6 +69,7 @@ export class CollegesRepository extends SchoolWriteRepository {
           name: school.t.colleges.name,
           sort: school.t.colleges.sort,
           version: school.t.colleges.version,
+          deletedAt: school.t.colleges.deletedAt,
         })
         .from(school.t.colleges)
         .where(where)
@@ -82,6 +91,7 @@ export class CollegesRepository extends SchoolWriteRepository {
         collegeId: m.collegeId,
         collegeName: c.name,
         version: m.version,
+        deletedAt: m.deletedAt,
       })
       .from(m)
       .innerJoin(c, eq(c.id, m.collegeId))
@@ -97,13 +107,16 @@ export class CollegesRepository extends SchoolWriteRepository {
     scope: SchoolStructureScope,
     kind: CollegeKind,
     id: string,
+    deletedAfter?: Date,
   ) {
     const table = kind === "college" ? school.t.colleges : school.t.majors;
     return (
       await tx
         .select()
         .from(table)
-        .where(and(eq(table.id, id), this.filter(school, scope, kind)))
+        .where(
+          and(eq(table.id, id), this.filter(school, scope, kind, deletedAfter)),
+        )
     )[0];
   }
   async allowed(
@@ -111,6 +124,7 @@ export class CollegesRepository extends SchoolWriteRepository {
     scope: SchoolStructureScope,
     kind: CollegeKind,
     ids: string[],
+    deletedAfter?: Date,
   ) {
     const table = kind === "college" ? school.t.colleges : school.t.majors;
     return new Set(
@@ -118,7 +132,12 @@ export class CollegesRepository extends SchoolWriteRepository {
         await school.db
           .select({ id: table.id })
           .from(table)
-          .where(and(inArray(table.id, ids), this.filter(school, scope, kind)))
+          .where(
+            and(
+              inArray(table.id, ids),
+              this.filter(school, scope, kind, deletedAfter),
+            ),
+          )
       ).map((r) => r.id),
     );
   }
@@ -147,13 +166,16 @@ export class CollegesRepository extends SchoolWriteRepository {
     scope: SchoolStructureScope,
     kind: CollegeKind,
     id: string,
+    deletedAfter?: Date,
   ) {
     const table = kind === "college" ? school.t.colleges : school.t.majors;
     return (
       await tx
         .select()
         .from(table)
-        .where(and(eq(table.id, id), this.filter(school, scope, kind)))
+        .where(
+          and(eq(table.id, id), this.filter(school, scope, kind, deletedAfter)),
+        )
         .for("update")
     )[0];
   }
@@ -214,22 +236,32 @@ export class CollegesRepository extends SchoolWriteRepository {
     version: number,
     input: CreateCollege | CreateMajor | null,
     actorId: string,
+    restore = false,
   ) {
     const condition = {
       id,
       version,
       actorId,
-      scope: this.filter(school, scope, kind),
+      scope: this.filter(
+        school,
+        scope,
+        kind,
+        restore ? new Date(0) : undefined,
+      ),
     };
     if (kind === "college") {
       const repo = new Repository(tx, school.t.colleges);
-      return input
-        ? repo.updateWithVersion(condition, input as CreateCollege)
-        : repo.softDeleteWithVersion(condition);
+      return restore
+        ? repo.restoreWithVersion(condition)
+        : input
+          ? repo.updateWithVersion(condition, input as CreateCollege)
+          : repo.softDeleteWithVersion(condition);
     }
     const repo = new Repository(tx, school.t.majors);
-    return input
-      ? repo.updateWithVersion(condition, input as CreateMajor)
-      : repo.softDeleteWithVersion(condition);
+    return restore
+      ? repo.restoreWithVersion(condition)
+      : input
+        ? repo.updateWithVersion(condition, input as CreateMajor)
+        : repo.softDeleteWithVersion(condition);
   }
 }

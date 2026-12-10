@@ -858,3 +858,164 @@ it("院系页面在宽限只读状态不提供新增能力，中小学不显示�
     data: { canCreateCollege: false, canCreateMajor: false },
   });
 });
+it("回收站按删除范围列出已删学院与专业，恢复成功、撞名冲突与重复恢复被拒", async () => {
+  const s = await f.school({ "4": 4 });
+  const collegeName = `回收学院-${v7()}`;
+  const college = await create(s.schoolId, collegeName);
+  const majorName = `回收专业-${v7()}`;
+  const majorRow = await major(s.schoolId, college.id, majorName);
+  await result(
+    await f.request(url(s.schoolId, "majors", majorRow.id), "DELETE", {
+      version: majorRow.version,
+    }),
+    200,
+  );
+  const deletedMajor = (
+    await s.db.select().from(s.t.majors).where(eq(s.t.majors.id, majorRow.id))
+  )[0];
+  expect(deletedMajor?.deletedAt).toBeInstanceOf(Date);
+  const majorBin = await list(
+    s.schoolId,
+    "majors",
+    undefined,
+    `?collegeId=${college.id}&deleted=true`,
+  );
+  expect(majorBin.items[0]).toMatchObject({
+    id: majorRow.id,
+    allowedActions: ["restore"],
+    deletedAt: expect.any(String),
+    version: deletedMajor?.version,
+  });
+  expect(
+    (await list(s.schoolId, "majors", undefined, `?collegeId=${college.id}`))
+      .total,
+  ).toBe(0);
+  await rejected(
+    await f.request(
+      `${url(s.schoolId, "majors", majorRow.id)}/restore`,
+      "POST",
+      {
+        version: (deletedMajor?.version ?? 0) + 99,
+      },
+    ),
+    409,
+    90002,
+  );
+  const restoredMajor = await result(
+    await f.request(
+      `${url(s.schoolId, "majors", majorRow.id)}/restore`,
+      "POST",
+      {
+        version: deletedMajor?.version,
+      },
+    ),
+    200,
+  );
+  expect(restoredMajor.version).toBe((deletedMajor?.version ?? 0) + 1);
+  expect(
+    (
+      await list(
+        s.schoolId,
+        "majors",
+        undefined,
+        `?collegeId=${college.id}&deleted=true`,
+      )
+    ).total,
+  ).toBe(0);
+  await rejected(
+    await f.request(
+      `${url(s.schoolId, "majors", majorRow.id)}/restore`,
+      "POST",
+      {
+        version: restoredMajor.version,
+      },
+    ),
+    404,
+    90004,
+  );
+  await result(
+    await f.request(url(s.schoolId, "majors", majorRow.id), "DELETE", {
+      version: restoredMajor.version,
+    }),
+    200,
+  );
+  const deletedAgain = (
+    await s.db.select().from(s.t.majors).where(eq(s.t.majors.id, majorRow.id))
+  )[0];
+  const replacement = await major(s.schoolId, college.id, majorName);
+  await rejected(
+    await f.request(
+      `${url(s.schoolId, "majors", majorRow.id)}/restore`,
+      "POST",
+      {
+        version: deletedAgain?.version,
+      },
+    ),
+    400,
+    90001,
+  );
+  expect(replacement.id).not.toBe(majorRow.id);
+  // 学院下仍有存活专业时按既有规则不可删，先删存活专业再走学院恢复路径。
+  const liveMajor = (
+    await s.db
+      .select()
+      .from(s.t.majors)
+      .where(eq(s.t.majors.id, replacement.id))
+  )[0];
+  await result(
+    await f.request(url(s.schoolId, "majors", replacement.id), "DELETE", {
+      version: liveMajor?.version,
+    }),
+    200,
+  );
+  await result(
+    await f.request(url(s.schoolId, "colleges", college.id), "DELETE", {
+      version: college.version,
+    }),
+    200,
+  );
+  const deletedCollege = (
+    await s.db
+      .select()
+      .from(s.t.colleges)
+      .where(eq(s.t.colleges.id, college.id))
+  )[0];
+  const collegeBin = await list(
+    s.schoolId,
+    "colleges",
+    undefined,
+    `?keyword=${encodeURIComponent(collegeName)}&deleted=true`,
+  );
+  expect(collegeBin.items[0]).toMatchObject({
+    id: college.id,
+    allowedActions: ["restore"],
+    version: deletedCollege?.version,
+  });
+  const restoredCollege = await result(
+    await f.request(
+      `${url(s.schoolId, "colleges", college.id)}/restore`,
+      "POST",
+      {
+        version: deletedCollege?.version,
+      },
+    ),
+    200,
+  );
+  expect(restoredCollege.version).toBe((deletedCollege?.version ?? 0) + 1);
+  expect(
+    (
+      await f.pool.query(
+        "SELECT action FROM public.audit_logs WHERE target_id=$1 ORDER BY created_at",
+        [majorRow.id],
+      )
+    ).rows.map((r) => r.action),
+  ).toContain("school.major.restore");
+  expect(
+    (
+      await f.pool.query(
+        "SELECT action FROM public.audit_logs WHERE target_id=$1 ORDER BY created_at",
+        [college.id],
+      )
+    ).rows.map((r) => r.action),
+  ).toContain("school.college.restore");
+});
