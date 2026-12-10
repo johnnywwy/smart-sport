@@ -17,6 +17,7 @@ import {
 import type { SchoolDatabase } from "../../../infra/tenant/index.js";
 import {
   classScopeFilter,
+  deletedClassScopeFilter,
   type SchoolRowScope,
 } from "../../../infra/tenant/scope-filter.js";
 
@@ -140,11 +141,14 @@ export class ClassesRepository {
     scope: SchoolRowScope,
     query: ClassWorkspaceListQuery,
     id?: string,
+    deletedAfter?: Date,
   ) {
     const { db, t } = school;
     const c = t.classes;
     const filter = and(
-      classScopeFilter(school, scope),
+      deletedAfter
+        ? deletedClassScopeFilter(school, scope, deletedAfter)
+        : classScopeFilter(school, scope),
       inArray(c.stage, Object.keys(scope.stageYears).map(Number)),
       id ? eq(c.id, id) : undefined,
       query.stage ? eq(c.stage, query.stage) : undefined,
@@ -180,6 +184,7 @@ export class ClassesRepository {
         name: c.name,
         status: c.status,
         version: c.version,
+        deletedAt: c.deletedAt,
         college: { id: t.colleges.id, name: t.colleges.name },
         major: { id: t.majors.id, name: t.majors.name },
         studentCount: sql<number>`(SELECT count(*)::int FROM ${t.studentEnrollments} INNER JOIN ${t.students} ON ${t.students.id}=${t.studentEnrollments.studentId} WHERE ${t.studentEnrollments.classId}=${c.id} AND ${t.studentEnrollments.academicYearId}=${scope.academicYearId} AND ${t.studentEnrollments.deletedAt} IS NULL AND ${t.students.deletedAt} IS NULL AND ${t.students.status}='studying')`,
@@ -187,19 +192,36 @@ export class ClassesRepository {
       .from(c)
       .leftJoin(
         t.colleges,
-        and(eq(t.colleges.id, c.collegeId), isNull(t.colleges.deletedAt)),
+        and(
+          eq(t.colleges.id, c.collegeId),
+          deletedAfter ? sql`true` : isNull(t.colleges.deletedAt),
+        ),
       )
       .leftJoin(
         t.majors,
-        and(eq(t.majors.id, c.majorId), isNull(t.majors.deletedAt)),
+        and(
+          eq(t.majors.id, c.majorId),
+          deletedAfter ? sql`true` : isNull(t.majors.deletedAt),
+        ),
       )
       .where(filter)
       .orderBy(asc(c.stage), asc(c.entryYear), asc(c.classNo), asc(c.id))
       .limit(query.pageSize)
       .offset((query.page - 1) * query.pageSize);
-    return { items, total };
+    return {
+      items: items.map((row) => ({
+        ...row,
+        deletedAt: row.deletedAt ? row.deletedAt.toISOString() : null,
+      })),
+      total,
+    };
   }
-  async allowed(school: SchoolDatabase, scope: SchoolRowScope, ids: string[]) {
+  async allowed(
+    school: SchoolDatabase,
+    scope: SchoolRowScope,
+    ids: string[],
+    deletedAfter?: Date,
+  ) {
     if (!ids.length) return new Set<string>();
     return new Set(
       (
@@ -208,7 +230,9 @@ export class ClassesRepository {
           .from(school.t.classes)
           .where(
             and(
-              classScopeFilter(school, scope),
+              deletedAfter
+                ? deletedClassScopeFilter(school, scope, deletedAfter)
+                : classScopeFilter(school, scope),
               inArray(school.t.classes.id, ids),
             ),
           )

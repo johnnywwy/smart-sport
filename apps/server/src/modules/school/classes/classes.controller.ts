@@ -3,6 +3,7 @@ import {
   Controller,
   Delete,
   Get,
+  HttpCode,
   Inject,
   Patch,
   Post,
@@ -27,6 +28,8 @@ import {
   createClassSchema,
   type DeleteClass,
   deleteClassSchema,
+  type RestoreClass,
+  restoreClassSchema,
   successResponseSchema,
   type UpdateClass,
   updateClassSchema,
@@ -205,6 +208,40 @@ export class ClassesController {
     @Req() request: IncomingMessage,
   ) {
     return this.mutations.delete(
+      params.schoolId,
+      params.id,
+      calendar,
+      input,
+      this.actor(),
+      this.metadata(request),
+    );
+  }
+  @Post(":id/restore")
+  @HttpCode(200)
+  @RequirePermissions("school:class:delete")
+  @UseGuards(ClassWriteGuard)
+  @Idempotent("school.class.restore", (context) => {
+    const request = context.switchToHttp().getRequest<{
+      auth: { identityId: string };
+      params: { schoolId: string; id: string };
+    }>();
+    return `${request.auth.identityId}:${request.params.schoolId.toLowerCase()}:${request.params.id.toLowerCase()}`;
+  })
+  @ApiZodResponse(
+    200,
+    successResponseSchema(classMutationResultSchema),
+    "恢复行政班",
+  )
+  restore(
+    @ZodRequest("params", classParamsSchema) params: {
+      schoolId: string;
+      id: string;
+    },
+    @ZodRequest("query", classCalendarQuerySchema) calendar: ClassCalendarQuery,
+    @ZodRequest("body", restoreClassSchema) input: RestoreClass,
+    @Req() request: IncomingMessage,
+  ) {
+    return this.mutations.restore(
       params.schoolId,
       params.id,
       calendar,

@@ -34,13 +34,34 @@ export function classScopeFilter(
   school: SchoolDatabase,
   scope: SchoolRowScope,
 ): SQL {
+  return classScopeWhere(school, scope, null) as SQL;
+}
+
+/** 已删行政班按同一范围口径，只把删除状态换成保留期内已删。 */
+export function deletedClassScopeFilter(
+  school: SchoolDatabase,
+  scope: SchoolRowScope,
+  deletedAfter: Date,
+): SQL {
+  return classScopeWhere(school, scope, deletedAfter) as SQL;
+}
+
+function classScopeWhere(
+  school: SchoolDatabase,
+  scope: SchoolRowScope,
+  deletedAfter: Date | null,
+): SQL {
   const { t } = school;
   if (
     scope.schoolId !== school.schoolId ||
     scope.schoolId !== scope.selection.schoolId
   )
     return sql`false`;
-  if (wholeSchool(scope.selection)) return isNull(t.classes.deletedAt);
+  const deletedState = deletedAfter
+    ? and(isNotNull(t.classes.deletedAt), gt(t.classes.deletedAt, deletedAfter))
+    : isNull(t.classes.deletedAt);
+  if (!deletedState) return sql`false`;
+  if (wholeSchool(scope.selection)) return deletedState;
   const grades = (scope.selection.grades ?? []).flatMap((code) => {
     const stage = Math.floor(code / 10);
     const ordinal = code % 10;
@@ -55,7 +76,7 @@ export function classScopeFilter(
       : [];
   });
   return and(
-    isNull(t.classes.deletedAt),
+    deletedState,
     or(
       ...grades,
       scope.selection.classIds?.length
@@ -71,7 +92,7 @@ export function classScopeFilter(
                 .where(
                   and(
                     eq(t.colleges.id, t.classes.collegeId),
-                    isNull(t.colleges.deletedAt),
+                    deletedAfter ? sql`true` : isNull(t.colleges.deletedAt),
                   ),
                 ),
             ),
@@ -253,10 +274,6 @@ function majorScopeWhere(
           .where(
             and(
               eq(school.t.colleges.id, m.collegeId),
-              or(
-                isNotNull(school.t.colleges.deletedAt),
-                isNull(school.t.colleges.deletedAt),
-              ),
               wholeSchool(scope.selection)
                 ? sql`true`
                 : scope.selection.collegeIds?.length

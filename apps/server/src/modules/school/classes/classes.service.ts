@@ -15,6 +15,7 @@ import {
   type IdentityContext,
   IdentityContextService,
 } from "../../platform/identity-context/index.js";
+import { ParamsService } from "../../platform/params/index.js";
 import { SchoolDataScopeService } from "../data-scope/index.js";
 import { ClassesRepository } from "./classes.repository.js";
 
@@ -27,6 +28,7 @@ export class ClassesService {
     private readonly scopes: SchoolDataScopeService,
     @Inject(IdentityContextService)
     private readonly contexts: IdentityContextService,
+    @Inject(ParamsService) private readonly params: ParamsService,
   ) {}
   async read(
     schoolId: string,
@@ -68,6 +70,12 @@ export class ClassesService {
           query,
         );
         const school = await this.tenants.forSchool(scope.schoolId);
+        const deletedAfter = query.deleted
+          ? new Date(
+              Date.now() -
+                (await this.params.get("recycle.retention_days")) * 86400000,
+            )
+          : undefined;
         if (query.collegeId || query.majorId) {
           const selection = scope.selection;
           const whole =
@@ -100,11 +108,15 @@ export class ClassesService {
           scope,
           query,
           id?.toLowerCase(),
+          deletedAfter,
         );
         const ids = result.items.map((row) => row.id);
         const actions = new Map<string, Set<string>>();
+        const actionNames: readonly ("update" | "delete")[] = query.deleted
+          ? ["delete"]
+          : ["update", "delete"];
         if (ids.length)
-          for (const action of ["update", "delete"] as const) {
+          for (const action of actionNames) {
             try {
               const actionScope = await this.scopes.resolve(
                 actor.identityId,
@@ -114,7 +126,12 @@ export class ClassesService {
               );
               actions.set(
                 action,
-                await this.repository.allowed(school, actionScope, ids),
+                await this.repository.allowed(
+                  school,
+                  actionScope,
+                  ids,
+                  deletedAfter,
+                ),
               );
             } catch (error) {
               if (
@@ -124,7 +141,9 @@ export class ClassesService {
                 throw error;
             }
           }
-        const teachers = await this.repository.teachers(school, scope, ids);
+        const teachers = query.deleted
+          ? []
+          : await this.repository.teachers(school, scope, ids);
         const items = result.items.map((row) => {
           const years = scope.stageYears[String(row.stage)];
           if (!years) throw new ApiException(90004);
@@ -143,9 +162,13 @@ export class ClassesService {
             teachers: teachers
               .filter((teacher) => teacher.classId === row.id)
               .map(({ classId: _, ...teacher }) => teacher),
-            allowedActions: ["update", "delete"].filter((action) =>
-              actions.get(action)?.has(row.id),
-            ),
+            allowedActions: (query.deleted
+              ? actions.get("delete")?.has(row.id)
+                ? ["restore"]
+                : []
+              : ["update", "delete"].filter((action) =>
+                  actions.get(action)?.has(row.id),
+                )) as ("update" | "delete" | "restore")[],
           };
         });
         if (await this.contexts.isCurrent(revision))

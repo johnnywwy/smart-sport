@@ -23,6 +23,7 @@ import {
   type IdentityContext,
   IdentityContextService,
 } from "../../platform/identity-context/index.js";
+import { ParamsService } from "../../platform/params/index.js";
 import { SchoolDataScopeService } from "../data-scope/index.js";
 import {
   ClassMutationsRepository,
@@ -40,6 +41,7 @@ export class ClassMutationsService {
     private readonly scopes: SchoolDataScopeService,
     @Inject(IdentityContextService)
     private readonly contexts: IdentityContextService,
+    @Inject(ParamsService) private readonly params: ParamsService,
   ) {}
   supports(_school: SchoolDatabase) {
     return true;
@@ -81,9 +83,27 @@ export class ClassMutationsService {
   ) {
     return this.write("delete", schoolId, id, calendar, input, actor, metadata);
   }
+  restore(
+    schoolId: string,
+    id: string,
+    calendar: ClassCalendarQuery,
+    input: DeleteClass,
+    actor: IdentityContext,
+    metadata: Metadata,
+  ) {
+    return this.write(
+      "restore",
+      schoolId,
+      id,
+      calendar,
+      input,
+      actor,
+      metadata,
+    );
+  }
   /** 幂等重放前只校验权限边界；版本与业务前置条件留在真正写事务中。 */
   async authorize(
-    action: "create" | "update" | "delete",
+    action: "create" | "update" | "delete" | "restore",
     schoolId: string,
     id: string | null,
     calendar: ClassCalendarQuery,
@@ -103,19 +123,27 @@ export class ClassMutationsService {
         fresh.tokenVersion !== actor.tokenVersion
       )
         throw new ApiException(10005);
+      const deletedAfter =
+        action === "restore" ? await this.deletedBoundary() : undefined;
       const scope = await this.scopes.resolve(
         actor.identityId,
-        `school:class:${action}`,
+        `school:class:${action === "restore" ? "delete" : action}`,
         schoolId,
         calendar,
       );
       const school = await this.tenants.forSchool(schoolId);
       if (
         id &&
-        !(await this.repository.visible(tx, school, scope, id.toLowerCase()))
+        !(await this.repository.visible(
+          tx,
+          school,
+          scope,
+          id.toLowerCase(),
+          deletedAfter,
+        ))
       )
         throw new ApiException(90004);
-      if (action !== "delete") {
+      if (action !== "delete" && action !== "restore") {
         const data = input as CreateClass;
         if (!scope.stageYears[String(data.stage)])
           throw invalidRequest([{ path: ["stage"] }]);
@@ -126,8 +154,14 @@ export class ClassMutationsService {
         throw new ServiceUnavailableException("班级权限正在变更，请重试");
     });
   }
+  /** 回收站保留期截止；恢复接口直调过期行按不存在处理。 */
+  private async deletedBoundary() {
+    return new Date(
+      Date.now() - (await this.params.get("recycle.retention_days")) * 86400000,
+    );
+  }
   private async write(
-    action: "create" | "update" | "delete",
+    action: "create" | "update" | "delete" | "restore",
     schoolId: string,
     id: string | null,
     calendar: ClassCalendarQuery,
@@ -154,32 +188,48 @@ export class ClassMutationsService {
           throw new ApiException(10005);
         let scope = await this.scopes.resolve(
           actor.identityId,
-          `school:class:${action}`,
+          `school:class:${action === "restore" ? "delete" : action}`,
           schoolId,
           calendar,
         );
         const school = await this.tenants.forSchool(schoolId);
         const targetId = id?.toLowerCase() ?? v7();
+        const deletedAfter =
+          action === "restore" ? await this.deletedBoundary() : undefined;
         const before =
           action === "create"
             ? undefined
-            : await this.repository.target(tx, school, scope, targetId);
+            : await this.repository.target(
+                tx,
+                school,
+                scope,
+                targetId,
+                deletedAfter,
+              );
         if (action !== "create") {
           if (!before) throw new ApiException(90004);
           // 目标行锁后重算任课范围；任课/学生写入也须先锁定有效班级行。
           scope = await this.scopes.resolve(
             actor.identityId,
-            `school:class:${action}`,
+            `school:class:${action === "restore" ? "delete" : action}`,
             schoolId,
             calendar,
           );
-          if (!(await this.repository.visible(tx, school, scope, targetId)))
+          if (
+            !(await this.repository.visible(
+              tx,
+              school,
+              scope,
+              targetId,
+              deletedAfter,
+            ))
+          )
             throw new ApiException(90004);
           if (!("version" in input) || before.version !== input.version)
             throw new ApiException(90002);
         }
         let data: CreateClass | undefined;
-        if (action !== "delete") {
+        if (action !== "delete" && action !== "restore") {
           const { version: _, ...fields } = input as UpdateClass;
           const parsed = createClassSchema.safeParse(fields);
           if (!parsed.success) throw invalidRequest(parsed.error.issues);
@@ -207,6 +257,18 @@ export class ClassMutationsService {
             throw new ApiException(90004);
         }
         if (
+          action === "restore" &&
+          before?.collegeId &&
+          before?.majorId &&
+          !(await this.repository.parentsAlive(
+            tx,
+            school,
+            before.collegeId,
+            before.majorId,
+          ))
+        )
+          throw new ApiException(90004);
+        if (
           action === "delete" &&
           (await this.repository.studying(tx, school, targetId))
         )
@@ -220,18 +282,31 @@ export class ClassMutationsService {
                 data,
                 actor.identityId,
               )
-            : await this.repository.update(
-                tx,
-                school,
-                scope,
-                targetId,
-                (input as DeleteClass).version,
-                action === "delete" ? { deletedAt: new Date() } : (data ?? {}),
-                actor.identityId,
-              );
+            : action === "restore"
+              ? await this.repository.restore(
+                  tx,
+                  school,
+                  scope,
+                  targetId,
+                  (input as DeleteClass).version,
+                  actor.identityId,
+                  deletedAfter as Date,
+                )
+              : await this.repository.update(
+                  tx,
+                  school,
+                  scope,
+                  targetId,
+                  (input as DeleteClass).version,
+                  action === "delete"
+                    ? { deletedAt: new Date() }
+                    : (data ?? {}),
+                  actor.identityId,
+                );
         if (!row) throw new ApiException(90002);
         if (
           action !== "delete" &&
+          action !== "restore" &&
           !(await this.repository.visible(tx, school, scope, targetId))
         )
           throw new ApiException(90004);

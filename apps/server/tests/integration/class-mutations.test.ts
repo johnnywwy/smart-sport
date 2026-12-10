@@ -1,4 +1,5 @@
 import {
+  administrativeClassListSchema,
   classMutationResultSchema,
   createClassExample,
   successResponseSchema,
@@ -444,4 +445,159 @@ it("写事务重新检查守卫后撤销的范围，仅有新增动作也能创�
     (await f.request(url(s.schoolId, term), "GET", undefined, actor.token))
       .status,
   ).toBe(403);
+});
+
+it("回收站列出已删行政班，恢复成功、版本冲突、撞名冲突与重复恢复被拒", async () => {
+  const s = await f.school();
+  const term = await f.calendar(2019);
+  const created = await result(
+    await f.request(url(s.schoolId, term), "POST", input(2018, 7)),
+  );
+  const deleted = await result(
+    await f.request(url(s.schoolId, term, created.id), "DELETE", {
+      version: 0,
+    }),
+    200,
+  );
+  const restoreUrl = (id: string) =>
+    `/schools/${s.schoolId}/classes/${id}/restore?${new URLSearchParams({ academicYearId: term.academicYearId, semesterId: term.semesterId })}`;
+  const listUrl = `/schools/${s.schoolId}/classes?${new URLSearchParams({ academicYearId: term.academicYearId, semesterId: term.semesterId, deleted: "true" })}`;
+  const bin = await f.request(listUrl);
+  expect(bin.status).toBe(200);
+  const binData = successResponseSchema(administrativeClassListSchema).parse(
+    await bin.json(),
+  ).data;
+  expect(binData.items[0]).toMatchObject({
+    id: created.id,
+    allowedActions: ["restore"],
+    deletedAt: expect.any(String),
+    version: deleted.version,
+  });
+  await rejected(
+    await f.request(restoreUrl(created.id), "POST", {
+      version: deleted.version + 99,
+    }),
+    409,
+    90002,
+  );
+  const restored = await result(
+    await f.request(restoreUrl(created.id), "POST", {
+      version: deleted.version,
+    }),
+    200,
+  );
+  expect(restored.version).toBe(deleted.version + 1);
+  await rejected(
+    await f.request(restoreUrl(created.id), "POST", {
+      version: restored.version,
+    }),
+    404,
+    90004,
+  );
+  const deletedAgain = await result(
+    await f.request(url(s.schoolId, term, created.id), "DELETE", {
+      version: restored.version,
+    }),
+    200,
+  );
+  const replacement = await result(
+    await f.request(url(s.schoolId, term), "POST", input(2018, 7)),
+  );
+  expect(replacement.id).not.toBe(created.id);
+  await rejected(
+    await f.request(restoreUrl(created.id), "POST", {
+      version: deletedAgain.version,
+    }),
+    409,
+    20101,
+  );
+  const audits = (
+    await f.pool.query(
+      "SELECT action FROM public.audit_logs WHERE target_id=$1 ORDER BY created_at",
+      [created.id],
+    )
+  ).rows.map((row: { action: string }) => row.action);
+  expect(audits).toContain("school.class.restore");
+});
+
+it("过期已删行政班不展示且不可恢复，有限范围只看到范围内已删行", async () => {
+  const s = await f.school();
+  const term = await f.calendar(2018);
+  const own = await result(
+    await f.request(url(s.schoolId, term), "POST", input(2017, 3)),
+  );
+  const other = await result(
+    await f.request(url(s.schoolId, term), "POST", input(2016, 5)),
+  );
+  await result(
+    await f.request(url(s.schoolId, term, own.id), "DELETE", { version: 0 }),
+    200,
+  );
+  await result(
+    await f.request(url(s.schoolId, term, other.id), "DELETE", {
+      version: 0,
+    }),
+    200,
+  );
+  const actor = await f.actor(s.schoolId);
+  const roleId = v7();
+  await f.pool.query(
+    "INSERT INTO public.roles(id,kind,identity_type,org_id,code,name,data_scope,base_role_id) SELECT $1,'custom','school',$2,$1::uuid::text,'测试有限角色','personal',id FROM public.roles WHERE code='school-admin'",
+    [roleId, s.schoolId],
+  );
+  await f.pool.query(
+    "INSERT INTO public.role_grants(role_id,app_code,feature_code,level,actions) SELECT $1,app_code,code,CASE WHEN app_code='school' AND code='class' THEN 'custom' ELSE 'none' END,CASE WHEN app_code='school' AND code='class' THEN ARRAY['view','delete']::text[] ELSE NULL END FROM public.features",
+    [roleId],
+  );
+  await f.pool.query("INSERT INTO public.identity_roles VALUES($1,$2)", [
+    actor.identityId,
+    roleId,
+  ]);
+  // personal 范围只接受年级/学院等类型；用 own 的年级码限定可见范围。
+  await f.personal(actor.identityId, "grade", "22");
+  const binUrl = `/schools/${s.schoolId}/classes?${new URLSearchParams({ academicYearId: term.academicYearId, semesterId: term.semesterId, deleted: "true" })}`;
+  const bin = await f.request(binUrl, "GET", undefined, actor.token);
+  expect(bin.status).toBe(200);
+  const binData = successResponseSchema(administrativeClassListSchema).parse(
+    await bin.json(),
+  ).data;
+  expect(binData.items.map((r) => r.id)).toEqual([own.id]);
+  expect(binData.items[0]?.allowedActions).toEqual(["restore"]);
+  const otherDeleted = (
+    await s.db.select().from(s.t.classes).where(eq(s.t.classes.id, other.id))
+  )[0];
+  await rejected(
+    await f.request(
+      `/schools/${s.schoolId}/classes/${other.id}/restore?${new URLSearchParams({ academicYearId: term.academicYearId, semesterId: term.semesterId })}`,
+      "POST",
+      { version: otherDeleted?.version },
+      actor.token,
+    ),
+    404,
+    90004,
+  );
+  await f.pool.query(
+    `UPDATE school_${s.schoolId.toLowerCase().replaceAll("-", "")}.classes SET deleted_at = now() - interval '400 days' WHERE id = $1`,
+    [own.id],
+  );
+  const stale = (
+    await s.db.select().from(s.t.classes).where(eq(s.t.classes.id, own.id))
+  )[0];
+  const staleBin = await f.request(binUrl, "GET", undefined, actor.token);
+  expect(staleBin.status).toBe(200);
+  expect(
+    successResponseSchema(administrativeClassListSchema).parse(
+      await staleBin.json(),
+    ).data.total,
+  ).toBe(0);
+  await rejected(
+    await f.request(
+      `/schools/${s.schoolId}/classes/${own.id}/restore?${new URLSearchParams({ academicYearId: term.academicYearId, semesterId: term.semesterId })}`,
+      "POST",
+      { version: stale?.version },
+      actor.token,
+    ),
+    404,
+    90004,
+  );
 });

@@ -10,6 +10,7 @@ import {
   classSchoolParamsSchema,
   createClassSchema,
   deleteClassSchema,
+  restoreClassSchema,
   updateClassSchema,
 } from "@smart-sport/contracts";
 import { ClsService } from "nestjs-cls";
@@ -26,12 +27,18 @@ export class ClassWriteGuard implements CanActivate {
   async canActivate(context: ExecutionContext) {
     const request = context.switchToHttp().getRequest<{
       method: string;
+      url?: string;
+      originalUrl?: string;
       params: unknown;
       query: unknown;
       body: unknown;
     }>();
-    const action =
-      request.method === "POST"
+    const url = request.url ?? request.originalUrl ?? "";
+    const isRestore =
+      request.method === "POST" && /\/restore(?:\?|$)/.test(url);
+    const action = isRestore
+      ? "restore"
+      : request.method === "POST"
         ? "create"
         : request.method === "PATCH"
           ? "update"
@@ -45,7 +52,9 @@ export class ClassWriteGuard implements CanActivate {
         ? createClassSchema
         : action === "update"
           ? updateClassSchema
-          : deleteClassSchema
+          : action === "restore"
+            ? restoreClassSchema
+            : deleteClassSchema
     ).safeParse(request.body);
     for (const parsed of [params, query, body])
       if (!parsed.success) throw invalidRequest(parsed.error.issues);
