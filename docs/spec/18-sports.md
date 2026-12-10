@@ -103,3 +103,16 @@
   迁移 0002；下发单保存应交人数快照，提交按学生+幂等键唯一约束去重，
   多次打卡的累计值由服务端按 requirement_value 判定完成。
 - 错误码 20501 截止、20502 关闭、20503 当日重复、20504 非任教班级。
+
+## 10. 后端落地（T-221）
+
+- 接口路径 `/api/v1/schools/:schoolId/sports`：items、class-options、
+  tasks（POST/GET/PATCH/DELETE）、tasks/:id 详情、today、deliveries/:id/submit、
+  records、week-days、guardian/today。
+- 教师归属按任课关系实时查询（teacher_assignments + teacher_profiles），
+  不用数据范围代替任教关系；非任教班级 20504，任务非本人发布 404。
+- 学生提交按学生登录映射解析本人行，只能提交下发到本人行政班/教学班
+  的任务；多次打卡在服务端按任务要求值累加判定完成。
+- 家长今日情况按 guardian_links 绑定关系解析孩子，只读不代提交。
+- 学校访问守卫放行 student/parent 本校身份进入本人学校接口，细粒度
+  权限仍由 sport-task 功能权限与关系校验兜底。
