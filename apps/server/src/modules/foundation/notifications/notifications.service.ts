@@ -42,7 +42,7 @@ export class NotificationsService {
     @Inject(NotificationsRepository)
     private readonly repository: NotificationsRepository,
     @Inject(IdentityContextService)
-    private readonly contexts: IdentityContextService,
+    private readonly contexts: IdentityContextService | undefined,
     @Inject(OutboxService) private readonly outbox: OutboxService,
   ) {}
 
@@ -112,11 +112,13 @@ export class NotificationsService {
       title: string;
       content: string;
       link?: string | null;
+      dedupeKey?: string | null;
     },
   ) {
     return this.repository.emit(tx, {
       ...input,
       link: input.link ?? null,
+      dedupeKey: input.dedupeKey ?? null,
       createdBy: actorId,
       updatedBy: actorId,
     });
@@ -164,6 +166,7 @@ export class NotificationsService {
   }
 
   private async snapshot(actor: IdentityContext) {
+    if (!this.contexts) throw new ApiException(10005);
     const snapshot = await this.contexts.loadSnapshot(
       actor.identityId,
       actor.client,
@@ -177,6 +180,7 @@ export class NotificationsService {
   }
 
   private async current(revision: string) {
+    if (!this.contexts) return;
     if (!(await this.contexts.isCurrent(revision)))
       throw new ServiceUnavailableException("身份权限正在变更，请重试");
   }

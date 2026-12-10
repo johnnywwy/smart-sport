@@ -125,11 +125,19 @@ export class NotificationsRepository {
       .returning({ id: notifications.id });
     return rows.length;
   }
-  /** 业务模块在同一事务内登记消息；调用方负责业务权限与归属。 */
+  /** 业务模块在同一事务内登记消息；调用方负责业务权限与归属。带去重键时冲突即跳过返回空。 */
   async emit(
     tx: NotificationTransaction,
     input: typeof notifications.$inferInsert,
   ) {
+    if (input.dedupeKey) {
+      const [row] = await tx
+        .insert(notifications)
+        .values(input)
+        .onConflictDoNothing()
+        .returning();
+      return row;
+    }
     const [row] = await tx.insert(notifications).values(input).returning();
     if (!row) throw new Error("消息登记失败");
     return row;
