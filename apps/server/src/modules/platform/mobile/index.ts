@@ -1,5 +1,7 @@
 export { BindCodesRepository } from "./bind-codes.repository.js";
 export { GuardianLinksRepository } from "./guardian-links.repository.js";
+export { MobileAuthController } from "./mobile-auth.controller.js";
+export { MobileAuthService } from "./mobile-auth.service.js";
 export {
   MobileLoginRepository,
   type PlatformDb,
@@ -7,3 +9,5 @@ export {
 } from "./mobile-login.repository.js";
 export { syncStudentLoginInTransaction } from "./mobile-login-sync.js";
 export { MobileLoginSyncConsumer } from "./mobile-login-sync-consumer.service.js";
+export { SchoolSearchRepository } from "./school-search.repository.js";
+export { StudentLoginFailureStore } from "./student-login-failure.store.js";

@@ -115,6 +115,7 @@ export class IdentitiesService {
           sessionId: claims.sessionId,
           tokenVersion: session.user.tokenVersion,
           identityId: row.id,
+          client: session.session.client === "mobile" ? "mobile" : "admin",
         }),
         identity: { ...identity, lastUsed: true },
       };

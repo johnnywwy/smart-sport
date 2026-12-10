@@ -170,6 +170,13 @@ import {
   SchoolAdministratorService,
 } from "./modules/platform/members/index.js";
 import {
+  MobileAuthController,
+  MobileAuthService,
+  MobileLoginRepository,
+  SchoolSearchRepository,
+  StudentLoginFailureStore,
+} from "./modules/platform/mobile/index.js";
+import {
   MenuManagementController,
   MenuManagementRepository,
   MenuManagementService,
@@ -417,6 +424,7 @@ const databaseConfig = loadDatabaseConfig();
     AgentGrantOverviewExportController,
     SchoolAppsController,
     AuthController,
+    MobileAuthController,
     RegionManagementController,
     RegionsController,
     OrganizationsController,
@@ -529,6 +537,10 @@ const databaseConfig = loadDatabaseConfig();
     AuthRepository,
     EmailCodeStore,
     AuthService,
+    MobileLoginRepository,
+    SchoolSearchRepository,
+    StudentLoginFailureStore,
+    MobileAuthService,
     IdentitiesRepository,
     NavigationRepository,
     NavigationService,

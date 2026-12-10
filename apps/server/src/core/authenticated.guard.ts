@@ -20,6 +20,8 @@ export type AuthenticatedClaims = {
   sessionId: string;
   tokenVersion: number;
   stage: "account" | "identity";
+  /** 令牌所属端；旧令牌缺此字段时由校验层按 admin 处理。 */
+  client?: "admin" | "mobile";
   identityId?: string;
 };
 

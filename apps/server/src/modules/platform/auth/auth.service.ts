@@ -190,6 +190,10 @@ export class AuthService {
         userId: user.id,
         sessionId: session.id,
         tokenVersion: user.tokenVersion,
+        client:
+          session.client === "mobile"
+            ? ("mobile" as const)
+            : ("admin" as const),
       };
       if (
         session.identityId &&

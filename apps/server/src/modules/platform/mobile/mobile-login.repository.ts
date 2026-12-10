@@ -1,6 +1,8 @@
+import { Inject, Injectable } from "@nestjs/common";
 import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { v7 } from "uuid";
+import { DRIZZLE } from "../../../database/registry.js";
 import { studentLogins } from "../../../schema/public.js";
 
 /** 平台库连接类型：与现有平台仓储一致的 Drizzle 节点 PG 客户端。 */
@@ -21,8 +23,9 @@ export type StudentLoginSyncValues = {
  * 学生登录映射仓储（T-204）。
  * 登录发生在选身份之前，只能查平台库；school_id + student_no 精确定位。
  */
+@Injectable()
 export class MobileLoginRepository {
-  constructor(private readonly db: PlatformDb) {}
+  constructor(@Inject(DRIZZLE) private readonly db: PlatformDb) {}
 
   /** 按学校 + 学号查映射（登录用；学号已由调用方 trim）。只有 ready 状态可登录。 */
   async findBySchoolAndNo(schoolId: string, studentNo: string) {

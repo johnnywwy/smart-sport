@@ -1,10 +1,13 @@
+import { Inject, Injectable } from "@nestjs/common";
 import { and, eq, isNull } from "drizzle-orm";
+import { DRIZZLE } from "../../../database/registry.js";
 import { guardianLinks } from "../../../schema/public.js";
 import type { PlatformDb } from "./mobile-login.repository.js";
 
 /** 监护关系仓储（T-204）：每孩未解除上限 4 条由绑定入口校验，这里只做计数与查询。 */
+@Injectable()
 export class GuardianLinksRepository {
-  constructor(private readonly db: PlatformDb) {}
+  constructor(@Inject(DRIZZLE) private readonly db: PlatformDb) {}
 
   /** 某学生当前有效的家长数（未软删且未解绑）。 */
   async countActiveForStudent(studentIndexId: string): Promise<number> {
