@@ -1,15 +1,21 @@
 import { Inject, Injectable } from "@nestjs/common";
 import {
+  appDefinitions,
   type CreateRole,
+  type DataScopeOption,
+  moduleDefinitions,
   type ResetRole,
+  rolePreviewSchema,
   roleSummarySchema,
   type SaveRoleGrants,
 } from "@smart-sport/contracts";
-import { diffRoleGrants } from "@smart-sport/domain";
+import { diffRoleGrants, expandGrant } from "@smart-sport/domain";
 import { v7 } from "uuid";
 import { ApiException } from "../../../api-response.js";
 import { IdentityContextService } from "../identity-context/index.js";
+import { NavigationRepository } from "../navigation/index.js";
 import { AdministratorService, RolesService } from "../roles/index.js";
+import { ScopeService } from "../scope/index.js";
 import {
   RoleManagementRepository,
   type RoleTransaction,
@@ -33,6 +39,9 @@ export class RoleManagementService {
     @Inject(RoleReader) private readonly reader: RoleReader,
     @Inject(IdentityContextService)
     private readonly context: IdentityContextService,
+    @Inject(ScopeService) private readonly scopes: ScopeService,
+    @Inject(NavigationRepository)
+    private readonly navigation: NavigationRepository,
   ) {}
 
   /** 返回当前组织适用的内置角色和本组织自定义角色。 */
@@ -160,6 +169,123 @@ export class RoleManagementService {
     await this.context.invalidate();
     return result;
   }
+
+  /** 角色预览：用单个角色的最终档位展开权限码，按模块声明计算可见菜单（与登录后导航同源），估算当前组织可见学校数。 */
+  async preview(id: string, actor: RoleActor) {
+    return this.repository.transaction(async (tx) => {
+      const row = await this.load(tx, id, actor);
+      const value = await this.reader.values(tx, actor, row);
+      const permissions = new Set<string>();
+      for (const entry of value.grants) {
+        const app = appDefinitions.find((item) => item.code === entry.app);
+        const declared = app?.features[
+          entry.feature as keyof typeof app.features
+        ] as { actions: readonly string[] } | undefined;
+        if (!declared) continue;
+        for (const code of expandGrant(
+          {
+            app: app!.code,
+            feature: entry.feature,
+            actions: [...declared.actions],
+          } as never,
+          entry.grant,
+        ))
+          permissions.add(code);
+      }
+      const overrides = await this.navigation.overrides();
+      const hidden = new Set(
+        overrides
+          .filter((item) => item.hidden !== undefined && item.hidden)
+          .map((item) => `${item.appCode}:${item.menuKey}`),
+      );
+      const modules = moduleDefinitions
+        .filter((module) =>
+          (module.identityTypes as readonly string[]).includes(
+            row.identityType,
+          ),
+        )
+        .flatMap((module) => {
+          const groups = module.groups.flatMap((group) => {
+            const menus = group.menus.flatMap((menu) => {
+              const visible = menu.features.some((feature) => {
+                const app = appDefinitions.find(
+                  (item) => item.code === feature.app,
+                );
+                const declared = app?.menus.filter(
+                  (item) => item.feature === feature.feature,
+                );
+                if (
+                  !declared?.some(
+                    (item) =>
+                      !hidden.has(`${feature.app}:${item.key}`) &&
+                      permissions.has(`${feature.app}:${feature.feature}:view`),
+                  )
+                )
+                  return false;
+                return true;
+              });
+              if (!visible) return [];
+              const override = overrides.find(
+                (item) =>
+                  item.menuKey === menu.key &&
+                  menu.features.some(
+                    (feature) => feature.app === item.appCode,
+                  ) &&
+                  item.displayName,
+              );
+              return [
+                {
+                  key: menu.key,
+                  name: override?.displayName ?? menu.name,
+                  path: menu.path,
+                },
+              ];
+            });
+            return menus.length
+              ? [{ key: group.key, name: group.name, menus }]
+              : [];
+          });
+          return groups.length
+            ? [{ code: module.code, name: module.name, groups }]
+            : [];
+        });
+      const estimatedSchoolCount = await this.estimateSchools(
+        actor,
+        value.dataScope,
+        row.identityType,
+      );
+      return rolePreviewSchema.parse({
+        roleId: row.id,
+        identityType: row.identityType,
+        modules,
+        estimatedSchoolCount,
+      });
+    });
+  }
+
+  private async estimateSchools(
+    actor: RoleActor,
+    scope: DataScopeOption,
+    roleIdentityType: string,
+  ) {
+    // 学校组织固定 1 所；公司/教育局/代理商用 ScopeService.explain 的真实边界展开，
+    // 身份类型按被预览角色的身份类型（预览不借操作人身份），部门用操作人所在部门的路径近似仅作估算，
+    // personal 档与真实登录一致返回本人额外负责的并集计数来源（此处无具体成员，返回部门展开的 0 边界）。
+    if (actor.orgType === "school") return 1;
+    if (scope === "personal") return 0;
+    const summary = await this.scopes.explain(
+      {
+        orgId: actor.orgId,
+        identityId: actor.identityId,
+        identityType: roleIdentityType as never,
+        departmentId: null,
+      },
+      scope,
+      [],
+    );
+    return summary.summary.schoolCount;
+  }
+
   private async load(tx: RoleTransaction, id: string, actor: RoleActor) {
     const row = await this.repository.find(tx, actor, id);
     if (!row) throw new ApiException(90004);
