@@ -144,6 +144,20 @@ T-021 提前建立会话、身份和审计的最小表结构；登录成功在�
 - 个人中心（T-170）从头像菜单进入，不依赖菜单权限；改密复用同一接口，成功后刷新当前
   会话令牌并提示，其他设备会话按改密规则吊销。
 
+### 邮箱验证码找回密码（T-025）
+
+- `POST /auth/email-code` 只开放 `purpose=reset_password`（`bind_email`/`confirm`
+  保留契约枚举，暂未开放）；验证码为 6 位数字，Redis 保存验证码、失败次数与
+  每日发送次数，5 分钟有效、60 秒内不可重发、每天最多 10 次、5 次失败作废。
+- 发码先校验资格并生成验证码，再在同一事务内按邮箱定位账号并登记待发件
+  （`email_messages` + `message.email.requested` 事件），事务提交后才把验证码
+  写入 Redis；账号不存在时同样返回成功且不登记邮件，不泄漏存在性。
+  邮件由 worker 的 `message.email` 消费者投递，未配置 SMTP 时标记未配置。
+- `POST /auth/reset-password` 校验验证码一次性、次数与过期后，按与修改密码
+  相同的规则校验新密码（长度参数、用户名、最近 3 次），成功后
+  `token_version+1`、吊销该账号全部会话、清除失败锁定，审计记
+  `auth.password.reset`（`method=email_code` 与吊销数量，不记验证码或密码）。
+
 ### 浏览器启动时恢复会话
 
 页面启动先通过 HttpOnly refresh Cookie 调用 `POST /auth/refresh`，随后调用允许账号级令牌的 `GET /auth/session` 获取 `{ mustChangePassword, identityCount, currentIdentity }`。当前身份取自服务端会话，不使用账号的上次身份代替，也不重新执行选择身份。恢复完成前不渲染业务路由；有效会话保持原路径，失效会话才回登录。令牌与身份仍只存内存。
