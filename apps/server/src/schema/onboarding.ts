@@ -37,5 +37,6 @@ export function createOnboardingTable(refs: {
     administratorIdentityId: uuid("administrator_identity_id").references(
       () => refs.identity,
     ),
+    reviewError: text("review_error"),
   });
 }

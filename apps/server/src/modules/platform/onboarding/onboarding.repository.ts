@@ -96,6 +96,7 @@ export class OnboardingRepository extends Repository<typeof onboardingDrafts> {
         | "taskId"
         | "provisionEventId"
         | "administratorIdentityId"
+        | "reviewError"
       >
     >,
     actorId: string,
@@ -109,6 +110,29 @@ export class OnboardingRepository extends Repository<typeof onboardingDrafts> {
           eq(onboardingDrafts.orgId, row.orgId),
           eq(onboardingDrafts.createdBy, actorId),
         ) as NonNullable<ReturnType<typeof and>>,
+      },
+      changes,
+    );
+  }
+
+  /** 订阅审核过渡按草稿 id + version 更新，不受发起人归属限制（审核人可能不同）。 */
+  async saveForReview(
+    tx: OnboardingTransaction,
+    row: OnboardingRow,
+    changes: Partial<
+      Pick<
+        OnboardingRow,
+        "step" | "status" | "taskId" | "provisionEventId" | "reviewError"
+      >
+    >,
+    actorId: string,
+  ) {
+    return new Repository(tx, onboardingDrafts).updateWithVersion(
+      {
+        id: row.id,
+        version: row.version,
+        actorId,
+        scope: eq(onboardingDrafts.id, row.id),
       },
       changes,
     );
@@ -160,7 +184,11 @@ export class OnboardingRepository extends Repository<typeof onboardingDrafts> {
         .where(and(eq(regions.code, code), eq(regions.status, 1)))
     )[0];
   }
-  async duplicateCode(tx: OnboardingTransaction, code: string) {
+  async duplicateCode(
+    tx: OnboardingTransaction,
+    code: string,
+    excludeSchoolId?: string | null,
+  ) {
     return (
       await tx
         .select({ id: schoolProfiles.schoolId })
@@ -169,9 +197,20 @@ export class OnboardingRepository extends Repository<typeof onboardingDrafts> {
           and(
             eq(schoolProfiles.schoolCode, code),
             isNull(schoolProfiles.deletedAt),
+            excludeSchoolId
+              ? sql`${schoolProfiles.schoolId} <> ${excludeSchoolId}::uuid`
+              : undefined,
           ),
         )
     )[0];
+  }
+  /** 订阅审核过渡按显式关联定位草稿，不按学校反查，避免误触发其他草稿。 */
+  async findByIdForReview(tx: OnboardingTransaction, id: string, lock = false) {
+    const query = tx
+      .select()
+      .from(onboardingDrafts)
+      .where(eq(onboardingDrafts.id, id));
+    return (await (lock ? query.for("update") : query))[0];
   }
   salesOptions(tx: OnboardingTransaction, orgId: string) {
     return tx

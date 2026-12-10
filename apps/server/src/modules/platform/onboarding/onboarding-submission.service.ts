@@ -10,7 +10,10 @@ import { TasksService } from "../../foundation/tasks/index.js";
 import type { IdentityContext } from "../identity-context/index.js";
 import { OrganizationsService } from "../organizations/index.js";
 import { SchoolProfilesService } from "../school-profiles/index.js";
-import { SubscriptionLifecycleService } from "../subscription/index.js";
+import {
+  SubscriptionLifecycleService,
+  SubscriptionRequestsService,
+} from "../subscription/index.js";
 import { OnboardingRepository } from "./onboarding.repository.js";
 import { OnboardingService } from "./onboarding.service.js";
 
@@ -26,6 +29,8 @@ export class OnboardingSubmissionService {
     private readonly profiles: SchoolProfilesService,
     @Inject(SubscriptionLifecycleService)
     private readonly subscriptions: SubscriptionLifecycleService,
+    @Inject(SubscriptionRequestsService)
+    private readonly subscriptionRequests: SubscriptionRequestsService,
     @Inject(TasksService) private readonly tasks: TasksService,
     @Inject(OutboxService) private readonly events: OutboxService,
   ) {}
@@ -61,10 +66,6 @@ export class OnboardingSubmissionService {
         throw new ApiException(90001, {
           fields: { step: ["请先完成前三步资料"] },
         });
-      if (service.data.mode === "contract")
-        throw new ApiException(90001, {
-          fields: { mode: ["合同开通需先完成审核流程，当前仅可保存草稿"] },
-        });
       if (!(await this.repository.region(tx, school.data.regionCode)))
         throw new ApiException(90001, {
           fields: { regionCode: ["区划不存在或已停用"] },
@@ -78,12 +79,23 @@ export class OnboardingSubmissionService {
         ))
       )
         throw new ApiException(90004);
+      const isContract = !retry && service.data.mode === "contract";
       let schoolId = row.schoolId;
       if (retry) {
         if (!schoolId || !(await this.repository.activeSchool(tx, schoolId)))
           throw new ApiException(90004);
+      } else if (schoolId && isContract) {
+        // 驳回后重提：复用已创建学校，不重复建校，也不被自身标识码拦截。
+        if (!(await this.repository.activeSchool(tx, schoolId)))
+          throw new ApiException(90004);
       } else {
-        if (await this.repository.duplicateCode(tx, school.data.schoolCode))
+        if (
+          await this.repository.duplicateCode(
+            tx,
+            school.data.schoolCode,
+            schoolId,
+          )
+        )
           throw new ApiException(12005);
         const created = await this.organizations.initializeSchool(
           tx,
@@ -104,11 +116,51 @@ export class OnboardingSubmissionService {
           },
           actor.identityId,
         );
-        await this.subscriptions.initialize(
+        if (!isContract)
+          await this.subscriptions.initialize(
+            tx,
+            { schoolId, salesIdentityId: service.data.salesIdentityId },
+            actor.identityId,
+          );
+      }
+      if (isContract && service.data.mode === "contract") {
+        const subscriptionRequest =
+          await this.subscriptionRequests.createOnboardingOpenRequest(
+            tx,
+            actor,
+            schoolId,
+            {
+              contractNo: service.data.contractNo,
+              serviceStart: service.data.serviceStart,
+              serviceEnd: service.data.serviceEnd,
+              salesIdentityId: service.data.salesIdentityId,
+            },
+            row.id,
+            { traceId, ip: "", userAgent: "" },
+          );
+        const updated = await this.repository.save(
           tx,
-          { schoolId, salesIdentityId: service.data.salesIdentityId },
+          row,
+          { schoolId, status: "review", step: 3, reviewError: null },
           actor.identityId,
         );
+        await this.repository.audit(tx, {
+          userId: actor.userId,
+          identityId: actor.identityId,
+          orgId: actor.orgId,
+          schoolId,
+          action: "onboarding.contract_submit",
+          targetType: "onboarding",
+          targetId: row.id,
+          traceId,
+          changes: {
+            status: [row.status, updated.status],
+            subscriptionRequestId: subscriptionRequest.id,
+            version: updated.version,
+          },
+          createdAt: new Date(),
+        });
+        return this.drafts.response(tx, actor, updated);
       }
       const task = await this.tasks.create(
         actor,
@@ -133,6 +185,7 @@ export class OnboardingSubmissionService {
           provisionEventId: eventId,
           status: "queued",
           step: 4,
+          reviewError: null,
         },
         actor.identityId,
       );

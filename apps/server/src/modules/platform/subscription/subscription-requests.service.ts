@@ -25,11 +25,14 @@ import {
 import { ApiException } from "../../../api-response.js";
 import { NotificationsService } from "../../foundation/notifications/index.js";
 import { NumbersService } from "../../foundation/numbers/index.js";
+import { OutboxService } from "../../foundation/outbox/index.js";
+import { TasksService } from "../../foundation/tasks/index.js";
 import { TodosService } from "../../foundation/todos/index.js";
 import {
   type IdentityContext,
   IdentityContextService,
 } from "../identity-context/index.js";
+import { OnboardingRepository } from "../onboarding/onboarding.repository.js";
 import { ParamsService } from "../params/index.js";
 import { ScopeService } from "../scope/index.js";
 import { SubscriptionRepository } from "./subscription.repository.js";
@@ -67,6 +70,10 @@ export class SubscriptionRequestsService implements OnModuleInit {
     @Inject(ParamsService) private readonly params: ParamsService,
     @Inject(NotificationsService)
     private readonly notifications: NotificationsService,
+    @Inject(OnboardingRepository)
+    private readonly onboarding: OnboardingRepository,
+    @Inject(TasksService) private readonly tasks: TasksService,
+    @Inject(OutboxService) private readonly events: OutboxService,
   ) {}
 
   /** 待办中心处理服务申请时回到同一套业务动作，避免两处状态不一致。 */
@@ -231,6 +238,102 @@ export class SubscriptionRequestsService implements OnModuleInit {
     });
   }
 
+  /**
+   * 向导合同提交在调用方已授权事务内调用：不要求发起人具备订阅创建权限，
+   * 但仍复用既有“无待审、无现有服务、销售有效、基础应用随服务期”校验。
+   */
+  async createOnboardingOpenRequest(
+    tx: SubscriptionRequestTransaction,
+    actor: IdentityContext,
+    schoolId: string,
+    input: {
+      contractNo: string;
+      serviceStart: string;
+      serviceEnd: string;
+      salesIdentityId: string | null;
+    },
+    onboardingDraftId: string,
+    metadata: Metadata,
+  ) {
+    schoolId = schoolId.toLowerCase();
+    await this.repository.lockSchool(tx, schoolId);
+    const school = await this.repository.school(schoolId, tx);
+    if (!school) throw new ApiException(90004);
+    const { subscription, apps } = await this.subscriptions.snapshot(
+      schoolId,
+      tx,
+      true,
+    );
+    if (subscription) throw new ApiException(90002);
+    if (await this.repository.pending(tx, schoolId))
+      throw new ApiException(90002);
+    if (
+      input.salesIdentityId &&
+      !(await this.subscriptions.salesIdentity(input.salesIdentityId, tx))
+    )
+      throw new ApiException(90004);
+    const graceDays = await this.params.get("subscription.grace_days", tx);
+    const createInput: SubscriptionRequestCreate = {
+      type: "open",
+      contractNo: input.contractNo,
+      serviceStart: input.serviceStart,
+      serviceEnd: input.serviceEnd,
+      salesIdentityId: input.salesIdentityId,
+      apps: [],
+    } as SubscriptionRequestCreate;
+    const row = await this.repository.create(tx, {
+      schoolId,
+      no: await this.numbers.next("subscription_request", tx),
+      type: "open",
+      status: "pending",
+      contractNo: input.contractNo,
+      serviceStart: shanghaiInstant(input.serviceStart),
+      serviceEnd: shanghaiInstant(input.serviceEnd),
+      graceDays,
+      salesIdentityId: input.salesIdentityId,
+      apps: this.normalizeApps(createInput, apps),
+      requesterIdentityId: actor.identityId,
+      requesterOrgId: actor.orgId,
+      onboardingDraftId: onboardingDraftId.toLowerCase(),
+      createdBy: actor.userId,
+      updatedBy: actor.userId,
+    });
+    const todo = await this.todos.create(actor, tx, {
+      type: "subscription_review",
+      title: `服务申请：${school.name}`,
+      assigneeOrgId: actor.orgId,
+      requiredPermission: APPROVE,
+      refType: "subscription_request",
+      refId: row.id,
+      payload: { schoolId, type: "open", no: row.no },
+    });
+    const attached = await this.repository.attachTodo(
+      tx,
+      row,
+      todo.id,
+      actor.userId,
+    );
+    await this.repository.audit(tx, {
+      userId: actor.userId,
+      identityId: actor.identityId,
+      orgId: actor.orgId,
+      action: "subscription.request_create",
+      targetType: "subscription_request",
+      targetId: row.id,
+      changes: {
+        type: "open",
+        contractNo: input.contractNo,
+        serviceStart: input.serviceStart,
+        serviceEnd: input.serviceEnd,
+        onboardingDraftId: onboardingDraftId.toLowerCase(),
+        apps: row.apps.map((app) => app.code),
+      },
+      ...metadata,
+      createdAt: new Date(),
+    });
+    return attached ?? row;
+  }
+
   approve(
     actor: IdentityContext,
     schoolId: string,
@@ -311,6 +414,7 @@ export class SubscriptionRequestsService implements OnModuleInit {
         },
         actor.identityId,
       );
+      await this.transitionOnboardingApproved(tx, row, actor);
       for (const app of row.apps)
         if (!BASE_APPS.includes(app.code as (typeof BASE_APPS)[number]))
           await this.subscriptions.upsertApp(tx, {
@@ -387,6 +491,7 @@ export class SubscriptionRequestsService implements OnModuleInit {
     comment: string | null,
     metadata: Metadata | null,
   ) {
+    await this.transitionOnboardingRejected(tx, row, actor, comment);
     const decided = await this.repository.decide(tx, row, {
       status: "rejected",
       decidedBy: actor.identityId,
@@ -404,6 +509,69 @@ export class SubscriptionRequestsService implements OnModuleInit {
     );
     await this.notify(tx, row, "已驳回", comment);
     return decided;
+  }
+
+  private async transitionOnboardingApproved(
+    tx: SubscriptionRequestTransaction,
+    row: SubscriptionRequestRow,
+    actor: IdentityContext,
+  ) {
+    if (!row.onboardingDraftId) return;
+    const draft = await this.onboarding.findByIdForReview(
+      tx,
+      row.onboardingDraftId,
+      true,
+    );
+    if (!draft || draft.status !== "review" || draft.schoolId !== row.schoolId)
+      return;
+    const task = await this.tasks.create(
+      actor,
+      { type: "provision", schoolId: row.schoolId, summary: { total: 1 } },
+      tx,
+    );
+    const eventId = await this.events.append(
+      tx,
+      {
+        topic: "onboarding.provision.requested",
+        schoolId: row.schoolId,
+        payload: { recordId: draft.id, version: draft.version + 1 },
+      },
+      draft.createdBy,
+    );
+    await this.onboarding.saveForReview(
+      tx,
+      draft,
+      {
+        taskId: task.id,
+        provisionEventId: eventId,
+        status: "queued",
+        step: 4,
+        reviewError: null,
+      },
+      actor.identityId,
+    );
+  }
+
+  private async transitionOnboardingRejected(
+    tx: SubscriptionRequestTransaction,
+    row: SubscriptionRequestRow,
+    actor: IdentityContext,
+    comment: string | null,
+  ) {
+    if (!row.onboardingDraftId) return;
+    const draft = await this.onboarding.findByIdForReview(
+      tx,
+      row.onboardingDraftId,
+      true,
+    );
+    if (!draft || draft.status !== "review" || draft.schoolId !== row.schoolId)
+      return;
+    await this.onboarding.saveForReview(
+      tx,
+      draft,
+      { status: "draft", step: 3, reviewError: comment },
+      actor.identityId,
+    );
   }
 
   private auditDecision(

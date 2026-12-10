@@ -117,7 +117,13 @@ export class OnboardingService {
           throw new ApiException(90001, {
             fields: { regionCode: ["区划不存在或已停用"] },
           });
-        if (await this.repository.duplicateCode(tx, input.data.schoolCode))
+        if (
+          await this.repository.duplicateCode(
+            tx,
+            input.data.schoolCode,
+            row.schoolId,
+          )
+        )
           throw new ApiException(12005);
       }
       if (

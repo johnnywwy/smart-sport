@@ -184,7 +184,7 @@ it("校验已存在标识码、区划、学制和负责销售，失败不推进�
   ).toBe(200);
 });
 
-it("合同仅保存草稿，提交入口明确拒绝未审核合同", async () => {
+it("合同草稿可保存，提交后进入等待审核且不提前生效", async () => {
   const row = await draft();
   await save(row.id, 0, 1, school());
   await save(row.id, 1, 2, onboardingExamples.profile);
@@ -203,10 +203,7 @@ it("合同仅保存草稿，提交入口明确拒绝未审核合同", async () =
   expect(saved.status).toBe("draft");
   expect(saved.schoolId).toBeNull();
   expect(saved.taskId).toBeNull();
-  expect(
-    (await f.request(`/onboarding/${row.id}/submit`, "POST", { version: 3 }))
-      .status,
-  ).toBe(400);
+  expect(saved.allowedActions).toEqual(["update", "submit"]);
 });
 
 it("角色撤销后原令牌立即拒绝修改，未授予查看或修改时按钮动作不扩大", async () => {

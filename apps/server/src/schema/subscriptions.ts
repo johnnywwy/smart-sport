@@ -145,6 +145,7 @@ export function createSubscriptionTables(refs: {
         .notNull()
         .references(() => refs.school),
       todoId: uuid("todo_id"),
+      onboardingDraftId: uuid("onboarding_draft_id"),
       decidedBy: uuid("decided_by").references(() => refs.identity),
       decidedAt: timestamp("decided_at", { withTimezone: true }),
       comment: text("comment"),

@@ -20,7 +20,9 @@ export function onboardingResponse(
     error:
       row.status === "provision_failed"
         ? "学校库开通失败，可重试而不必重新填写资料"
-        : null,
+        : row.status === "draft"
+          ? (row.reviewError ?? null)
+          : null,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
     allowedActions: [
@@ -32,7 +34,7 @@ export function onboardingResponse(
       row.status === "draft" &&
       row.school &&
       row.profile &&
-      row.service?.mode === "trial"
+      row.service
         ? ["submit"]
         : []),
       ...(permissions.has("platform:onboarding:update") &&
