@@ -1,17 +1,21 @@
-import { Card } from "@heroui/react";
-import type { IdentitySummary } from "@smart-sport/contracts";
+import { Card, Spinner } from "@heroui/react";
+import { type IdentitySummary, scoreLevelLabels } from "@smart-sport/contracts";
+import { useCurrentCalendar } from "../../../../shared/hooks/mobile/use-current-calendar";
+import { useMyScoreSummary } from "../../../../shared/hooks/mobile/use-scores";
 import { useStudentToday } from "../../../../shared/hooks/mobile/use-student-sports";
 import { TodayTasks } from "../today-tasks/TodayTasks";
 import "./StudentHome.css";
 
 /**
- * 学生首页（T-214 框架，T-222 接入运动）：问候与班级来自登录身份；
- * 今日任务与本周运动天数取真实运动接口，最近成绩待体测模块接入，
- * 这里只显示空状态，不编造分数。
+ * 学生首页（T-214 框架，T-222 接入运动，T-225 接入成绩）：问候与班级来自登录身份；
+ * 今日任务与本周运动天数取真实运动接口，最近成绩卡显示当前学年已发布
+ * 汇总总分，无数据时只显示空状态，不编造分数。
  */
 export function StudentHome({ identity }: { identity: IdentitySummary }) {
   const today = useStudentToday();
   const weekDays = today.data?.weekSportDays;
+  const calendar = useCurrentCalendar();
+  const scoreSummary = useMyScoreSummary(calendar.data?.academicYear?.id);
   return (
     <div className="student-home">
       <Card>
@@ -56,7 +60,22 @@ export function StudentHome({ identity }: { identity: IdentitySummary }) {
             <Card.Title>最近成绩</Card.Title>
           </Card.Header>
           <Card.Content>
-            <p className="student-home-empty">待接入体测成绩后显示。</p>
+            {calendar.isPending || scoreSummary.isPending ? (
+              <p className="student-home-empty">
+                <Spinner size="sm" /> 加载中…
+              </p>
+            ) : scoreSummary.isError || calendar.isError ? (
+              <p className="student-home-empty">成绩加载失败，下拉刷新重试。</p>
+            ) : scoreSummary.data && scoreSummary.data.totalScore !== null ? (
+              <p className="student-home-week">
+                <strong>{scoreSummary.data.totalScore}</strong> 分
+                {scoreSummary.data.level
+                  ? ` · ${scoreLevelLabels[scoreSummary.data.level]}`
+                  : ""}
+              </p>
+            ) : (
+              <p className="student-home-empty">暂无已发布成绩。</p>
+            )}
           </Card.Content>
         </Card>
       </div>
