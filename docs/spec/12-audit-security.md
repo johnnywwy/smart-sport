@@ -67,6 +67,13 @@
 - 支持多版本：新数据用最新版本；读取按版本号选择密钥；后台任务逐步把旧版本数据重加密。
 - HMAC 密钥不轮换（轮换会导致查重失效）；如需轮换需全量重算索引，列为运维操作。
 
+### 字段加密多版本实施约定（T-131）
+
+- 配置：`FIELD_ENCRYPTION_KEY` 始终是当前版本密钥；可选 `FIELD_ENCRYPTION_KEY_VERSION`（默认 1）与 `FIELD_ENCRYPTION_KEYS_JSON`（键 `v{n}` → 32 字节 Base64）保存历史版本。密钥表必须包含当前版本，缺当前版本拒绝启动。不新增配置时现有部署零改动。
+- 轮换步骤：先把现行密钥放入密钥表 `v1`，换新密钥为 `FIELD_ENCRYPTION_KEY` 并把版本号设为 2，重启服务与_worker_；新数据写 `v2`，旧数据仍可按版本读；重加密任务把旧密文逐步换新后可从密钥表移除 `v1`。
+- 读取：按密文前缀在钥匙表选钥解密；无钥或格式非法按原中文错误处理，不泄露细节。HMAC 哈希口径不变，不随加密版本轮换。
+- 重加密任务：每日上海 02:30（worker `field-encryption` 队列，启动补算）；扫描公开库 `users.phone`、`school_profiles.contact_phone`、`transfer_requests.id_card_enc`、`promotion_transfers.id_card_enc` 与各学校库 `students.id_card_enc`、`teacher_profiles.phone_enc` 的未软删除行，按主键游标分批条件更新（主键+旧密文+旧版本三条件），解密失败或并发冲突只计数跳过；每表实际更新后写 `fieldEncryption.reencrypted` 计数审计，不记录明文。
+
 ## 4. 安全基线
 
 | 项     | 做法                                                                  |
