@@ -186,7 +186,7 @@ HeroUI 3 没有专门的手机导航组件，下面几个在 `apps/h5` 的基础
 
 1. `users.username` 全局唯一，学生账号用系统生成的用户名，不要把学号直接当用户名。
 2. 菜单声明保留 `client` 字段，后台只读 `client=admin`；不要把“菜单只有后台一种”写死在 contracts 或导航代码里。
-3. 学校库的学生表变更学号时要能通知平台库（outbox 事件 `student.no_changed`），M2 用它同步 `student_logins`。
+3. 学校库的学生表变更学号时要能通知平台库（outbox 事件 `school.student.no_changed`，只带学生索引引用不含学号明文），M2 用它同步 `student_logins`。
 4. 学生转学、毕业的流程（spec 10）里，`student_index` 是跨校的唯一锚点，绑定、登录都挂在它上面，不挂学校库的学生 id。
 5. 会话带 `client`（spec 01），后台和 H5 是两个独立会话。同一浏览器同时登录两端时 refresh Cookie 不能互相覆盖：Cookie 名按 client 区分（后台沿用现名，H5 另起一个），路径都是 `/api/v1/auth`。M1 的刷新、退出接口按请求声明的 client 读对应 Cookie，不要假设只有一个 Cookie 名。
 
