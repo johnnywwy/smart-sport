@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
 import {
+  agentGrantOverviewExportRequest,
   agentGrantOverviewPermissionSummary,
   agentGrantOverviewQueryString,
   agentGrantOverviewStatusLabel,
@@ -33,4 +34,24 @@ it("授权状态与权限摘要沿用学校侧口径", () => {
       "school:student:view",
     ]),
   ).toBe("班级管理：查看、新增；学生管理：查看");
+});
+
+it("平台导出请求复用当前筛选且不带敏感开关", () => {
+  expect(
+    agentGrantOverviewExportRequest(initialAgentGrantOverviewQuery()),
+  ).toEqual({
+    feature: "agent-grant-overview",
+    query: { page: 1, pageSize: 20 },
+  });
+  expect(
+    agentGrantOverviewExportRequest({
+      ...initialAgentGrantOverviewQuery(),
+      page: 2,
+      keyword: "实验",
+      filters: { status: "revoked" },
+    }),
+  ).toEqual({
+    feature: "agent-grant-overview",
+    query: { page: 2, pageSize: 20, keyword: "实验", status: "revoked" },
+  });
 });

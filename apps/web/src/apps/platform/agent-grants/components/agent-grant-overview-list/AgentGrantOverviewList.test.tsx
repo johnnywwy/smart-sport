@@ -19,20 +19,24 @@ const row: AgentGrantOverview = {
   allowedActions: [],
 };
 
-it("总览列表只展示授权信息，不提供任何写操作", () => {
-  const html = renderToStaticMarkup(
-    <AgentGrantOverviewList
-      scopeKey="test-overview"
-      canExport
-      data={{ items: [row], total: 1, page: 1, pageSize: 20 }}
-      query={initialAgentGrantOverviewQuery()}
-      onQueryChange={() => undefined}
-    />,
-  );
-  expect(html).toContain("示例学校");
-  expect(html).toContain("示例代理商");
-  expect(html).toContain("生效中");
-  expect(html).not.toContain(">收回<");
-  expect(html).not.toContain(">调整<");
-  expect(html).not.toContain(">导出<");
+it("总览列表只展示授权信息；导出按钮只由 canExport 单独决定", () => {
+  const render = (canExport: boolean) =>
+    renderToStaticMarkup(
+      <AgentGrantOverviewList
+        scopeKey="test-overview"
+        canExport={canExport}
+        onExport={() => undefined}
+        data={{ items: [row], total: 1, page: 1, pageSize: 20 }}
+        query={initialAgentGrantOverviewQuery()}
+        onQueryChange={() => undefined}
+      />,
+    );
+  const writable = render(true);
+  expect(writable).toContain("示例学校");
+  expect(writable).toContain("示例代理商");
+  expect(writable).toContain("生效中");
+  expect(writable).not.toContain(">收回<");
+  expect(writable).not.toContain(">调整<");
+  expect(writable).toContain(">导出<");
+  expect(render(false)).not.toContain(">导出<");
 });

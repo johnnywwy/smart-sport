@@ -1,6 +1,7 @@
 import type {
   AgentGrantOverview,
   AgentGrantStatus,
+  ExportRequest,
 } from "@smart-sport/contracts";
 import type { TableQuery } from "../../../shared/components/data-table/types";
 
@@ -75,6 +76,26 @@ export const initialAgentGrantOverviewQuery = (): TableQuery => ({
   filters: {},
   deleted: false,
 });
+
+/**
+ * 导出按当前筛选条件取全量：复用总览查询契约，页码与页大小只作为
+ * 服务端取数块提示，keyword 与状态筛选与列表保持一致。
+ */
+export function agentGrantOverviewExportRequest(
+  query: TableQuery,
+): Extract<ExportRequest, { feature: "agent-grant-overview" }> {
+  return {
+    feature: "agent-grant-overview",
+    query: {
+      page: query.page,
+      pageSize: query.pageSize,
+      ...(query.keyword ? { keyword: query.keyword } : {}),
+      ...(typeof query.filters.status === "string" && query.filters.status
+        ? { status: query.filters.status as AgentGrantStatus }
+        : {}),
+    },
+  };
+}
 
 /** 只拼真实筛选条件；keyword 同时匹配学校与代理商名称，由服务端统一处理。 */
 export function agentGrantOverviewQueryString(query: TableQuery) {

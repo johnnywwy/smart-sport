@@ -12,15 +12,17 @@ import "./AgentGrantOverviewList.css";
 
 /**
  * 平台只读总览：增改收回留在学校侧，这里不渲染任何写操作。
- * 导出动作虽由能力接口单独返回，但平台级导出任务尚未接入前不显示假按钮。
+ * 导出是唯一的非列表动作，必须由能力接口的 canExport 单独决定是否显示，
+ * 不能从查看权限推断；点击后按当前筛选条件登记平台导出任务。
  */
 export function AgentGrantOverviewList({
-  canExport: _canExport,
+  canExport,
+  onExport,
   ...table
 }: Omit<DataTableProps<AgentGrantOverviewRow>, "config"> & {
   canExport: boolean;
+  onExport: () => void;
 }) {
-  void _canExport;
   return (
     <div className="agent-grant-overview-list">
       <DataTable
@@ -31,7 +33,22 @@ export function AgentGrantOverviewList({
             "汇总各校授予代理商的权限与有效期；具体授权和收回请回到学校处理。列表只包含您负责范围内的学校。",
           searchable: true,
           searchPlaceholder: "搜索学校或代理商名称",
-          permissions: ["platform:grant:view"],
+          permissions: [
+            "platform:grant:view",
+            ...(canExport ? ["platform:grant:export" as const] : []),
+          ],
+          actions: [
+            ...(canExport
+              ? [
+                  {
+                    id: "export" as const,
+                    label: "导出",
+                    permission: "platform:grant:export" as const,
+                    onPress: onExport,
+                  },
+                ]
+              : []),
+          ],
           filters: [
             {
               id: "status",
@@ -89,7 +106,8 @@ export function AgentGrantOverviewList({
         }}
       />
       <p className="agent-grant-overview-note">
-        平台导出任务接入后将在这里提供导出入口；当前不提供无效按钮。
+        导出按当前筛选条件生成，覆盖您可见范围内的全部授权记录；文件 24
+        小时后自动清理。
       </p>
     </div>
   );

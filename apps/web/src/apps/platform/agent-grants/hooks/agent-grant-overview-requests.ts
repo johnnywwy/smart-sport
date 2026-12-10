@@ -2,6 +2,11 @@ import {
   agentGrantOverviewListSchema,
   agentGrantOverviewOptionsSchema,
   agentGrantOverviewQuerySchema,
+  type ExportRequest,
+  type ExportResult,
+  exportResultSchema,
+  type FileDownload,
+  fileDownloadSchema,
 } from "@smart-sport/contracts";
 import { type QueryClient, queryOptions } from "@tanstack/react-query";
 import { apiClient } from "../../../../shared/api/client";
@@ -48,6 +53,34 @@ export function agentGrantOverviewOptionsOptions(identityId: string) {
         { signal, notify: false },
       ),
   });
+}
+
+/** 平台导出走平台接口登记异步任务，不复用单校导出路径。 */
+export function createAgentGrantOverviewExport(
+  input: Extract<ExportRequest, { feature: "agent-grant-overview" }>,
+  context: { signal?: AbortSignal; idempotencyKey?: string } = {},
+): Promise<ExportResult> {
+  return apiClient.request(
+    "/api/v1/platform/agent-grants/exports",
+    exportResultSchema,
+    {
+      method: "POST",
+      body: input,
+      ...context,
+    },
+  );
+}
+
+/** 平台导出产物没有学校归属，用平台文件入口换取签名链接。 */
+export function loadAgentGrantOverviewFileUrl(
+  fileId: string,
+  signal?: AbortSignal,
+): Promise<FileDownload> {
+  return apiClient.request(
+    `/api/v1/platform/files/${fileId}/url`,
+    fileDownloadSchema,
+    { ...(signal ? { signal } : {}), notify: false },
+  );
 }
 
 export async function refreshAgentGrantOverview(

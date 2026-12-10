@@ -8,6 +8,8 @@ import { initialAgentGrantOverviewQuery } from "../agent-grant-overview-state";
 import {
   agentGrantOverviewListOptions,
   agentGrantOverviewOptionsOptions,
+  createAgentGrantOverviewExport,
+  loadAgentGrantOverviewFileUrl,
   refreshAgentGrantOverview,
 } from "./agent-grant-overview-requests";
 
@@ -47,4 +49,26 @@ it("刷新只失效当前身份的总览缓存", async () => {
   expect(invalidate).toHaveBeenCalledWith({
     queryKey: ["platform-agent-grants", "身份甲"],
   });
+});
+
+it("平台导出登记与产物下载走平台接口", async () => {
+  request.mockResolvedValue({ task: { id: "task-1" } });
+  await createAgentGrantOverviewExport({
+    feature: "agent-grant-overview",
+    query: { page: 1, pageSize: 20 },
+  });
+  expect(String(request.mock.calls[0]?.[0])).toBe(
+    "/api/v1/platform/agent-grants/exports",
+  );
+  expect(request.mock.calls[0]?.[2]).toMatchObject({ method: "POST" });
+
+  request.mockResolvedValue({
+    url: "https://example.invalid/file",
+    expiresAt: "2026-01-01T00:00:00.000Z",
+  });
+  await loadAgentGrantOverviewFileUrl("file-1");
+  expect(String(request.mock.calls[1]?.[0])).toBe(
+    "/api/v1/platform/files/file-1/url",
+  );
+  expect(request.mock.calls[1]?.[2]).toMatchObject({ notify: false });
 });
