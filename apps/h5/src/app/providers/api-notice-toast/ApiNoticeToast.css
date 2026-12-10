@@ -1,0 +1,63 @@
+.api-notice-toast {
+  position: fixed;
+  top: calc(12px + env(safe-area-inset-top));
+  right: 12px;
+  z-index: 1200;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  max-width: min(92vw, 22rem);
+  padding: 12px 14px;
+  border-radius: 14px;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 12%);
+  background: #fff;
+  animation: api-notice-toast-in 0.18s ease-out;
+}
+
+.api-notice-toast--error {
+  border: 1px solid #fecaca;
+  background: #fef2f2;
+}
+
+.api-notice-toast--success {
+  border: 1px solid #bbf7d0;
+  background: #f0fdf4;
+}
+
+.api-notice-toast__body {
+  flex: 1;
+  min-width: 0;
+}
+
+.api-notice-toast__title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.api-notice-toast__message {
+  margin: 4px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.api-notice-toast__close {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  min-width: 26px;
+  border-radius: 999px;
+  border: 1px solid rgb(0 0 0 / 18%);
+  line-height: 1;
+}
+
+@keyframes api-notice-toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}

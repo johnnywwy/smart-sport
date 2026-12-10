@@ -78,6 +78,7 @@ async function walk(directory) {
   }
 }
 await walk("apps/web/src");
+await walk("apps/h5/src");
 if (failures.length) {
   console.error(failures.join("\n"));
   process.exitCode = 1;

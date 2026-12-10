@@ -54,9 +54,10 @@ module.exports = {
       "^packages/(contracts|domain)/",
       "(^|node_modules/)(@nestjs/|react(?:-dom)?(?:/|$)|drizzle-orm(?:/|$))",
     ),
-    boundary("web-no-other-apps", "^apps/web/", "^apps/(server|worker)/"),
-    boundary("server-no-other-apps", "^apps/server/", "^apps/(web|worker)/"),
-    boundary("worker-no-web", "^apps/worker/", "^apps/web/"),
+    boundary("web-no-other-apps", "^apps/web/", "^apps/(server|worker|h5)/"),
+    boundary("server-no-other-apps", "^apps/server/", "^apps/(web|worker|h5)/"),
+    boundary("worker-no-web", "^apps/worker/", "^apps/(web|h5)/"),
+    boundary("h5-no-other-apps", "^apps/h5/", "^apps/(server|worker|web)/"),
     {
       name: "worker-server-public-entry-only",
       severity: "error",
@@ -150,6 +151,21 @@ module.exports = {
       "production-no-mocks",
       "^apps/web/src/(app|apps|layouts|pages|shared)/",
       "^apps/web/src/mocks/",
+    ),
+    boundary(
+      "h5-shared-no-feature-or-assembly",
+      "^apps/h5/src/shared/",
+      "^apps/h5/src/(pages|app)/",
+    ),
+    boundary(
+      "h5-pages-no-api-client",
+      "^apps/h5/src/pages/",
+      "^apps/h5/src/shared/api/",
+    ),
+    boundary(
+      "h5-components-no-api-client",
+      "^apps/h5/src/.*components/",
+      "^apps/h5/src/shared/api/",
     ),
   ],
   options: {

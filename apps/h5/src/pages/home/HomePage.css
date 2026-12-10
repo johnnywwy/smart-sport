@@ -1,0 +1,8 @@
+.h5-home-page {
+  padding: 16px;
+}
+
+.h5-home-actions {
+  display: flex;
+  gap: 10px;
+}
