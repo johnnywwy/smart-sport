@@ -24,6 +24,8 @@ export const featureToggleSchema = z.strictObject({
   enabled: z.boolean(),
   version: versionSchema,
   updatedAt: timestampSchema,
+  /** DataTable 行动作：列表接口按当前身份计算，前端不自行推断。 */
+  allowedActions: z.array(z.enum(["update", "delete"])),
 });
 export type FeatureToggle = z.infer<typeof featureToggleSchema>;
 

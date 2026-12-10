@@ -15,6 +15,7 @@ const toggle = {
   enabled: false,
   version: 2,
   updatedAt: "2026-12-11T00:00:00.000Z",
+  allowedActions: ["update", "delete"],
 };
 
 it("功能开关行与列表契约可解析", () => {
