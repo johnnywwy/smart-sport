@@ -26,6 +26,7 @@ export {
   outboxJobId,
   outboxQueue,
 } from "./modules/foundation/outbox/index.js";
+export { createRetentionService } from "./modules/foundation/retention/index.js";
 export { createOnboardingExecution } from "./modules/platform/onboarding/index.js";
 export { createSubscriptionLifecycle } from "./modules/platform/subscription/index.js";
 export { createPromotionTimeoutService } from "./modules/school/promotion-transfers/index.js";
