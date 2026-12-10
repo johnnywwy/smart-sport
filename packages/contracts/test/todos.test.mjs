@@ -6,6 +6,7 @@ import {
   todoListSchema,
   todoRejectSchema,
   todoSchema,
+  todoTypeSchema,
 } from "../dist/index.js";
 
 const id = "0193a000-0000-7000-8000-000000000001";
@@ -76,5 +77,20 @@ test("驳回必须带原因，通过可选附言且都要求版本", () => {
   assert.equal(
     todoRejectSchema.safeParse({ version: -1, comment: "x" }).success,
     false,
+  );
+});
+
+test("代理商授权续期是合法待办类型，旧三类不变", () => {
+  assert.equal(
+    todoTypeSchema.parse("agent_grant_renewal"),
+    "agent_grant_renewal",
+  );
+  assert.equal(
+    todoTypeSchema.parse("subscription_review"),
+    "subscription_review",
+  );
+  assert.equal(
+    todoSchema.parse({ ...todo, type: "agent_grant_renewal" }).type,
+    "agent_grant_renewal",
   );
 });

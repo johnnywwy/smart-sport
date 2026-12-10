@@ -7,12 +7,13 @@ import {
   versionSchema,
 } from "./common.js";
 
-/** 待办来源类型；多级审批流按 spec11 不做，只保留这三类业务动作。 */
+/** 待办来源类型；多级审批流按 spec11 不做，只保留业务动作类待办。 */
 export const todoTypeSchema = z.enum([
   "transfer_confirm",
   "promotion_confirm",
   "subscription_review",
   "tenant_delivery_confirm",
+  "agent_grant_renewal",
 ]);
 export const todoStatusSchema = z.enum([
   "pending",
