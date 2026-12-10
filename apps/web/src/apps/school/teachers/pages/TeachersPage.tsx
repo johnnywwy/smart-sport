@@ -171,6 +171,16 @@ function TeacherWorkspace({
         onAssign={setAssigningTeacher}
         onEdit={setEditingTeacher}
         onDelete={setDeletingTeacher}
+        onRestore={(row) => {
+          void mutations.restore(
+            row.id,
+            { version: row.version },
+            {
+              idempotencyKey: crypto.randomUUID(),
+              signal: new AbortController().signal,
+            },
+          );
+        }}
       />
       <ExportDialog
         open={exporter.open}

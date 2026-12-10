@@ -15,6 +15,8 @@ import {
   type DeleteTeacher,
   deleteTeacherSchema,
   type ExportRequest,
+  type RestoreTeacher,
+  restoreTeacherSchema,
   teacherListQuerySchema,
   teacherListSchema,
   teacherMutationResultSchema,
@@ -61,6 +63,7 @@ function teacherListInput(scope: TeacherScope, query: TableQuery) {
     page: query.page,
     pageSize: query.pageSize,
     keyword: query.keyword || undefined,
+    deleted: query.deleted ? "true" : "false",
   });
 }
 
@@ -133,6 +136,23 @@ export function deleteTeacher(
       method: "DELETE",
       body: deleteTeacherSchema.parse(input),
       ...(signal ? { signal } : {}),
+    },
+  );
+}
+export function restoreTeacher(
+  scope: TeacherScope,
+  id: string,
+  input: RestoreTeacher,
+  context: FormSubmissionContext,
+) {
+  return apiClient.request(
+    `/api/v1/schools/${scope.schoolId}/teachers/${id}/restore?${params(scope.period)}`,
+    teacherMutationResultSchema,
+    {
+      method: "POST",
+      body: restoreTeacherSchema.parse(input),
+      idempotencyKey: context.idempotencyKey,
+      signal: context.signal,
     },
   );
 }

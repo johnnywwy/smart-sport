@@ -14,6 +14,7 @@ export function TeacherList(
     onAssign?: (row: Teacher) => void;
     onEdit?: (row: Teacher) => void;
     onDelete?: (row: Teacher) => void;
+    onRestore?: (row: Teacher) => void;
   },
 ) {
   const {
@@ -27,6 +28,7 @@ export function TeacherList(
     onAssign = () => {},
     onEdit = () => {},
     onDelete = () => {},
+    onRestore = () => {},
     ...table
   } = props;
   return (
@@ -37,6 +39,7 @@ export function TeacherList(
         description: "教师资料与任课安排；手机号默认脱敏。",
         searchPlaceholder: "教师姓名",
         searchMaxLength: 100,
+        recycleBin: true,
         permissions: [
           ...(canCreate ? ["school:teacher:create" as const] : []),
           ...(canImport ? ["school:teacher:import" as const] : []),
@@ -89,8 +92,29 @@ export function TeacherList(
             render: (row) => (row.gender === 1 ? "男" : "女"),
           },
           { id: "phone", label: "手机号", render: (row) => row.phone ?? "—" },
+          ...(table.query.deleted
+            ? [
+                {
+                  id: "deletedAt",
+                  label: "删除时间",
+                  render: (row: Teacher) =>
+                    row.deletedAt
+                      ? new Date(row.deletedAt).toLocaleString("zh-CN", {
+                          hour12: false,
+                        })
+                      : "—",
+                },
+              ]
+            : []),
         ],
         rowActions: [
+          {
+            action: "restore",
+            label: "恢复",
+            confirmation:
+              "恢复后教师档案与校内身份将重新启用，原登录会话不会恢复，教师需重新登录。",
+            onPress: onRestore,
+          },
           {
             action: "update",
             label: "设置任课",

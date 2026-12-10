@@ -13,6 +13,7 @@ import {
   batchSetAssignments,
   copyAssignmentsFromLastYear,
   deleteTeacher,
+  restoreTeacher,
   teacherKey,
   teachersOptions,
   updateTeacher,
@@ -39,6 +40,7 @@ it("教师与任课请求隔离身份学校日历，带真实查询参数并解�
   await client.fetchQuery(teachersOptions(scope, query));
   expect(request.mock.calls[0]?.[0]).toContain("academicYearId=");
   expect(request.mock.calls[0]?.[0]).toContain("pageSize=20");
+  expect(request.mock.calls[0]?.[0]).toContain("deleted=false");
   expect(
     teachersOptions({ ...scope, identityId: "other" }, query).queryKey,
   ).not.toEqual(teachersOptions(scope, query).queryKey);
@@ -53,6 +55,42 @@ it("教师与任课请求隔离身份学校日历，带真实查询参数并解�
   );
   expect(request.mock.calls[1]?.[0]).toContain("classKind=admin");
   expect(teacherKey(scope)[1]).toBe("teachers");
+  client.clear();
+});
+
+it("回收站查询带 deleted 参数；恢复走恢复路径、只发版本并带幂等键", async () => {
+  const query = { ...initialTeacherQuery(), deleted: true };
+  request.mockResolvedValue({ items: [], total: 0, page: 1, pageSize: 20 });
+  const client = new QueryClient();
+  await client.fetchQuery(teachersOptions(scope, query));
+  expect(request.mock.calls[0]?.[0]).toContain("deleted=true");
+  request.mockResolvedValue({
+    teacherId: teacherExample.id,
+    memberId: teacherExample.id,
+    accountCreated: false,
+    initialPassword: null,
+  });
+  await restoreTeacher(
+    scope,
+    teacherExample.id,
+    { version: 2 },
+    {
+      idempotencyKey: "restore-key",
+      signal: new AbortController().signal,
+    },
+  );
+  const [url, , options] = request.mock.calls[1] as [
+    string,
+    unknown,
+    Record<string, unknown>,
+  ];
+  expect(url).toContain(`/teachers/${teacherExample.id}/restore?`);
+  expect(url).toContain(`academicYearId=${scope.period.academicYearId}`);
+  expect(options).toMatchObject({
+    method: "POST",
+    body: { version: 2 },
+    idempotencyKey: "restore-key",
+  });
   client.clear();
 });
 

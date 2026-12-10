@@ -2,6 +2,7 @@ import type {
   BatchSetAssignments,
   CopyAssignmentsFromLastYear,
   CreateTeacher,
+  RestoreTeacher,
   UpdateTeacher,
 } from "@smart-sport/contracts";
 import { useQueryClient } from "@tanstack/react-query";
@@ -12,6 +13,7 @@ import {
   copyAssignmentsFromLastYear,
   createTeacher,
   deleteTeacher,
+  restoreTeacher,
   type TeacherScope,
   teacherKey,
   updateTeacher,
@@ -54,6 +56,19 @@ export function useTeacherMutations(scope: TeacherScope) {
         await deleteTeacher(scope, id, { version }, signal);
         if (!signal?.aborted)
           useApiEvents.getState().notifySuccess("教师已停用。");
+      } finally {
+        await invalidateAll();
+      }
+    },
+    restore: async (
+      id: string,
+      input: RestoreTeacher,
+      context: FormSubmissionContext,
+    ) => {
+      try {
+        await restoreTeacher(scope, id, input, context);
+        if (!context.signal.aborted)
+          useApiEvents.getState().notifySuccess("教师已恢复。");
       } finally {
         await invalidateAll();
       }
