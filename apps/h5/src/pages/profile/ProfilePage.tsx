@@ -2,10 +2,7 @@ import { Button } from "@heroui/react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useNavigate } from "react-router";
-import {
-  loadMobileIdentities,
-  selectMobileIdentity,
-} from "../../shared/auth/mobile-auth-requests";
+import { selectMobileIdentity } from "../../shared/auth/mobile-auth-requests";
 import { Cell, CellGroup } from "../../shared/components/cell/Cell";
 import { MobileShell } from "../../shared/components/mobile-shell/MobileShell";
 import { useMobileLogout } from "../../shared/hooks/mobile/use-change-password";
@@ -76,7 +73,7 @@ export function ProfilePage() {
             <Cell
               title="我的孩子"
               value="去查看"
-              onPress={() => void navigate("/")}
+              onPress={() => void navigate("/grades")}
             />
           </CellGroup>
         ) : null}

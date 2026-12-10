@@ -1,0 +1,7 @@
+.child-scores-empty {
+  margin: 0;
+  padding: 12px 0 4px;
+  color: var(--muted, #667085);
+  font-size: 14px;
+  line-height: 1.7;
+}

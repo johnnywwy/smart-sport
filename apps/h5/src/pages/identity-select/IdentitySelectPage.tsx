@@ -32,7 +32,9 @@ export function IdentitySelectPage() {
         const available = flat.filter((i) => i.available);
         setItems(flat);
         if (available.length === 1) {
-          void selectMobileIdentity(available[0]!.id).then(() => {
+          const only = available[0];
+          if (!only) return;
+          void selectMobileIdentity(only.id).then(() => {
             if (active) void navigate("/", { replace: true });
           });
         }
