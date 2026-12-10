@@ -1,0 +1,32 @@
+.identity-select-page {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 16px;
+}
+
+.identity-select-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.identity-select-state {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--muted, #667085);
+}
+
+.identity-select-error {
+  margin: 0;
+  color: var(--danger, #f31260);
+}
+
+.identity-select-hint {
+  margin: 0;
+  color: var(--muted, #667085);
+  font-size: 13px;
+  line-height: 1.6;
+}

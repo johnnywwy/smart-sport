@@ -1,0 +1,49 @@
+.h5-login-tabs {
+  width: 100%;
+}
+
+.h5-login-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding-top: 16px;
+}
+
+.h5-login-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.h5-login-field input {
+  font-size: 16px;
+}
+
+.h5-login-school-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.h5-login-school-row input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.h5-login-submit {
+  width: 100%;
+  min-height: 48px;
+}
+
+.h5-login-error {
+  margin: 0;
+  color: var(--danger, #f31260);
+  font-size: 14px;
+}
+
+.h5-login-hint {
+  margin: 0;
+  color: var(--muted, #667085);
+  font-size: 13px;
+  line-height: 1.6;
+}

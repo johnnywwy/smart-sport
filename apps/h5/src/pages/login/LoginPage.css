@@ -10,20 +10,3 @@
   width: 100%;
   max-width: 420px;
 }
-
-.h5-login-form {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-
-.h5-login-field {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.h5-login-submit {
-  width: 100%;
-  min-height: 48px;
-}

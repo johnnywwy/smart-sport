@@ -1,0 +1,26 @@
+.profile-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.profile-form-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.profile-form-field input {
+  font-size: 16px;
+}
+
+.profile-form-error {
+  margin: 0;
+  color: var(--danger, #f31260);
+  font-size: 14px;
+}
+
+.profile-form-submit {
+  width: 100%;
+  min-height: 48px;
+}
