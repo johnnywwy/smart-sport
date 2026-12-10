@@ -39,6 +39,7 @@ export * from "./outbox.js";
 export * from "./params.js";
 export * from "./permissions.js";
 export * from "./preset-role-management.js";
+export * from "./promotion-transfers.js";
 export * from "./region-management.js";
 export * from "./regions.js";
 export * from "./role-management.js";

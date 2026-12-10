@@ -44,6 +44,8 @@ const profileFields = {
   nature: z.enum(["公办", "民办"]),
   address: z.string().trim().min(1).max(500).nullable(),
   contactName: z.string().trim().min(1).max(64).nullable(),
+  /** 对口学校 id；小学送初中、初中送高中时在档案中维护，升级时据此生成升学转入。 */
+  counterpartSchoolId: idSchema.nullable(),
 };
 export const schoolProfileParamsSchema = z.strictObject({ schoolId: idSchema });
 /** 输入只传新的联系电话；不能将响应中的脱敏值作为新号码回传。 */
@@ -95,6 +97,7 @@ export const schoolProfileSchema = z.strictObject({
   ...profileFields,
   schoolId: idSchema,
   schoolName: z.string().min(1),
+  counterpartSchoolName: z.string().min(1).nullable(),
   contactPhone: z.string().nullable(),
   version: versionSchema,
   allowedActions: z.array(z.literal("update")),

@@ -68,6 +68,12 @@ export const transferErrors = {
   20204: { status: 409, message: "该学生不在其他学校在读，无需发起转学" },
 } as const;
 
+/** 毕业升学转入与普通转学同号段：已处理 20203、学号冲突 20103 复用，不另设码。 */
+export const promotionTransferErrors = {
+  20205: { status: 409, message: "该毕业生的升学转入已存在" },
+  20206: { status: 409, message: "升学转入已被目标学校确认，无法操作" },
+} as const;
+
 export const importErrors = {
   20301: { status: 409, message: "已超过批次可撤销时间" },
   20302: { status: 409, message: "该批次已撤销或正在撤销" },
@@ -125,6 +131,7 @@ export const apiErrors = {
   ...teacherErrors,
   ...studentErrors,
   ...transferErrors,
+  ...promotionTransferErrors,
   ...importErrors,
   ...todoErrors,
   ...numberErrors,
