@@ -15,6 +15,7 @@ it("左右学院专业列表使用各自真实新增能力，无权限不显示�
     canExport: false,
     onImport: () => {},
     onExport: () => {},
+    onRestore: () => {},
   };
   const left = renderToStaticMarkup(
     <CollegeList

@@ -13,6 +13,7 @@ import {
   majorListQuerySchema,
   majorListSchema,
   majorSchema,
+  restoreCollegeResourceSchema,
   type UpdateCollege,
   type UpdateMajor,
   updateCollegeSchema,
@@ -37,6 +38,7 @@ export function collegesOptions(s: CollegeScope, query: TableQuery) {
     page: query.page,
     pageSize: query.pageSize,
     keyword: query.keyword,
+    deleted: query.deleted ? "true" : "false",
   });
   return queryOptions({
     ...defaults,
@@ -59,6 +61,7 @@ export function majorsOptions(
     pageSize: query.pageSize,
     keyword: query.keyword,
     collegeId,
+    deleted: query.deleted ? "true" : "false",
   });
   return queryOptions({
     ...defaults,
@@ -166,6 +169,22 @@ export const deleteCollegeResource = (
     {
       method: "DELETE",
       body: deleteCollegeResourceSchema.parse({ version }),
+      signal: context.signal,
+    },
+  );
+export const restoreCollegeResource = (
+  s: CollegeScope,
+  kind: "college" | "major",
+  id: string,
+  version: number,
+  context: FormSubmissionContext,
+) =>
+  apiClient.request(
+    `${path(s, kind === "college" ? "colleges" : "majors", id)}/restore`,
+    collegeMutationResultSchema,
+    {
+      method: "POST",
+      body: restoreCollegeResourceSchema.parse({ version }),
       signal: context.signal,
     },
   );

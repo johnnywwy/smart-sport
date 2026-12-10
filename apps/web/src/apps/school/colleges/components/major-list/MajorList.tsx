@@ -11,6 +11,7 @@ export function MajorList({
   onOpen,
   onImport,
   onExport,
+  onRestore,
   ...table
 }: Omit<DataTableProps<Major>, "config"> & {
   collegeName: string;
@@ -20,6 +21,12 @@ export function MajorList({
   onOpen: (target: CollegeTarget) => void;
   onImport: () => void;
   onExport: () => void;
+  onRestore: (
+    kind: "college" | "major",
+    id: string,
+    version: number,
+    label: string,
+  ) => void;
 }) {
   return (
     <div className="major-list">
@@ -63,6 +70,7 @@ export function MajorList({
               onPress: () => onOpen({ kind: "major", mode: "create" }),
             },
           ],
+          recycleBin: true,
           columns: [
             {
               id: "name",
@@ -76,8 +84,30 @@ export function MajorList({
               render: (row) => row.collegeName,
             },
           ],
+          ...(table.query.deleted
+            ? [
+                {
+                  id: "deletedAt",
+                  label: "删除时间",
+                  render: (row: Major) =>
+                    row.deletedAt
+                      ? new Date(row.deletedAt).toLocaleString("zh-CN", {
+                          hour12: false,
+                        })
+                      : "—",
+                },
+              ]
+            : []),
           rowLabel: (row) => row.name,
           rowActions: [
+            {
+              action: "restore",
+              label: "恢复",
+              confirmation:
+                "恢复后将重新出现在列表中。如存在同名专业将提示冲突。",
+              onPress: (row) =>
+                onRestore("major", row.id, row.version, row.name),
+            },
             {
               action: "update",
               label: "编辑",

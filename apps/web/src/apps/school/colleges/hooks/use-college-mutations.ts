@@ -13,6 +13,7 @@ import {
   createMajor,
   deleteCollegeResource,
   refreshColleges,
+  restoreCollegeResource,
   updateCollege,
   updateMajor,
 } from "./college-requests";
@@ -52,6 +53,17 @@ export function useCollegeMutations(scope: CollegeScope) {
       mutate(
         () => deleteCollegeResource(scope, kind, id, version, c),
         kind === "college" ? "学院已删除。" : "专业已删除。",
+        c,
+      ),
+    restore: (
+      kind: "college" | "major",
+      id: string,
+      version: number,
+      c: FormSubmissionContext,
+    ) =>
+      mutate(
+        () => restoreCollegeResource(scope, kind, id, version, c),
+        kind === "college" ? "学院已恢复。" : "专业已恢复。",
         c,
       ),
   };

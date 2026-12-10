@@ -13,6 +13,7 @@ export function CollegeList({
   onOpen,
   onImport,
   onExport,
+  onRestore,
   ...table
 }: Omit<DataTableProps<College>, "config"> & {
   selectedId: string | null;
@@ -23,6 +24,12 @@ export function CollegeList({
   onOpen: (target: CollegeTarget) => void;
   onImport: () => void;
   onExport: () => void;
+  onRestore: (
+    kind: "college" | "major",
+    id: string,
+    version: number,
+    label: string,
+  ) => void;
 }) {
   return (
     <div className="college-list">
@@ -67,6 +74,7 @@ export function CollegeList({
               onPress: () => onOpen({ kind: "college", mode: "create" }),
             },
           ],
+          recycleBin: true,
           columns: [
             {
               id: "name",
@@ -85,8 +93,30 @@ export function CollegeList({
               ),
             },
           ],
+          ...(table.query.deleted
+            ? [
+                {
+                  id: "deletedAt",
+                  label: "删除时间",
+                  render: (row: College) =>
+                    row.deletedAt
+                      ? new Date(row.deletedAt).toLocaleString("zh-CN", {
+                          hour12: false,
+                        })
+                      : "—",
+                },
+              ]
+            : []),
           rowLabel: (row) => row.name,
           rowActions: [
+            {
+              action: "restore",
+              label: "恢复",
+              confirmation:
+                "恢复后将重新出现在列表中。如存在同名学院将提示冲突。",
+              onPress: (row) =>
+                onRestore("college", row.id, row.version, row.name),
+            },
             {
               action: "update",
               label: "编辑",

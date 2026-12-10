@@ -16,6 +16,7 @@ import {
   deleteCollegeResource,
   majorsOptions,
   refreshColleges,
+  restoreCollegeResource,
   updateCollege,
   updateMajor,
 } from "./college-requests";
@@ -53,6 +54,7 @@ it("学校身份学院与查询缓存隔离，搜索分页及学院筛选进入�
   expect(url.searchParams.get("keyword")).toBe("专业_%");
   expect(url.searchParams.get("page")).toBe("2");
   expect(url.searchParams.has("academicYearId")).toBe(false);
+  expect(url.searchParams.get("deleted")).toBe("false");
   expect(request.mock.calls[0]?.[2]).toMatchObject({
     signal: expect.any(AbortSignal),
     notify: false,
@@ -82,8 +84,15 @@ it("学院专业增改删传真实字段、版本和幂等上下文，非法版�
     method: "PATCH",
     body: { name: "改名", sort: 2, version: 3 },
   });
-  await deleteCollegeResource(scope, "major", majorExample.id, 4, c);
+  await restoreCollegeResource(scope, "major", majorExample.id, 5, c);
+  expect(request.mock.calls[4]?.[0]).toContain("/restore");
   expect(request.mock.calls[4]?.[2]).toEqual({
+    method: "POST",
+    body: { version: 5 },
+    signal: c.signal,
+  });
+  await deleteCollegeResource(scope, "major", majorExample.id, 4, c);
+  expect(request.mock.calls[5]?.[2]).toEqual({
     method: "DELETE",
     body: { version: 4 },
     signal: c.signal,
@@ -91,7 +100,7 @@ it("学院专业增改删传真实字段、版本和幂等上下文，非法版�
   expect(() =>
     deleteCollegeResource(scope, "college", collegeExample.id, -1, c),
   ).toThrow();
-  expect(request).toHaveBeenCalledTimes(5);
+  expect(request).toHaveBeenCalledTimes(6);
 });
 it("删除刷新列表和能力，不抢先重查已删除详情以打断弹窗关闭", async () => {
   const client = new QueryClient(),

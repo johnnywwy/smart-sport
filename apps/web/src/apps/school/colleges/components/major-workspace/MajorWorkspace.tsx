@@ -8,6 +8,7 @@ import { useImportWizard } from "../../../../../shared/hooks/import/use-import-w
 import { initialSchoolQuery } from "../../../../../shared/hooks/school-navigation";
 import type { CollegeTarget } from "../../college-state";
 import type { CollegeScope } from "../../hooks/college-requests";
+import { useCollegeMutations } from "../../hooks/use-college-mutations";
 import { useMajors } from "../../hooks/use-majors";
 import { MajorList } from "../major-list/MajorList";
 import { ResourceEditor } from "../resource-editor/ResourceEditor";
@@ -42,6 +43,7 @@ export function MajorWorkspace({
     [target, setTarget] = useState<CollegeTarget | null>(null),
     [importing, setImporting] = useState(false);
   const data = useMajors(scope, collegeId, query);
+  const mutations = useCollegeMutations(scope);
   const canImport = useImportCapability(
     scope.identityId,
     scope.schoolId,
@@ -102,6 +104,12 @@ export function MajorWorkspace({
           data.capabilities.isSuccess && data.capabilities.data.canCreateMajor
         }
         onOpen={setTarget}
+        onRestore={(kind, id, version) => {
+          void mutations.restore(kind, id, version, {
+            idempotencyKey: crypto.randomUUID(),
+            signal: new AbortController().signal,
+          });
+        }}
         status={{
           loading: data.items.isPending,
           error: data.items.isError,
