@@ -166,6 +166,25 @@ export class PromotionTransfersRepository extends SchoolWriteRepository {
     });
   }
 
+  /** 只读当前学年（独立数据源两阶段预检用）。 */
+  async currentAcademicYearId() {
+    return (
+      (
+        await this.sources
+          .get()
+          .db.select({ id: academicYears.id })
+          .from(academicYears)
+          .where(
+            and(
+              eq(academicYears.isCurrent, true),
+              isNull(academicYears.deletedAt),
+            ),
+          )
+          .limit(1)
+      )[0]?.id ?? null
+    );
+  }
+
   async currentAcademicYear(tx: SchoolTransaction) {
     return (
       (

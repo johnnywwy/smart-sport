@@ -180,31 +180,237 @@ export class PromotionTransfersService implements OnModuleInit {
     actor: IdentityContext,
     metadata: Metadata,
   ) {
-    return this.repository.transaction(async (tx) => {
-      await this.repository.lock(tx, schoolId.toLowerCase());
-      const row = await this.repository.lockById(tx, id.toLowerCase());
-      if (!row || row.toSchoolId.toLowerCase() !== schoolId.toLowerCase())
+    return (async () => {
+      const school = await this.tenants.forSchool(schoolId.toLowerCase());
+      if (school.datasourceKey === "default") {
+        return this.repository.transaction(async (tx) => {
+          await this.repository.lock(tx, schoolId.toLowerCase());
+          const row = await this.repository.lockById(tx, id.toLowerCase());
+          if (!row || row.toSchoolId.toLowerCase() !== schoolId.toLowerCase())
+            throw new ApiException(90004);
+          if (row.version !== input.version) throw new ApiException(90002);
+          if (row.status !== "pending") throw new ApiException(20203);
+          const updated = await this.executeConfirm(
+            tx,
+            row,
+            input,
+            actor,
+            metadata,
+          );
+          await this.notifyRequester(
+            tx,
+            row,
+            "已确认接收",
+            input.comment ?? null,
+          );
+          const names = await this.repository.names([
+            row.fromSchoolId,
+            row.toSchoolId,
+          ]);
+          return this.toResponse(updated, {
+            direction: "in",
+            fromSchoolName:
+              names.get(row.fromSchoolId.toLowerCase()) ?? row.fromSchoolId,
+            toSchoolName:
+              names.get(row.toSchoolId.toLowerCase()) ?? row.toSchoolId,
+          });
+        });
+      }
+      // 独立目标校两阶段：先在平台库预检（行锁/版本/状态/索引/当前学年），
+      // 再在目标校本地事务建档（含本地审计 outbox），最后回平台库迁索引、落决定与待办。
+      const snapshot = await this.repository.transaction(async (tx) => {
+        await this.repository.lock(tx, schoolId.toLowerCase());
+        return this.repository.lockById(tx, id.toLowerCase());
+      });
+      if (
+        !snapshot ||
+        snapshot.toSchoolId.toLowerCase() !== schoolId.toLowerCase()
+      )
         throw new ApiException(90004);
-      if (row.version !== input.version) throw new ApiException(90002);
-      if (row.status !== "pending") throw new ApiException(20203);
-      const updated = await this.executeConfirm(
-        tx,
-        row,
+      if (snapshot.version !== input.version) throw new ApiException(90002);
+      if (snapshot.status !== "pending") throw new ApiException(20203);
+      const indexSnapshot = await this.students.lockIndexByHashReadOnly(
+        snapshot.idHash,
+      );
+      if (
+        !indexSnapshot ||
+        indexSnapshot.status !== "graduated" ||
+        indexSnapshot.schoolId.toLowerCase() !==
+          snapshot.fromSchoolId.toLowerCase() ||
+        indexSnapshot.id.toLowerCase() !== snapshot.studentIndexId.toLowerCase()
+      )
+        throw new ApiException(20203);
+      const academicYearId = await this.repository.currentAcademicYearId();
+      if (!academicYearId)
+        throw new ApiException(90001, {
+          fields: { academicYear: ["请先设置当前学年后再确认接收"] },
+        });
+      const createdStudentId = await this.confirmLocal(
+        snapshot,
         input,
         actor,
         metadata,
+        school.datasourceKey,
+        academicYearId,
+        indexSnapshot.id,
       );
-      await this.notifyRequester(tx, row, "已确认接收", input.comment ?? null);
-      const names = await this.repository.names([
-        row.fromSchoolId,
-        row.toSchoolId,
-      ]);
-      return this.toResponse(updated, {
-        direction: "in",
-        fromSchoolName:
-          names.get(row.fromSchoolId.toLowerCase()) ?? row.fromSchoolId,
-        toSchoolName: names.get(row.toSchoolId.toLowerCase()) ?? row.toSchoolId,
+      return this.repository.transaction(async (tx) => {
+        await this.repository.lock(tx, schoolId.toLowerCase());
+        const row = await this.repository.lockById(tx, id.toLowerCase());
+        if (!row || row.toSchoolId.toLowerCase() !== schoolId.toLowerCase())
+          throw new ApiException(90004);
+        if (row.version !== input.version) throw new ApiException(90002);
+        if (row.status !== "pending") throw new ApiException(20203);
+        const index = await this.students.lockIndexByHash(tx, row.idHash);
+        if (
+          !index ||
+          index.id.toLowerCase() !== row.studentIndexId.toLowerCase()
+        )
+          throw new ApiException(20203);
+        // 索引可能已被上次失败收敛迁走：按已建档学生幂等跳过重复迁移。
+        if (index.status !== "graduated") {
+          if (
+            index.schoolId.toLowerCase() !== row.toSchoolId.toLowerCase() ||
+            index.studentId.toLowerCase() !== createdStudentId.toLowerCase()
+          )
+            throw new ApiException(20203);
+        } else if (
+          index.schoolId.toLowerCase() !== row.fromSchoolId.toLowerCase()
+        ) {
+          throw new ApiException(20203);
+        } else {
+          await this.students.updateIndex(tx, index.id, actor.userId, {
+            schoolId: row.toSchoolId,
+            studentId: createdStudentId,
+            status: "studying",
+            history: [
+              ...index.history,
+              {
+                schoolId: row.toSchoolId,
+                studentId: createdStudentId,
+                status: "studying",
+                at: new Date().toISOString(),
+              },
+            ],
+          });
+        }
+        const updated = await this.repository.decide(
+          tx,
+          row,
+          actor.identityId,
+          {
+            status: "approved",
+            decidedBy: actor.identityId,
+            decidedAt: new Date(),
+            comment: input.comment ?? null,
+            classId: input.classId.toLowerCase(),
+            studentNo: input.studentNo,
+          },
+        );
+        if (row.todoId)
+          await this.todos.complete(tx, row.todoId, {
+            status: "approved",
+            comment: input.comment ?? null,
+            actor,
+          });
+        await this.auditDecision(
+          tx,
+          updated ?? row,
+          actor,
+          "promotion.confirm",
+          metadata,
+        );
+        await this.notifyRequester(
+          tx,
+          row,
+          "已确认接收",
+          input.comment ?? null,
+        );
+        const names = await this.repository.names([
+          row.fromSchoolId,
+          row.toSchoolId,
+        ]);
+        return this.toResponse(updated ?? row, {
+          direction: "in",
+          fromSchoolName:
+            names.get(row.fromSchoolId.toLowerCase()) ?? row.fromSchoolId,
+          toSchoolName:
+            names.get(row.toSchoolId.toLowerCase()) ?? row.toSchoolId,
+        });
       });
+    })();
+  }
+
+  /** 独立目标校第一阶段：本地事务内校验班级/学号并建档，与本地审计 outbox 同提交；重跑复用已建档行。 */
+  private async confirmLocal(
+    row: PromotionTransferRow,
+    input: PromotionTransferConfirm,
+    actor: IdentityContext,
+    metadata: Metadata,
+    datasourceKey: string,
+    academicYearId: string,
+    indexId: string,
+  ) {
+    return this.repository.transactionFor(datasourceKey, async (tx) => {
+      const toSchool = await this.tenants.forSchoolTransaction(
+        tx,
+        row.toSchoolId,
+      );
+      const targetClass = await this.findClass(tx, toSchool, input.classId);
+      if (!targetClass) throw new ApiException(90004);
+      // 已建档（上轮第一阶段成功、第二阶段未收敛）时复用同一学生行，不重复建档。
+      const existing = await tx
+        .select({ id: toSchool.t.students.id })
+        .from(toSchool.t.students)
+        .where(
+          and(
+            eq(toSchool.t.students.studentIndexId, indexId),
+            isNull(toSchool.t.students.deletedAt),
+          ),
+        )
+        .limit(1);
+      const createdStudentId = existing[0]?.id ?? v7();
+      if (!existing[0]) {
+        if (await this.students.findByStudentNo(tx, toSchool, input.studentNo))
+          throw new ApiException(20103);
+        const created = await this.students.insertStudent(tx, toSchool, {
+          id: createdStudentId,
+          studentNo: input.studentNo,
+          name: row.studentName,
+          gender: row.gender,
+          birthday: row.birthday,
+          idType: row.idType,
+          idCardEnc: row.idCardEnc,
+          idCardHash: row.idHash,
+          classId: targetClass.id,
+          status: "studying",
+          studentIndexId: indexId,
+          createdBy: actor.userId,
+          updatedBy: actor.userId,
+        });
+        if (!created) throw new ApiException(90500);
+        await this.students.insertEnrollment(tx, toSchool, {
+          id: v7(),
+          studentId: created.id,
+          academicYearId,
+          classId: targetClass.id,
+          createdBy: actor.userId,
+          updatedBy: actor.userId,
+        });
+      }
+      await this.repository.auditWrite(tx, datasourceKey, {
+        userId: actor.userId,
+        identityId: actor.identityId,
+        orgId: actor.orgId,
+        schoolId: row.toSchoolId,
+        action: "promotion.confirm.local",
+        targetType: "promotion_transfer",
+        targetId: row.id,
+        changes: { studentId: createdStudentId },
+        ...metadata,
+        createdAt: new Date(),
+      });
+      return createdStudentId;
     });
   }
 

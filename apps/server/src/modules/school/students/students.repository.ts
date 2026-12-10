@@ -314,6 +314,30 @@ export class StudentsRepository extends SchoolWriteRepository {
     );
   }
 
+  /** 只读预检（独立数据源两阶段第一阶段前）：不加行锁地读索引现状。 */
+  async lockIndexByHashReadOnly(idHash: string) {
+    return (
+      (
+        await this.sources
+          .get()
+          .db.select()
+          .from(studentIndex)
+          .where(
+            and(
+              eq(studentIndex.idHash, idHash),
+              isNull(studentIndex.deletedAt),
+            ),
+          )
+          .orderBy(
+            sql`CASE WHEN ${studentIndex.status} = 'studying' THEN 0 ELSE 1 END`,
+            desc(studentIndex.updatedAt),
+            desc(studentIndex.id),
+          )
+          .limit(1)
+      )[0] ?? null
+    );
+  }
+
   async lockIndexByHash(tx: SchoolTransaction, idHash: string) {
     return (
       (
