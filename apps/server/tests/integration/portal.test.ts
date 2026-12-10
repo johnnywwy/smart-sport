@@ -34,7 +34,25 @@ async function setSubscription(
     ],
   );
 }
-async function kpis(token: string, module: string, expectStatus = 200) {
+type KpiData = {
+  module: string;
+  items: { key: string; label: string; value: number; href?: string }[];
+};
+async function kpis(
+  token: string,
+  module: string,
+  expectStatus?: 200,
+): Promise<KpiData>;
+async function kpis(
+  token: string,
+  module: string,
+  expectStatus: number,
+): Promise<KpiData | Response>;
+async function kpis(
+  token: string,
+  module: string,
+  expectStatus = 200,
+): Promise<KpiData | Response> {
   const response = await f.request(
     `/portal/kpis?module=${module}`,
     "GET",
@@ -43,17 +61,12 @@ async function kpis(token: string, module: string, expectStatus = 200) {
   );
   expect(response.status).toBe(expectStatus);
   if (expectStatus !== 200) return response;
-  const body = await response.json();
+  const body = (await response.json()) as { code: number; data: KpiData };
   expect(body.code).toBe(0);
-  return body.data as {
-    module: string;
-    items: { key: string; label: string; value: number; href?: string }[];
-  };
+  return body.data;
 }
-const byKey = (
-  data: { items: { key: string; value: number }[] },
-  key: string,
-) => data.items.find((item) => item.key === key);
+const byKey = (data: KpiData, key: string) =>
+  data.items.find((item) => item.key === key);
 
 it("公司 platform-admin 按订阅范围统计，无订阅权限时收口为 0", async () => {
   const a = await f.profile();
