@@ -55,6 +55,7 @@ export const onboardingServiceSchema = z
   });
 export const onboardingStatusSchema = z.enum([
   "draft",
+  "review",
   "queued",
   "provisioning",
   "provision_failed",
@@ -102,7 +103,12 @@ export const onboardingDraftSchema = z.strictObject({
   taskId: idSchema.nullable(),
   administratorIdentityId: idSchema.nullable(),
   progress: z.int().min(0).max(100),
-  error: z.literal("学校库开通失败，可重试而不必重新填写资料").nullable(),
+  error: z
+    .union([
+      z.literal("学校库开通失败，可重试而不必重新填写资料"),
+      z.string().trim().min(1).max(500),
+    ])
+    .nullable(),
   createdAt: timestampSchema,
   updatedAt: timestampSchema,
   allowedActions: z.array(z.enum(["update", "submit", "retry"])),

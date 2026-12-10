@@ -2,10 +2,12 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   completeOnboardingSchema,
+  onboardingDraftSchema,
   onboardingExamples,
   onboardingProfileSchema,
   onboardingSchoolSchema,
   onboardingServiceSchema,
+  onboardingStatusSchema,
   onboardingStepSchema,
   submitOnboardingSchema,
 } from "../dist/index.js";
@@ -102,4 +104,40 @@ test("学校开通事件只传学校及业务引用，不接受凭据或未指�
       false,
     );
   }
+});
+
+test("合同等待审核状态与驳回原因可被草稿契约表达", () => {
+  assert.equal(onboardingStatusSchema.parse("review"), "review");
+  const draft = onboardingDraftSchema.parse({
+    id: "01940000-0000-7000-8000-000000000001",
+    version: 4,
+    status: "draft",
+    step: 3,
+    school: onboardingExamples.school,
+    profile: onboardingExamples.profile,
+    service: {
+      mode: "contract",
+      contractNo: "测试合同",
+      serviceStart: "2026-11-19",
+      serviceEnd: "2027-11-18",
+      apps: ["school", "org"],
+      salesIdentityId: null,
+    },
+    schoolId: "01940000-0000-7000-8000-000000000002",
+    taskId: null,
+    administratorIdentityId: null,
+    progress: 0,
+    error: "合同编号需补正",
+    createdAt: "2026-11-19T00:00:00Z",
+    updatedAt: "2026-11-19T00:00:00Z",
+    allowedActions: ["update", "submit"],
+  });
+  assert.equal(draft.error, "合同编号需补正");
+  assert.equal(
+    onboardingDraftSchema.safeParse({
+      ...draft,
+      error: "x".repeat(501),
+    }).success,
+    false,
+  );
 });
