@@ -94,6 +94,12 @@ export function ClassWorkspace({
         onQueryChange={setQuery}
         headingAccessory={schoolPicker}
         onOpen={setTarget}
+        onRestore={(id, version) => {
+          void data.restore(id, version, {
+            idempotencyKey: crypto.randomUUID(),
+            signal: new AbortController().signal,
+          });
+        }}
         grades={data.candidates.isSuccess ? data.candidates.data.grades : []}
         isUniversity={data.candidates.data?.isUniversity ?? false}
         structure={data.candidates.isSuccess ? data.candidates.data : undefined}

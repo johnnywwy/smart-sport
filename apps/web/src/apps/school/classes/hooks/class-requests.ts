@@ -12,6 +12,7 @@ import {
   createClassSchema,
   deleteClassSchema,
   type ExportRequest,
+  restoreClassSchema,
   type UpdateClass,
   updateClassSchema,
 } from "@smart-sport/contracts";
@@ -52,6 +53,7 @@ function classListInput(scope: ClassScope, query: TableQuery) {
     page: query.page,
     pageSize: query.pageSize,
     keyword: query.keyword,
+    deleted: query.deleted ? "true" : "false",
     ...(query.filters.grade ? { grade: query.filters.grade } : {}),
     ...(query.filters.collegeId ? { collegeId: query.filters.collegeId } : {}),
     ...(query.filters.majorId ? { majorId: query.filters.majorId } : {}),
@@ -98,6 +100,24 @@ export function removeClass(
     body: deleteClassSchema.parse({ version }),
     signal: context.signal,
   });
+}
+
+export function restoreClass(
+  scope: ClassScope,
+  id: string,
+  version: number,
+  context: FormSubmissionContext,
+) {
+  return apiClient.request(
+    `${path(scope, id).split("?")[0]}/restore?${new URLSearchParams(classCalendarQuerySchema.parse(scope.period))}`,
+    classMutationResultSchema,
+    {
+      method: "POST",
+      body: restoreClassSchema.parse({ version }),
+      idempotencyKey: context.idempotencyKey,
+      signal: context.signal,
+    },
+  );
 }
 
 /** 标记详情过期但不抢在弹窗关闭前重查已删除目标；列表立即刷新。 */

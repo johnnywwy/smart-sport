@@ -13,6 +13,7 @@ export function ClassList({
   scopeKey,
   headingAccessory,
   onOpen,
+  onRestore,
   grades = [],
   structure,
   isUniversity = false,
@@ -25,6 +26,7 @@ export function ClassList({
   ...table
 }: Omit<DataTableProps<AdministrativeClass>, "config"> & {
   onOpen: (target: ClassTarget) => void;
+  onRestore?: (id: string, version: number) => void;
   grades?: readonly ClassGradeOption[];
   structure?: ClassWorkspaceOptions | undefined;
   isUniversity?: boolean;
@@ -58,6 +60,7 @@ export function ClassList({
           title: "班级管理",
           searchPlaceholder: "班级名称",
           searchMaxLength: 100,
+          recycleBin: true,
           permissions: [
             ...(canCreate ? ["school:class:create" as const] : []),
             ...(canImport ? ["school:class:import" as const] : []),
@@ -102,11 +105,23 @@ export function ClassList({
             },
           ],
           rowLabel: (row) => row.displayName,
-          rowDetails: {
-            label: "详情",
-            onPress: (row) => onOpen({ id: row.id, mode: "view" }),
-          },
+          ...(table.query.deleted
+            ? {}
+            : {
+                rowDetails: {
+                  label: "详情",
+                  onPress: (row: AdministrativeClass) =>
+                    onOpen({ id: row.id, mode: "view" }),
+                },
+              }),
           rowActions: [
+            {
+              action: "restore",
+              label: "恢复",
+              confirmation:
+                "恢复后将重新出现在列表中。如存在同年级同班号的在用班级将提示冲突。",
+              onPress: (row) => onRestore?.(row.id, row.version),
+            },
             {
               action: "update",
               label: "编辑",
@@ -156,6 +171,20 @@ export function ClassList({
                       [row.college?.name, row.major?.name]
                         .filter(Boolean)
                         .join(" / ") || "—",
+                  },
+                ]
+              : []),
+            ...(table.query.deleted
+              ? [
+                  {
+                    id: "deletedAt",
+                    label: "删除时间",
+                    render: (row: AdministrativeClass) =>
+                      row.deletedAt
+                        ? new Date(row.deletedAt).toLocaleString("zh-CN", {
+                            hour12: false,
+                          })
+                        : "—",
                   },
                 ]
               : []),

@@ -10,6 +10,7 @@ import {
   createClass,
   refreshClasses,
   removeClass,
+  restoreClass,
   saveClass,
 } from "./class-requests";
 
@@ -52,6 +53,19 @@ export function useClasses(scope: ClassScope, query: TableQuery) {
         await removeClass(scope, id, version, context);
         if (!context.signal.aborted)
           useApiEvents.getState().notifySuccess("班级已删除。");
+      } finally {
+        await refresh();
+      }
+    },
+    restore: async (
+      id: string,
+      version: number,
+      context: FormSubmissionContext,
+    ) => {
+      try {
+        await restoreClass(scope, id, version, context);
+        if (!context.signal.aborted)
+          useApiEvents.getState().notifySuccess("班级已恢复。");
       } finally {
         await refresh();
       }

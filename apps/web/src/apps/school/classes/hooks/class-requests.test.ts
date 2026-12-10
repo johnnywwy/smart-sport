@@ -20,6 +20,7 @@ import {
   createClass,
   refreshClasses,
   removeClass,
+  restoreClass,
   saveClass,
 } from "./class-requests";
 
@@ -136,6 +137,35 @@ it("保存带完整字段、版本与幂等上下文；删除只发版本且保�
     method: "DELETE",
     body: { version: 4 },
     signal: context.signal,
+  });
+});
+it("回收站查询带 deleted 参数；恢复走恢复路径、只发版本并带幂等键", async () => {
+  const context = {
+    idempotencyKey: "restore-key",
+    signal: new AbortController().signal,
+  };
+  const client = new QueryClient();
+  request.mockResolvedValue({ items: [], total: 0, page: 1, pageSize: 20 });
+  await client.fetchQuery(
+    classesOptions(scope, { ...initialClassQuery(), deleted: true }),
+  );
+  const listUrl = new URL(request.mock.calls[0]?.[0], "http://localhost");
+  expect(listUrl.searchParams.get("deleted")).toBe("true");
+  request.mockResolvedValue({ id: administrativeClassExample.id, version: 5 });
+  await restoreClass(scope, administrativeClassExample.id, 4, context);
+  const [restoreUrl, , options] = request.mock.calls[1] as [
+    string,
+    unknown,
+    Record<string, unknown>,
+  ];
+  expect(restoreUrl).toContain(
+    `/classes/${administrativeClassExample.id}/restore?`,
+  );
+  expect(restoreUrl).toContain(`academicYearId=${scope.period.academicYearId}`);
+  expect(options).toMatchObject({
+    method: "POST",
+    body: { version: 4 },
+    idempotencyKey: "restore-key",
   });
 });
 it("非法版本在请求前拒绝，版本冲突和范围外404保留原始错误", async () => {
