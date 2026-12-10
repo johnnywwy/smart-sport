@@ -26,9 +26,13 @@ async function denied(r: Response, status: number, code: number) {
   expect(r.status).toBe(status);
   expect(apiResponseSchema.parse(await r.json()).code).toBe(code);
 }
-async function ok<T>(r: Response, schema: { parse: (v: unknown) => T }) {
+async function ok<T>(
+  r: Response,
+  schema: { parse: (v: unknown) => T },
+): Promise<T> {
   expect(r.status).toBe(200);
-  return successResponseSchema(schema as never).parse(await r.json()).data;
+  const body = successResponseSchema(schema as never).parse(await r.json());
+  return body.data as T;
 }
 
 it("学校管理员可见公司与代理商外部人员及近30天记录，无 accessor 查看403，跨校404", async () => {
@@ -118,8 +122,9 @@ it("学校管理员可见公司与代理商外部人员及近30天记录，无 a
     schoolAccessRecordListSchema,
   );
   expect(records.items).toHaveLength(1);
-  expect(records.items[0]?.identityType).toBe("company");
-  expect(records.items[0]?.sensitiveViewed).toBe(false);
+  const only = records.items[0]!;
+  expect(only.identityType).toBe("company");
+  expect(only.sensitiveViewed).toBe(false);
 
   // 无 accessor 权限的另一所学校账号看不到（403），且不能借本校 token 看别校（404）。
   const other = await f.seed("school", "school-admin");
