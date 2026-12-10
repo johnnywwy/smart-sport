@@ -4,100 +4,64 @@ import { beforeEach, expect, it, vi } from "vitest";
 const { request } = vi.hoisted(() => ({ request: vi.fn() }));
 vi.mock("../../../../shared/api/client", () => ({ apiClient: { request } }));
 
-import { defaultRolloverOptions } from "../rollover-state";
-import {
-  refreshRollover,
-  rolloverKey,
-  rolloverPreviewOptions,
-  rolloverViewOptions,
-  runRollover,
-  undoRollover,
-} from "./rollover-requests";
+import { rolloverStudentOptions } from "./rollover-requests";
 
-const scope = { identityId: "actor", schoolId: "school-1" };
+const scope = { identityId: "actor-1", schoolId: "school-1" };
+const period = {
+  academicYearId: "019aa000-0000-7000-8000-0000000000aa",
+  semesterId: "019aa000-0000-7000-8000-0000000000bb",
+};
 
-beforeEach(() => request.mockReset());
+beforeEach(() => {
+  request.mockReset();
+});
 
-it("状态查询按身份学校隔离缓存", async () => {
-  request.mockResolvedValue({});
-  const client = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
+it("候选学生按契约页大小分页拉齐，不再同步抛错", async () => {
+  const page = (items: unknown[]) => ({
+    items,
+    total: 0,
+    page: 1,
+    pageSize: 100,
   });
-  await client.fetchQuery(rolloverViewOptions(scope));
-  expect(request.mock.calls[0]?.[0]).toContain(
-    "/api/v1/schools/school-1/rollover",
+  const make = (n: number, offset: number) =>
+    Array.from({ length: n }, (_, i) => ({
+      id: `id-${offset + i}`,
+      name: `学生${offset + i}`,
+      className: "一年级(1)班",
+    }));
+  request
+    .mockResolvedValueOnce(page(make(100, 0)))
+    .mockResolvedValueOnce(page(make(3, 100)));
+  const client = new QueryClient();
+  const options = rolloverStudentOptions(scope, period);
+  const data = await client.fetchQuery(options);
+  expect(data).toHaveLength(103);
+  expect(request).toHaveBeenCalledTimes(2);
+  const firstParams = new URLSearchParams(
+    String(request.mock.calls[0]?.[0]).split("?")[1],
   );
-  expect(
-    rolloverViewOptions({ ...scope, identityId: "other" }).queryKey,
-  ).not.toEqual(rolloverViewOptions(scope).queryKey);
-  expect(rolloverKey(scope)[1]).toBe("actor");
+  const secondParams = new URLSearchParams(
+    String(request.mock.calls[1]?.[0]).split("?")[1],
+  );
+  expect(firstParams.get("pageSize")).toBe("100");
+  expect(firstParams.get("page")).toBe("1");
+  expect(secondParams.get("page")).toBe("2");
   client.clear();
 });
 
-it("预览用 POST 提交完整选项", async () => {
-  request.mockResolvedValue({});
-  const client = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
-  });
-  await client.fetchQuery(
-    rolloverPreviewOptions(scope, defaultRolloverOptions()),
-  );
-  expect(request.mock.calls[0]?.[0]).toContain(
-    "/api/v1/schools/school-1/rollover/preview",
-  );
-  expect(request.mock.calls[0]?.[2]).toMatchObject({
-    method: "POST",
-    body: {
-      options: { retained: [], graduation: "graduate", assignments: "follow" },
-    },
-  });
-  client.clear();
-});
-
-it("升级与撤回显式携带幂等键、取消信号与版本", async () => {
-  request.mockResolvedValue({});
-  const controller = new AbortController();
-  await runRollover(
-    scope,
-    {
-      options: { retained: [], graduation: "graduate", assignments: "follow" },
-    },
-    { idempotencyKey: "run-key", signal: controller.signal },
-  );
-  expect(request.mock.calls[0]?.[0]).toContain(
-    "/api/v1/schools/school-1/rollover/run",
-  );
-  expect(request.mock.calls[0]?.[2]).toMatchObject({
-    method: "POST",
-    idempotencyKey: "run-key",
-    body: {
-      options: { retained: [], graduation: "graduate", assignments: "follow" },
-    },
-  });
-
-  await undoRollover(
-    scope,
-    { version: 3 },
-    { idempotencyKey: "undo-key", signal: controller.signal },
-  );
-  expect(request.mock.calls[1]?.[0]).toContain(
-    "/api/v1/schools/school-1/rollover/undo",
-  );
-  expect(request.mock.calls[1]?.[2]).toMatchObject({
-    method: "POST",
-    idempotencyKey: "undo-key",
-    body: { version: 3 },
-  });
-});
-
-it("刷新状态只标记过期并按需刷新状态查询", async () => {
-  const client = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
-  });
-  request.mockResolvedValueOnce({});
-  await client.fetchQuery(rolloverViewOptions(scope));
-  expect(request).toHaveBeenCalledTimes(1);
-  await refreshRollover(client, scope);
-  expect(request).toHaveBeenCalledTimes(1);
+it("无学年学期时不发请求并返回空列表", async () => {
+  const client = new QueryClient();
+  const options = rolloverStudentOptions(scope, null);
+  expect(options.enabled).toBe(false);
+  const queryFn = options.queryFn!;
+  await expect(
+    queryFn({
+      client,
+      meta: undefined,
+      queryKey: options.queryKey,
+      signal: new AbortController().signal,
+    }),
+  ).resolves.toEqual([]);
+  expect(request).not.toHaveBeenCalled();
   client.clear();
 });

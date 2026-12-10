@@ -76,37 +76,43 @@ export function rolloverStudentOptions(
   scope: RolloverScope,
   period: ClassCalendarQuery | null,
 ) {
-  const input = period
-    ? studentListQuerySchema.parse({
-        ...period,
-        page: 1,
-        pageSize: 200,
-        status: "studying",
-      })
-    : null;
   return queryOptions({
     ...defaults,
     staleTime: 60_000,
-    enabled: input !== null,
-    queryKey: [...rolloverKey(scope), "students", input ?? "none"],
+    enabled: period !== null,
+    queryKey: [...rolloverKey(scope), "students", period ?? "none"],
     queryFn: async ({ signal }): Promise<RolloverStudentOption[]> => {
-      if (!input) return [];
+      if (!period) return [];
+      // pageSize 上限 100：分页拉齐在读学生（最多 20 页，超出以已取部分为准，不打断选人）。
+      const collected: RolloverStudentOption[] = [];
       try {
-        const data = await apiClient.request(
-          `/api/v1/schools/${scope.schoolId}/students?${queryString(input)}`,
-          studentListSchema,
-          { signal, notify: false },
-        );
-        return data.items.map((item) => ({
-          id: item.id,
-          label: item.name,
-          className: item.className,
-        }));
+        for (let page = 1; page <= 20; page += 1) {
+          const input = studentListQuerySchema.parse({
+            ...period,
+            page,
+            pageSize: 100,
+            status: "studying",
+          });
+          const data = await apiClient.request(
+            `/api/v1/schools/${scope.schoolId}/students?${queryString(input)}`,
+            studentListSchema,
+            { signal, notify: false },
+          );
+          collected.push(
+            ...data.items.map((item) => ({
+              id: item.id,
+              label: item.name,
+              className: item.className,
+            })),
+          );
+          if (data.items.length < input.pageSize) break;
+        }
       } catch (error) {
         if (error instanceof ApiError && [403, 404].includes(error.status))
           return [];
         throw error;
       }
+      return collected;
     },
   });
 }
