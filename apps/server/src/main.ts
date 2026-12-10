@@ -60,6 +60,7 @@ import {
   FilesExpiryService,
   FilesRepository,
   FilesService,
+  PlatformFilesController,
   SchoolFilesController,
 } from "./modules/foundation/files/index.js";
 import {
@@ -351,6 +352,7 @@ const databaseConfig = loadDatabaseConfig();
     TodosController,
     FilesController,
     SchoolFilesController,
+    PlatformFilesController,
     ImportsController,
     ExportsController,
     AuditQueryController,

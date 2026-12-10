@@ -439,3 +439,183 @@ it("到期清理删除对象与元数据，下载随即失效", async () => {
   );
   expect(download.status).toBe(404);
 });
+
+/** 公司侧只读/管理档位角色：grant 功能用 view 或 manage，其余功能明确为 none。 */
+async function overviewActor(
+  actor: { identityId: string; orgId: string },
+  level: "view" | "manage",
+  scope: "all" | "personal" = "all",
+) {
+  const id = v7();
+  await f.pool.query(
+    `INSERT INTO public.roles(id,kind,identity_type,org_id,code,name,data_scope,base_role_id)
+     SELECT $1,'custom','company',$2,$1::uuid::text,'平台导出验收角色',$3,id FROM public.roles WHERE code='company-super-admin'`,
+    [id, actor.orgId, scope],
+  );
+  await f.pool.query(
+    `INSERT INTO public.role_grants(role_id,app_code,feature_code,level)
+     SELECT $1,app_code,code,CASE WHEN app_code='platform' AND code='grant' THEN $2 ELSE 'none' END FROM public.features`,
+    [id, level],
+  );
+  await f.pool.query("INSERT INTO public.identity_roles VALUES($1,$2)", [
+    actor.identityId,
+    id,
+  ]);
+  return actor;
+}
+
+async function createOverviewGrant(schoolId: string, agentId: string) {
+  // 本测试文件只验证导出链路：直接写入授权行，避免为每所学校建独立库。
+  await f.pool.query(
+    `INSERT INTO public.agent_school_grants
+       (id,school_id,agent_id,permissions,valid_from,valid_to,created_by,updated_by)
+     VALUES ($1,$2,$3,$4,now(),now()+interval '60 days',$5,$5)`,
+    [v7(), schoolId, agentId, ["school:class:view"], schoolId],
+  );
+}
+
+async function downloadPlatformWorkbook(token: string, fileId: string) {
+  const response = await f.request(
+    `/platform/files/${fileId}/url`,
+    "GET",
+    undefined,
+    token,
+  );
+  expect(response.status).toBe(200);
+  const { url } = successResponseSchema(fileDownloadSchema).parse(
+    await response.json(),
+  ).data;
+  const buffer = Buffer.from(await (await fetch(url)).arrayBuffer());
+  const book = XLSX.read(buffer);
+  const sheet = book.Sheets[book.SheetNames[0] as string];
+  if (!sheet) throw new Error("平台导出文件缺少工作表");
+  return XLSX.utils.sheet_to_json<unknown[]>(sheet, { header: 1 });
+}
+
+it("平台授权总览导出按筛选与范围生成文件并可经平台入口下载", async () => {
+  const schoolA = await f.seed("school", "school-admin"),
+    schoolB = await f.seed("school", "school-admin"),
+    agent = await f.seed("agent", null);
+  await f.pool.query("UPDATE public.orgs SET name=$2 WHERE id=$1", [
+    schoolA.orgId,
+    "导出甲学校",
+  ]);
+  await f.pool.query("UPDATE public.orgs SET name=$2 WHERE id=$1", [
+    schoolB.orgId,
+    "导出乙学校",
+  ]);
+  await f.pool.query("UPDATE public.orgs SET name=$2 WHERE id=$1", [
+    agent.orgId,
+    "导出代理商",
+  ]);
+  await createOverviewGrant(schoolA.orgId, agent.orgId);
+  await createOverviewGrant(schoolB.orgId, agent.orgId);
+
+  const reader = await f.seed("company", null);
+  await overviewActor(reader, "view");
+  const viewOnly = await f.request(
+    "/platform/agent-grants/exports",
+    "POST",
+    {
+      feature: "agent-grant-overview",
+      query: { page: 1, pageSize: 20 },
+    },
+    reader.token,
+  );
+  expect(viewOnly.status).toBe(403);
+
+  const manager = await f.seed("company", null);
+  await overviewActor(manager, "manage", "personal");
+  await f.pool.query(
+    "INSERT INTO public.identity_scopes(identity_id,scope_type,scope_value) VALUES($1,'school',$2)",
+    [manager.identityId, schoolA.orgId],
+  );
+  const response = await f.request(
+    "/platform/agent-grants/exports",
+    "POST",
+    {
+      feature: "agent-grant-overview",
+      query: { page: 1, pageSize: 20, status: "active" },
+    },
+    manager.token,
+  );
+  const body = await response.json();
+  expect(response.status, JSON.stringify(body)).toBe(201);
+  const result = successResponseSchema(exportResultSchema).parse(body).data;
+  expect(result.task.type).toBe("export");
+  expect(result.task.schoolId).toBeNull();
+  const pending = await f.pool.query(
+    "SELECT school_id, feature FROM public.export_requests WHERE task_id=$1",
+    [result.task.id],
+  );
+  expect(pending.rows[0].school_id).toBeNull();
+  expect(pending.rows[0].feature).toBe("agent-grant-overview");
+
+  const finished = await runExport(manager.token, result.task.id);
+  expect(finished.rowCount).toBe(1);
+  const aoa = await downloadPlatformWorkbook(manager.token, finished.fileId);
+  expect(String(aoa[0]?.[0])).toContain("平台授权总览");
+  expect(aoa[3]).toEqual([
+    "学校",
+    "代理商",
+    "可以做的事",
+    "生效时间",
+    "有效期至",
+    "状态",
+    "收回原因",
+  ]);
+  expect(String(aoa[4]?.[0])).toBe("导出甲学校");
+  expect(String(aoa[4]?.[0])).not.toBe("导出乙学校");
+
+  const outsider = await f.seed("company", null);
+  await overviewActor(outsider, "manage");
+  const stolen = await f.request(
+    `/platform/files/${finished.fileId}/url`,
+    "GET",
+    undefined,
+    outsider.token,
+  );
+  expect(stolen.status).toBe(404);
+
+  const keyword = await f.request(
+    "/platform/agent-grants/exports",
+    "POST",
+    {
+      feature: "agent-grant-overview",
+      query: { page: 1, pageSize: 20, keyword: "导出乙" },
+    },
+    manager.token,
+  );
+  expect(keyword.status).toBe(201);
+  const keywordResult = successResponseSchema(exportResultSchema).parse(
+    await keyword.json(),
+  ).data;
+  const keywordFinished = await runExport(manager.token, keywordResult.task.id);
+  expect(keywordFinished.rowCount).toBe(0);
+});
+
+it("单校导出接口拒绝平台功能码，平台入口拒绝单校功能码", async () => {
+  const school = await f.seed("school", "school-admin");
+  await provisionSchool(f, school.orgId);
+  const term = await seedCalendar(f, 2023);
+  const viaSchool = await f.request(
+    `/schools/${school.orgId}/exports`,
+    "POST",
+    {
+      feature: "agent-grant-overview",
+      query: { page: 1, pageSize: 20 },
+    },
+    school.token,
+  );
+  expect(viaSchool.status).toBe(403);
+
+  const company = await f.seed("company", null);
+  await overviewActor(company, "manage");
+  const viaPlatform = await f.request(
+    "/platform/agent-grants/exports",
+    "POST",
+    { feature: "class", query: { ...term, page: 1, pageSize: 20 } },
+    company.token,
+  );
+  expect(viaPlatform.status).toBe(400);
+});

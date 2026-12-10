@@ -94,7 +94,7 @@ export class FilesService {
    */
   async storeGenerated(
     actor: IdentityContext,
-    schoolId: string,
+    schoolId: string | null,
     input: {
       filename: string;
       contentType: string;
@@ -112,7 +112,7 @@ export class FilesService {
     })
       .format(now)
       .split("-");
-    const objectKey = `${schoolId.toLowerCase()}/${year}/${month}/${id}`;
+    const objectKey = `${schoolId?.toLowerCase() ?? "platform"}/${year}/${month}/${id}`;
     const sha256 = createHash("sha256").update(input.buffer).digest("hex");
     await this.access.current(revision);
     let created = false;
@@ -133,7 +133,7 @@ export class FilesService {
         sha256,
         identityId: context.identityId,
         orgId: context.orgId,
-        schoolId: schoolId.toLowerCase(),
+        schoolId: schoolId?.toLowerCase() ?? null,
         purpose: input.purpose ?? "import",
         createdAt: now,
         updatedAt: now,

@@ -5,6 +5,7 @@ import {
   type OutboxReference,
 } from "@smart-sport/contracts";
 import { v7 } from "uuid";
+import { AgentGrantOverviewService } from "../../platform/agent-grant-overview/index.js";
 import {
   type IdentityContext,
   IdentityContextService,
@@ -25,6 +26,48 @@ import {
   type ExportTransaction,
 } from "./exports.repository.js";
 
+const overviewStatusLabel = (status: string) =>
+  ({ active: "生效中", expired: "已过期", revoked: "已收回" })[status] ??
+  status;
+const formatOverviewDateTime = (value: string) =>
+  new Intl.DateTimeFormat("zh-CN", {
+    timeZone: "Asia/Shanghai",
+    dateStyle: "medium",
+    timeStyle: "short",
+  }).format(new Date(value));
+const formatOverviewDate = (value: string) =>
+  new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Shanghai",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date(value));
+const overviewFeatureLabels: Record<string, string> = {
+  class: "班级管理",
+  "teaching-class": "教学班",
+  student: "学生管理",
+  teacher: "教师管理",
+};
+const overviewActionLabels: Record<string, string> = {
+  view: "查看",
+  create: "新增",
+  update: "编辑",
+  import: "导入",
+  export: "导出",
+};
+function overviewPermissionSummary(permissions: readonly string[]) {
+  if (permissions.length === 0) return "暂无授权动作";
+  const groups = new Map<string, string[]>();
+  for (const code of permissions) {
+    const [, feature, action] = code.split(":");
+    const featureName = overviewFeatureLabels[feature ?? ""] ?? feature ?? code;
+    const actionName = overviewActionLabels[action ?? ""] ?? action ?? code;
+    groups.set(featureName, [...(groups.get(featureName) ?? []), actionName]);
+  }
+  return [...groups.entries()]
+    .map(([feature, actions]) => `${feature}：${actions.join("、")}`)
+    .join("；");
+}
 const genderLabel = (gender: 1 | 2) => (gender === 1 ? "男" : "女");
 const activeLabel = (status: 0 | 1) => (status === 1 ? "启用" : "停用");
 const stageLabel = (stage: number) =>
@@ -56,6 +99,8 @@ export class ExportsExecutionService {
     @Inject(TeachersService) private readonly teachers: TeachersService,
     @Inject(TeachingClassesService)
     private readonly teachingClasses: TeachingClassesService,
+    @Inject(AgentGrantOverviewService)
+    private readonly overview: AgentGrantOverviewService,
     @Inject(OutboxConsumerService)
     private readonly consumer: OutboxConsumerService,
   ) {}
@@ -99,12 +144,24 @@ export class ExportsExecutionService {
     );
     const definition = exportFeatureDefinitions[input.feature];
     const actor = await this.contexts.load(request.identityId, "admin");
-    await this.subscriptions.requireOperation(
-      request.schoolId,
-      "school",
-      "export",
-      actor,
-    );
+    const platformExport = input.feature === "agent-grant-overview";
+    if (platformExport) {
+      if (
+        request.schoolId !== null ||
+        actor.identityType !== "company" ||
+        !actor.permissions.has("platform:grant:view") ||
+        !actor.permissions.has(definition.permission)
+      )
+        throw new Error("平台导出权限已变化");
+    } else {
+      if (!request.schoolId) throw new Error("单校导出缺少学校归属");
+      await this.subscriptions.requireOperation(
+        request.schoolId,
+        "school",
+        "export",
+        actor,
+      );
+    }
     const { sheetName, headers, rows } = await this.loadRows(
       actor,
       request.schoolId,
@@ -117,7 +174,7 @@ export class ExportsExecutionService {
       watermark: [
         `导出身份：${actor.identityId}`,
         `导出组织：${actor.orgId}`,
-        `学校：${request.schoolId.toLowerCase()}`,
+        `范围：${platformExport ? "平台授权总览" : request.schoolId?.toLowerCase()}`,
         `导出时间：${new Date().toISOString()}`,
         `数据条数：${rows.length}`,
       ],
@@ -226,7 +283,7 @@ export class ExportsExecutionService {
 
   private async loadRows(
     actor: IdentityContext,
-    schoolId: string,
+    schoolId: string | null,
     input: ExportRequest,
     includeSensitive: boolean,
   ): Promise<{
@@ -235,9 +292,33 @@ export class ExportsExecutionService {
     rows: ExportCell[][];
   }> {
     switch (input.feature) {
+      case "agent-grant-overview": {
+        const source = await this.overview.exportRows(actor, input.query);
+        return {
+          sheetName: "代理商授权总览",
+          headers: [
+            "学校",
+            "代理商",
+            "可以做的事",
+            "生效时间",
+            "有效期至",
+            "状态",
+            "收回原因",
+          ],
+          rows: source.map((row) => [
+            row.schoolName,
+            row.agentName,
+            overviewPermissionSummary(row.permissions),
+            formatOverviewDateTime(row.validFrom),
+            formatOverviewDate(row.validTo),
+            overviewStatusLabel(row.status),
+            row.revokeReason ?? "",
+          ]),
+        };
+      }
       case "student": {
         const source = await this.students.exportRows(
-          schoolId,
+          schoolId as string,
           input.query,
           actor,
           includeSensitive,
@@ -271,7 +352,7 @@ export class ExportsExecutionService {
       case "class": {
         const source = await this.collectPages((page) =>
           this.classes.list(
-            schoolId,
+            schoolId as string,
             { ...input.query, page, pageSize: 100 },
             actor,
           ),
@@ -310,7 +391,7 @@ export class ExportsExecutionService {
       }
       case "teacher": {
         const source = await this.teachers.exportRows(
-          schoolId,
+          schoolId as string,
           input.query,
           actor,
           includeSensitive,
@@ -328,7 +409,7 @@ export class ExportsExecutionService {
       case "teaching-class": {
         const source = await this.collectPages((page) =>
           this.teachingClasses.list(
-            schoolId,
+            schoolId as string,
             { ...input.query, page, pageSize: 100 },
             actor,
           ),

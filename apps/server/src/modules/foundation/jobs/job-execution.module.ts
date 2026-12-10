@@ -13,6 +13,10 @@ import {
 } from "../../../infra/tenant/index.js";
 import { SERVER_CONFIG } from "../../../server-config.js";
 import {
+  AgentGrantOverviewRepository,
+  AgentGrantOverviewService,
+} from "../../platform/agent-grant-overview/index.js";
+import {
   ContextRepository,
   IdentityContextService,
 } from "../../platform/identity-context/index.js";
@@ -173,6 +177,8 @@ export async function createJobExecutions(input: {
         ExportsRepository,
         ExportsService,
         ExportsExecutionService,
+        AgentGrantOverviewRepository,
+        AgentGrantOverviewService,
         NumbersRepository,
         NumbersService,
         ContextRepository,

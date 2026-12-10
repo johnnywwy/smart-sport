@@ -72,6 +72,7 @@ import {
   FilesExpiryService,
   FilesRepository,
   FilesService,
+  PlatformFilesController,
   SchoolFilesController,
 } from "../../src/modules/foundation/files/index.js";
 import {
@@ -346,6 +347,7 @@ export async function roleManagementFixture(
         ? [
             FilesController,
             SchoolFilesController,
+            PlatformFilesController,
             ImportsController,
             ExportsController,
           ]

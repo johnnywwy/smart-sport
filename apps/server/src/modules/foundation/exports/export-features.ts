@@ -4,7 +4,8 @@ export type ExportFeatureCode =
   | "student"
   | "class"
   | "teacher"
-  | "teaching-class";
+  | "teaching-class"
+  | "agent-grant-overview";
 
 export type ExportFeatureDefinition = {
   label: string;
@@ -36,6 +37,11 @@ export const exportFeatureDefinitions: Record<
   "teaching-class": {
     label: "教学班",
     permission: "school:teaching-class:export",
+    sensitivePermission: null,
+  },
+  "agent-grant-overview": {
+    label: "代理商授权总览",
+    permission: "platform:grant:export",
     sensitivePermission: null,
   },
 };

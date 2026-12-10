@@ -1,13 +1,19 @@
-import { Controller, Get, Header, Inject } from "@nestjs/common";
+import { Controller, Get, Header, Inject, Post } from "@nestjs/common";
 import {
   type AgentGrantOverviewQuery,
   agentGrantOverviewListSchema,
   agentGrantOverviewOptionsSchema,
   agentGrantOverviewQuerySchema,
+  type ExportRequest,
+  type ExportResult,
+  exportRequestSchema,
+  exportResultSchema,
   successResponseSchema,
 } from "@smart-sport/contracts";
 import { ClsService } from "nestjs-cls";
+import { ApiException } from "../../../api-response.js";
 import { RequirePermissions } from "../../../core/permission.guard.js";
+import { Idempotent } from "../../../idempotency.js";
 import { ApiZodResponse, ZodRequest } from "../../../zod-route.js";
 import type { IdentityContext } from "../identity-context/index.js";
 import { AgentGrantOverviewService } from "./agent-grant-overview.service.js";
@@ -45,6 +51,31 @@ export class AgentGrantOverviewController {
   )
   options() {
     return this.service.options(this.actor());
+  }
+
+  /**
+   * 平台导出入口单独要求 export 动作；类级 view 保证仍有可见范围。
+   * 幂等范围按身份隔离，重复提交同一筛选只登记一次任务。
+   */
+  @Post("exports")
+  @RequirePermissions("platform:grant:export")
+  @Idempotent("platform.agent-grant-overview.export", (context) => {
+    const request = context.switchToHttp().getRequest<{
+      auth: { identityId: string };
+    }>();
+    return request.auth.identityId;
+  })
+  @Header("Cache-Control", "no-store")
+  @ApiZodResponse(
+    201,
+    successResponseSchema(exportResultSchema),
+    "按当前筛选条件导出授权总览",
+  )
+  createExport(
+    @ZodRequest("body", exportRequestSchema) input: ExportRequest,
+  ): Promise<ExportResult> {
+    if (input.feature !== "agent-grant-overview") throw new ApiException(90001);
+    return this.service.createExport(this.actor(), input);
   }
 
   private actor() {

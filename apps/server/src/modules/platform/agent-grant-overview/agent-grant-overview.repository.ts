@@ -31,7 +31,26 @@ const agents = alias(organizations, "overview_agent");
 export class AgentGrantOverviewRepository {
   constructor(@Inject(DRIZZLE) private readonly db: NodePgDatabase) {}
 
-  async list(scope: VisibleScope, query: AgentGrantOverviewQuery) {
+  /**
+   * 导出专用全量取数：与列表共用同一筛选条件，但不分页，避免导出条数被
+   * 页面页大小限制。范围仍由 SQL 层按可见学校集合收口。
+   */
+  async exportList(scope: VisibleScope, query: AgentGrantOverviewQuery) {
+    const where = this.where(scope, query);
+    return this.db
+      .select({
+        grant: agentSchoolGrants,
+        schoolName: schools.name,
+        agentName: agents.name,
+      })
+      .from(agentSchoolGrants)
+      .innerJoin(schools, eq(schools.id, agentSchoolGrants.schoolId))
+      .innerJoin(agents, eq(agents.id, agentSchoolGrants.agentId))
+      .where(where)
+      .orderBy(desc(agentSchoolGrants.createdAt), desc(agentSchoolGrants.id));
+  }
+
+  private where(scope: VisibleScope, query: AgentGrantOverviewQuery) {
     const keyword = query.keyword?.replace(/[\\%_]/g, "\\$&");
     const statusFilter =
       query.status === "revoked"
@@ -74,6 +93,11 @@ export class AgentGrantOverviewRepository {
         : undefined,
       statusFilter,
     );
+    return where;
+  }
+
+  async list(scope: VisibleScope, query: AgentGrantOverviewQuery) {
+    const where = this.where(scope, query);
     const items = await this.db
       .select({
         grant: agentSchoolGrants,
