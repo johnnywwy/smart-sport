@@ -8,7 +8,7 @@ import {
 } from "../dist/index.js";
 
 test("菜单管理目录与聚合功能声明一致，不包含固定工作台", () => {
-  assert.equal(menuOverrideDefinitions.length, 26);
+  assert.equal(menuOverrideDefinitions.length, 27);
   assert.ok(
     menuOverrideDefinitions.every(
       (row) => row.key !== "workbench" && row.sources.length > 0,
@@ -28,6 +28,7 @@ test("菜单管理目录与聚合功能声明一致，不包含固定工作台",
   );
   assert.ok(menuOverrideDefinitions.find((r) => r.key === "colleges"));
   assert.ok(menuOverrideDefinitions.find((r) => r.key === "sports"));
+  assert.ok(menuOverrideDefinitions.find((r) => r.key === "scores"));
 });
 test("菜单覆盖批量保存校验名称、顺序、版本及重复菜单，不接受修改图标权限和分组", () => {
   const row = menuOverrideExamples.update.items[0];

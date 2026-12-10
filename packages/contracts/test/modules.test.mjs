@@ -18,7 +18,7 @@ test("两个模块使用现有权限功能，菜单名、路径和分组符合�
   assert.deepEqual(moduleDefinitions[1].identityTypes, ["company"]);
   assert.equal(
     moduleDefinitions[0].groups.flatMap(({ menus }) => menus).length,
-    14,
+    15,
   );
   assert.equal(
     moduleDefinitions[1].groups.flatMap(({ menus }) => menus).length,
@@ -45,7 +45,15 @@ test("院系专业为独立菜单，位于班级管理之前且不混入班级�
   );
   assert.deepEqual(
     school.menus.map(({ key }) => key),
-    ["schools", "colleges", "classes", "students", "teachers", "sports"],
+    [
+      "schools",
+      "colleges",
+      "classes",
+      "students",
+      "teachers",
+      "sports",
+      "scores",
+    ],
   );
   const colleges = school.menus.find(({ key }) => key === "colleges");
   assert.equal(colleges.name, "院系专业");

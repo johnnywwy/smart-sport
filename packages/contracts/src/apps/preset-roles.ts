@@ -212,6 +212,7 @@ export const presetRoles = [
         "teaching-class": { level: "view" },
         student: { level: "view" },
         "sport-task": { level: "edit" },
+        score: { level: "edit" },
       },
     },
   }),
@@ -224,6 +225,7 @@ export const presetRoles = [
       school: {
         student: { level: "edit" },
         "sport-task": { level: "view" },
+        score: { level: "view" },
       },
     },
   }),
@@ -237,6 +239,7 @@ export const presetRoles = [
         class: { level: "view" },
         student: { level: "view" },
         "sport-task": { level: "view" },
+        score: { level: "view" },
       },
     },
   }),
@@ -248,6 +251,7 @@ export const presetRoles = [
     grants: {
       school: {
         "sport-task": { level: "custom", actions: ["view", "submit"] },
+        score: { level: "custom", actions: ["view"] },
       },
     },
   }),
@@ -259,6 +263,7 @@ export const presetRoles = [
     grants: {
       school: {
         "sport-task": { level: "custom", actions: ["view"] },
+        score: { level: "custom", actions: ["view"] },
       },
     },
   }),

@@ -11,6 +11,7 @@ export const actionSchema = z.enum([
   "sensitive",
   "reset-password",
   "submit",
+  "publish",
 ]);
 export const dataScopeSchema = z.enum([
   "personal",

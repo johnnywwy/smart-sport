@@ -120,6 +120,13 @@ export const moduleDefinitions = [
             icon: "activity",
             features: [{ app: "school", feature: "sport-task" }],
           },
+          {
+            key: "scores",
+            name: "成绩管理",
+            path: "/scores",
+            icon: "chart",
+            features: [{ app: "school", feature: "score" }],
+          },
         ],
       },
       {
