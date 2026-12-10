@@ -179,7 +179,13 @@ it("驳回必须填写原因，处理结果通知发起人并写审计", async (
     "company-super-admin",
     f.admin.orgId,
   );
-  const id = await seed({ createdBy: initiator.identityId, title: "转学确认" });
+  // 用未注册业务处理函数的类型，验证通用待办分支直接通知发起人；
+  // subscription_review / transfer_confirm 的结果通知由各自业务模块负责。
+  const id = await seed({
+    type: "tenant_delivery_confirm",
+    createdBy: initiator.identityId,
+    title: "转学确认",
+  });
   const bad = await f.request(`/todos/${id}/reject`, "POST", { version: 0 });
   expect(bad.status).toBe(400);
 
