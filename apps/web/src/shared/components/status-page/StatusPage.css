@@ -1,0 +1,20 @@
+.status-page {
+  width: min(560px, 100%);
+  margin-inline: auto;
+  padding: clamp(24px, 6vw, 64px) clamp(16px, 4vw, 48px);
+  display: flex;
+  justify-content: center;
+}
+.status-page-card {
+  width: 100%;
+  text-align: center;
+}
+.status-page-code {
+  display: block;
+  margin-bottom: 12px;
+  font-size: 44px;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--muted, #63636b);
+  letter-spacing: 0.04em;
+}

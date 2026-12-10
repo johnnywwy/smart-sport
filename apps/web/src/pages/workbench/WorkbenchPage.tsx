@@ -33,6 +33,7 @@ import { PresetRolesPage } from "../../apps/system/preset-roles";
 import { RegionsPage } from "../../apps/system/regions";
 import { ModuleLayout } from "../../layouts/module-layout/ModuleLayout";
 import { NavigationState } from "../../shared/components/navigation-state/NavigationState";
+import { StatusPage } from "../../shared/components/status-page/StatusPage";
 import { schoolMenuPermissions } from "../../shared/hooks/school-navigation";
 import {
   useAvailableModules,
@@ -427,15 +428,14 @@ export function WorkbenchPage() {
         />
       ) : selected?.key === "roles" && module.code === "base" ? (
         <OrganizationRolesPage key={identity.id} identity={identity} />
+      ) : selected ? (
+        <StatusPage
+          kind="unavailable"
+          title={selected.name}
+          description="此功能暂未开放。"
+        />
       ) : (
-        <section className="workbench-unavailable">
-          <h1>{selected?.name ?? "页面不存在"}</h1>
-          <p>
-            {selected
-              ? "此功能暂未开放。"
-              : "当前身份没有此页面的访问权限，请从侧栏选择可用菜单。"}
-          </p>
-        </section>
+        <StatusPage kind="forbidden" />
       )}
     </ModuleLayout>
   );
