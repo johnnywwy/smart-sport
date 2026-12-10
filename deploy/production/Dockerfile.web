@@ -1,0 +1,30 @@
+# syntax=docker/dockerfile:1.7
+# 前端多阶段镜像：构建阶段需要 HeroUI Pro 授权密钥（BuildKit secret），运行阶段只保留静态产物。
+# 密钥只在构建期通过 secret 注入，不写入镜像层、不进最终产物。
+FROM node:24.22.2-bookworm-slim AS build
+WORKDIR /app
+RUN corepack enable && corepack prepare pnpm@10.34.9 --activate
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml turbo.json ./
+COPY scripts/setup-git.mjs scripts/setup-hero.mjs scripts/
+COPY apps/server/package.json apps/server/package.json
+COPY apps/worker/package.json apps/worker/package.json
+COPY apps/web/package.json apps/web/package.json
+COPY packages/config/package.json packages/config/package.json
+COPY packages/contracts/package.json packages/contracts/package.json
+COPY packages/domain/package.json packages/domain/package.json
+RUN --mount=type=secret,id=heroui_key \
+    HEROUI_KEY="$(cat /run/secrets/heroui_key)" pnpm install --frozen-lockfile --filter @smart-sport/web... \
+    && HEROUI_KEY="$(cat /run/secrets/heroui_key)" pnpm setup:hero
+COPY tsconfig.dependencies.json ./
+COPY packages/contracts packages/contracts
+COPY packages/domain packages/domain
+COPY apps/web apps/web
+RUN pnpm --filter @smart-sport/contracts build \
+  && pnpm --filter @smart-sport/web build
+
+FROM nginx:1.29-alpine AS web
+COPY deploy/production/nginx.conf /etc/nginx/conf.d/default.conf
+COPY --from=build /app/apps/web/dist /usr/share/nginx/html
+EXPOSE 80
+HEALTHCHECK --interval=15s --timeout=5s --start-period=10s --retries=5 \
+  CMD wget -q -O /dev/null http://127.0.0.1/ || exit 1
