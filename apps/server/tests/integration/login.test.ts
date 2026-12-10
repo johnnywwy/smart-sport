@@ -89,12 +89,28 @@ const config = {
   STUDENT_HMAC_KEY: Buffer.alloc(32, 1).toString("base64"),
   REDIS_URL: "redis://127.0.0.1:6379",
 } as ServerConfig;
-const login = (account: string, password = "123456") =>
+const login = (
+  account: string,
+  password = "123456",
+  client: "admin" | "mobile" = "admin",
+) =>
   fetch(`${base}/api/v1/auth/login`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ account, password }),
+    body: JSON.stringify({ account, password, client }),
   });
+
+function sessionRequestWithClient(
+  path: string,
+  cookie: string,
+  client: "admin" | "mobile" = "admin",
+) {
+  return fetch(`${base}/api/v1/auth/${path}`, {
+    method: "POST",
+    headers: { Cookie: cookie, "Content-Type": "application/json" },
+    body: JSON.stringify({ client }),
+  });
+}
 
 beforeAll(async () => {
   redisContainer = await new GenericContainer("redis:8.10.3-alpine3.23")
@@ -320,7 +336,7 @@ describe("真实 HTTP 登录", () => {
     const service = app.get(AuthService);
     await expect(
       service.login(
-        { account: "demo", password: "123456" },
+        { account: "demo", password: "123456", client: "admin" },
         { ip: "127.0.0.1", userAgent: "test", traceId: "bad-uuid" },
       ),
     ).rejects.toThrow();
@@ -370,6 +386,72 @@ async function loginSession(password: string) {
 }
 
 describe("refresh 轮换与退出", () => {
+  it("移动端登录使用独立 Cookie 名，两端会话并存互不覆盖", async () => {
+    const adminResponse = await login("demo", "123456", "admin");
+    expect(adminResponse.status).toBe(200);
+    const adminCookie = cookieValue(adminResponse);
+    expect(adminCookie.startsWith("refresh_token=")).toBe(true);
+
+    const mobileResponse = await login("demo", "123456", "mobile");
+    expect(mobileResponse.status).toBe(200);
+    const mobileBody = successResponseSchema(loginResponseSchema).parse(
+      await mobileResponse.json(),
+    );
+    expect(mobileBody.data.accessToken).toBeTruthy();
+    const mobileCookie = cookieValue(mobileResponse);
+    expect(mobileCookie.startsWith("mobile_refresh_token=")).toBe(true);
+    const mobileToken =
+      /mobile_refresh_token=([^;]+)/.exec(mobileCookie)?.[1] ?? "";
+    const { payload } = await jwtVerify(
+      mobileBody.data.accessToken,
+      pair.publicKey,
+    );
+    const session = await pool.query(
+      "SELECT client FROM public.user_sessions WHERE id=$1",
+      [payload.sid],
+    );
+    expect(session.rows[0].client).toBe("mobile");
+    const hash = await pool.query(
+      "SELECT refresh_token_hash FROM public.user_sessions WHERE id=$1",
+      [payload.sid],
+    );
+    expect(hash.rows[0].refresh_token_hash).toBe(
+      createHash("sha256").update(mobileToken).digest("hex"),
+    );
+
+    // 两端各自刷新都成功，互不影响
+    expect(
+      (await sessionRequestWithClient("refresh", adminCookie, "admin")).status,
+    ).toBe(200);
+    expect(
+      (await sessionRequestWithClient("refresh", mobileCookie, "mobile"))
+        .status,
+    ).toBe(200);
+    // 移动端 Cookie 不能用于后台刷新（端不符在服务端会话校验被拒）
+    expect(
+      (await sessionRequestWithClient("refresh", mobileCookie, "admin")).status,
+    ).toBe(401);
+  });
+
+  it("移动端会话退出只吊销移动端会话，不影响后台会话", async () => {
+    const adminCookie = cookieValue(await login("demo", "123456", "admin"));
+    const mobileCookie = cookieValue(await login("demo", "123456", "mobile"));
+    const out = await sessionRequestWithClient(
+      "logout",
+      mobileCookie,
+      "mobile",
+    );
+    expect(out.status).toBe(200);
+    expect(cookieValue(out)).toBe("mobile_refresh_token=");
+    expect(
+      (await sessionRequestWithClient("refresh", mobileCookie, "mobile"))
+        .status,
+    ).toBe(401);
+    expect(
+      (await sessionRequestWithClient("refresh", adminCookie, "admin")).status,
+    ).toBe(200);
+  });
+
   it("刷新轮换 Cookie，保持会话 id 和账号阶段", async () => {
     const initial = await login("demo");
     const oldCookie = cookieValue(initial);

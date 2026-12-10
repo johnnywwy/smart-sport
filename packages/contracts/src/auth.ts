@@ -8,9 +8,37 @@ export const refreshAccessTokenSchema = z.object({
 });
 export type RefreshAccessToken = z.infer<typeof refreshAccessTokenSchema>;
 
+/** 会话所属端：后台与移动端是两个独立会话，Cookie 按端分名、互不覆盖。 */
+export const authClientSchema = z.enum(["admin", "mobile"]);
+export type AuthClient = z.infer<typeof authClientSchema>;
+
+/** 登录/刷新/退出声明的端；缺省 admin 兼容现有后台，显式 mobile 供 H5 使用。 */
+export const authClientRequestSchema = z.object({
+  client: authClientSchema.default("admin"),
+});
+export type AuthClientRequest = z.infer<typeof authClientRequestSchema>;
+
+/** 刷新/退出可不带请求体；空体或无体等价于声明 admin（现有后台不改调用方式）。 */
+export const refreshRequestSchema = z.preprocess(
+  (value) =>
+    value === undefined ||
+    value === null ||
+    (typeof value === "object" &&
+      value !== null &&
+      Object.keys(value as object).length === 0)
+      ? { client: "admin" as const }
+      : value,
+  authClientRequestSchema,
+);
+export type RefreshRequest = z.infer<typeof refreshRequestSchema>;
+
+export const logoutRequestSchema = refreshRequestSchema;
+export type LogoutRequest = RefreshRequest;
+
 export const loginRequestSchema = z.object({
   account: z.string().trim().min(1),
   password: z.string().min(1),
+  client: authClientSchema.default("admin"),
   captchaId: z.string().min(1).optional(),
   captchaCode: z.string().min(1).optional(),
 });
@@ -46,7 +74,7 @@ export const userSessionItemSchema = z.strictObject({
   current: z.boolean(),
   /** 仅本人会话列表返回真实选择身份；管理员强制下线列表不暴露他人身份详情。 */
   identity: identitySummarySchema.nullable(),
-  client: z.enum(["admin", "mobile"]),
+  client: authClientSchema,
   ip: z.string().nullable(),
   userAgent: z.string().nullable(),
   createdAt: timestampSchema,

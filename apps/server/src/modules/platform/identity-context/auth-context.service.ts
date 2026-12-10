@@ -21,7 +21,7 @@ export class AuthContextService {
       row.user.deletedAt ||
       row.user.status !== 1 ||
       row.user.tokenVersion !== claims.tokenVersion ||
-      row.session.client !== "admin" ||
+      (row.session.client !== "admin" && row.session.client !== "mobile") ||
       row.session.revokedAt ||
       row.session.expiresAt <= new Date()
     )

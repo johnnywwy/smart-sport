@@ -2,6 +2,7 @@ import { createHash, createHmac, randomBytes } from "node:crypto";
 import { Inject, Injectable } from "@nestjs/common";
 import type { ServerConfig } from "@smart-sport/config/env";
 import {
+  type AuthClient,
   type ChangePasswordRequest,
   type EmailCodeRequest,
   identitySummarySchema,
@@ -109,7 +110,7 @@ export class AuthService {
       await this.repository.createSession(tx, {
         id: sessionId,
         userId: user.id,
-        client: "admin",
+        client: input.client,
         refreshTokenHash: createHash("sha256")
           .update(refreshToken)
           .digest("hex"),
@@ -143,7 +144,7 @@ export class AuthService {
     if (!result.body.mustChangePassword) {
       try {
         const selection = await this.identities.autoSelectAfterLogin(
-          result.session,
+          { ...result.session, client: input.client },
           metadata,
         );
         result.body.identityCount = selection.identityCount;
@@ -161,7 +162,10 @@ export class AuthService {
     };
   }
   /** 原值消费后仍保留哈希；重放吊销结果必须提交后再返回 401。 */
-  async refresh(refreshToken: string | undefined) {
+  async refresh(
+    refreshToken: string | undefined,
+    client: AuthClient = "admin",
+  ) {
     if (!refreshToken) throw new ApiException(10005);
     const oldHash = createHash("sha256").update(refreshToken).digest("hex");
     const result = await this.repository.transaction(async (tx) => {
@@ -177,7 +181,7 @@ export class AuthService {
         user.deletedAt ||
         user.status !== 1 ||
         user.tokenVersion !== token.tokenVersion ||
-        session.client !== "admin"
+        session.client !== client
       ) {
         await this.repository.revokeSession(tx, session.id, date);
         return null;
@@ -216,6 +220,7 @@ export class AuthService {
       });
       return {
         body: { accessToken },
+        client,
         refreshToken: nextToken,
         maxAge: Math.max(
           0,

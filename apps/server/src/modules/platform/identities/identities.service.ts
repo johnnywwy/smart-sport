@@ -1,5 +1,6 @@
 import { Inject, Injectable } from "@nestjs/common";
 import type {
+  AuthClient,
   IdentityList,
   IdentitySummary,
   SelectIdentityRequest,
@@ -40,6 +41,7 @@ export class IdentitiesService {
         tx,
         claims.userId,
         session.user.lastIdentityId,
+        session.session.client === "mobile" ? "mobile" : "admin",
       );
       return this.group(items);
     });
@@ -52,6 +54,7 @@ export class IdentitiesService {
         tx,
         claims.userId,
         found.user.lastIdentityId,
+        found.session.client === "mobile" ? "mobile" : "admin",
       );
       const currentIdentity =
         items.find(
@@ -87,6 +90,7 @@ export class IdentitiesService {
         row,
         (await this.identities.roleMap(tx, [row.id])).get(row.id) ?? [],
         row.id,
+        session.session.client === "mobile" ? "mobile" : "admin",
       );
       if (!identity.available) throw new ApiException(11004);
       if (row.orgType === "school")
@@ -117,12 +121,17 @@ export class IdentitiesService {
     });
   }
 
-  /** 登录提交后调用；唯一可用身份直接绑定到刚创建的会话。 */
+  /**
+   * 登录提交后调用；唯一可用身份直接绑定到刚创建的会话。
+   * 按会话端过滤可用身份：后台只认非学生/家长身份，移动端只认教师/学生/家长，
+   * 另一端独有的身份不计入自动选择（spec 17 第 3.2 节）。
+   */
   async autoSelectAfterLogin(
     input: {
       userId: string;
       sessionId: string;
       tokenVersion: number;
+      client: AuthClient;
     },
     metadata: Metadata,
   ) {
@@ -133,7 +142,13 @@ export class IdentitiesService {
     const list = await this.list(claims);
     const available = list.groups
       .flatMap((group) => group.items)
-      .filter((identity) => identity.available);
+      .filter(
+        (identity) =>
+          identity.available &&
+          (input.client === "mobile"
+            ? ["teacher", "student", "parent"].includes(identity.type)
+            : identity.type !== "student" && identity.type !== "parent"),
+      );
     if (available.length !== 1) {
       return { identityCount: available.length, selectedIdentity: null };
     }
@@ -169,7 +184,7 @@ export class IdentitiesService {
       found.session.revokedAt ||
       found.session.deletedAt ||
       found.session.expiresAt <= now ||
-      found.session.client !== "admin" ||
+      (found.session.client !== "admin" && found.session.client !== "mobile") ||
       found.user.deletedAt ||
       found.user.status !== 1 ||
       found.user.tokenVersion !== claims.tokenVersion
@@ -183,6 +198,7 @@ export class IdentitiesService {
     tx: IdentitiesTransaction,
     userId: string,
     lastIdentityId: string | null,
+    client: AuthClient = "admin",
   ) {
     const rows = await this.identities.listRows(tx, userId);
     const roles = await this.identities.roleMap(
@@ -195,6 +211,7 @@ export class IdentitiesService {
           row,
           roles.get(row.id) ?? [],
           lastIdentityId,
+          client,
         );
         if (item.available && row.orgType === "school") {
           try {

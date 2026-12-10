@@ -21,10 +21,14 @@ import {
   forceLogoutParamsSchema,
   forceLogoutRequestSchema,
   type LoginRequest,
+  type LogoutRequest,
   loginRequestSchema,
   loginResponseSchema,
+  logoutRequestSchema,
+  type RefreshRequest,
   type ResetPasswordRequest,
   refreshAccessTokenSchema,
+  refreshRequestSchema,
   resetPasswordRequestSchema,
   successResponseSchema,
   userSessionParamsSchema,
@@ -71,6 +75,8 @@ export class AuthController {
       response,
       result.refreshToken,
       this.config.NODE_ENV === "production",
+      undefined,
+      input.client,
     );
     return result.body;
   }
@@ -83,18 +89,23 @@ export class AuthController {
     "轮换刷新令牌",
   )
   async refresh(
+    @ZodRequest("body", refreshRequestSchema)
+    input: RefreshRequest,
     @Req() request: IncomingMessage,
     @Res({ passthrough: true }) response: ServerResponse,
   ) {
+    const client = input.client;
     try {
       const result = await this.auth.refresh(
-        readRefreshCookie(request.headers.cookie),
+        readRefreshCookie(request.headers.cookie, client),
+        client,
       );
       writeRefreshCookie(
         response,
         result.refreshToken,
         this.config.NODE_ENV === "production",
         result.maxAge,
+        client,
       );
       return result.body;
     } catch (error) {
@@ -103,6 +114,8 @@ export class AuthController {
           response,
           null,
           this.config.NODE_ENV === "production",
+          undefined,
+          client,
         );
       throw error;
     }
@@ -113,15 +126,24 @@ export class AuthController {
   @HttpCode(200)
   @ApiZodResponse(200, successResponseSchema(emptyResultSchema), "退出当前会话")
   async logout(
+    @ZodRequest("body", refreshRequestSchema)
+    input: RefreshRequest,
     @Req() request: IncomingMessage,
     @Res({ passthrough: true }) response: ServerResponse,
   ) {
-    await this.auth.logout(readRefreshCookie(request.headers.cookie), {
+    const client = input.client;
+    await this.auth.logout(readRefreshCookie(request.headers.cookie, client), {
       ip: request.socket.remoteAddress ?? "unknown",
       userAgent: request.headers["user-agent"] ?? "",
       traceId: this.cls.getId(),
     });
-    writeRefreshCookie(response, null, this.config.NODE_ENV === "production");
+    writeRefreshCookie(
+      response,
+      null,
+      this.config.NODE_ENV === "production",
+      undefined,
+      client,
+    );
     return null;
   }
 

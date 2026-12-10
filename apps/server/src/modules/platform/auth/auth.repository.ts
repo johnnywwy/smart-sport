@@ -204,7 +204,10 @@ export class AuthRepository {
       .where(
         and(
           eq(userSessions.userId, userId),
-          eq(userSessions.client, "admin"),
+          or(
+            eq(userSessions.client, "admin"),
+            eq(userSessions.client, "mobile"),
+          ),
           isNull(userSessions.revokedAt),
           isNull(userSessions.deletedAt),
           gt(userSessions.expiresAt, now),
