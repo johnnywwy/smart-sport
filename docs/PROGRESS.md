@@ -1,5 +1,21 @@
 # 地基 M1 进度记录
 
+## 2026-12-11 · H5 基础组件六件套（T-211）
+
+- 新增 `apps/h5/src/shared/components` 六个组件：底部标签栏、顶部导航栏、
+  信息行与分组、下拉刷新、无限滚动列表、底部选择面板；全部交互走 HeroUI 3
+  开源组件，样式按组件放入各自目录，不堆全局 styles.css。
+- 移动端规范：安全区（safe-area-inset）在 TabBar、NavBar、ActionSheet 与
+  列表底部预留；所有可点区不小于 44px；320px 与 390px 真实 Chrome 验收
+  无横向滚动。
+- 底部选择面板基于 HeroUI Drawer（placement=bottom）实现，选中回调后关闭，
+  不用原生弹层；下拉刷新保留手势容器并在 check-ui 中豁免（无 HeroUI 等价
+  手势组件，加载提示仍走 HeroUI Spinner）。
+- 顺带把学生账号结果弹窗的原生表格改为纯展示表格：check-ui 规则改为仅拦截
+  表格上的交互绑定，表格内交互仍必须走 HeroUI。
+- 验证：H5 9 项测试通过，全仓类型 13/13、构建 8/8、web 432 项、
+  server 单测 96 项、contracts 160 项与依赖巡检零违规全过。
+
 ## 2026-12-11 · 学生账号批量生成与重置密码（T-207）
 
 - 权限：新增动作 school:student:reset-password（manage 档位自动包含，edit 档位

@@ -208,3 +208,13 @@ school:student:reset-password 统一管批量生成与单人重置，按所选�
 范围解析；生成只处理在读且无账号学生，系统用户名 stu_ 前缀不含学号，
 回填索引、建 student 身份与 ready 映射，初始密码非生产 123456、生产随机
 且强制首次改密，明文只在生成响应出现一次，审计只记数量。
+
+实施进度补充（2026-12-11）：H5 基础组件（T-211）已落地。六个组件位于
+`apps/h5/src/shared/components`，每组件独立目录与样式：TabBar 固定底部并
+预留 safe-area-inset-bottom，角标超 99 显示 99+；NavBar 三栏等宽保证标题
+居中并预留状态栏安全区；Cell/CellGroup 标题、值、说明与箭头齐备，可点
+行整行走 HeroUI Button；PullRefresh 下拉超阈值触发刷新并显示 Spinner，
+手势容器在 check-ui 中按无 HeroUI 等价物的口径豁免；InfiniteList 用
+IntersectionObserver 哨兵触发加载，失败可重试并保留手动加载按钮；
+ActionSheet 基于 HeroUI Drawer 底部弹层，选中回调后关闭并预留安全区。
+全部可点区不小于 44px，320px 与 390px 验收无横向滚动。
