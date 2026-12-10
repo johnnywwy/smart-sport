@@ -39,6 +39,9 @@ const names = [
   "sport_tasks",
   "sport_task_deliveries",
   "sport_submissions",
+  "score_items",
+  "score_standards",
+  "score_records",
 ].sort();
 async function school() {
   const id = v7();
@@ -54,7 +57,7 @@ async function context() {
   const id = await school();
   expect(await migrator.provisionSchool(id)).toMatchObject({
     status: "active",
-    schemaVersion: 2,
+    schemaVersion: 3,
   });
   return service.forSchool(id);
 }
@@ -98,7 +101,7 @@ beforeAll(async () => {
     schools.push(id);
     expect(await migrator.provisionSchool(id)).toMatchObject({
       status: "active",
-      schemaVersion: 2,
+      schemaVersion: 3,
     });
   }
 }, 120000);
@@ -157,11 +160,12 @@ it("两校业务表齐全、元数据最新，公共列一致，所有外键均�
     expect(await db.select().from(t.migrations)).toMatchObject([
       { version: 1, filename: "0001_create_school_base.sql" },
       { version: 2, filename: "0002_create_sport_tasks.sql" },
+      { version: 3, filename: "0003_create_scores.sql" },
     ]);
     expect(await migrator.provisionSchool(id)).toMatchObject({
       status: "active",
       applied: [],
-      schemaVersion: 2,
+      schemaVersion: 3,
     });
   }
 });
@@ -410,12 +414,12 @@ it("真实学校表迁移后遇故障全部回滚，修复可重试；非默认�
   const remote = await school();
   expect(
     await migrator.provisionSchool(remote, { datasource: "remote" }),
-  ).toMatchObject({ status: "active", schemaVersion: 2 });
+  ).toMatchObject({ status: "active", schemaVersion: 3 });
   const { db, t } = await service.forSchool(remote);
   expect(db).toBe(sources.get("remote").db);
   for (const table of Object.values(t))
     expect(await db.select().from(table)).toHaveLength(
-      getTableConfig(table).name === "_migrations" ? 2 : 0,
+      getTableConfig(table).name === "_migrations" ? 3 : 0,
     );
   expect(
     (
@@ -426,4 +430,52 @@ it("真实学校表迁移后遇故障全部回滚，修复可重试；非默认�
         ])
     ).rowCount,
   ).toBe(0);
+});
+
+it("成绩三表可建且同学生同项目同学年唯一", async () => {
+  const { db, t } = await context();
+  const [room] = await db
+    .insert(t.classes)
+    .values({ stage: 1, entryYear: 2026, classNo: 1 })
+    .returning();
+  const [stu] = await db
+    .insert(t.students)
+    .values(student(room?.id as string, "S900"))
+    .returning();
+  const yearId = v7();
+  const semesterId = v7();
+  await db.insert(t.scoreItems).values({
+    id: v7(),
+    sportItemCode: "rope-skipping",
+    unit: "次",
+    enabled: true,
+    sort: 1,
+  });
+  await db.insert(t.scoreRecords).values({
+    id: v7(),
+    studentId: stu?.id as string,
+    academicYearId: yearId,
+    semesterId,
+    sportItemCode: "rope-skipping",
+    rawValue: 120,
+    unit: "次",
+    score: 90,
+    level: "excellent",
+    published: false,
+    recorderIdentityId: v7(),
+  });
+  await rejectConstraint(
+    db.insert(t.scoreRecords).values({
+      id: v7(),
+      studentId: stu?.id as string,
+      academicYearId: yearId,
+      semesterId,
+      sportItemCode: "rope-skipping",
+      rawValue: 100,
+      unit: "次",
+      published: false,
+      recorderIdentityId: v7(),
+    }),
+    "23505",
+  );
 });
