@@ -87,6 +87,13 @@ export const sportTaskErrors = {
   20504: { status: 400, message: "任务不属于你任教的班级或不可见" },
 } as const;
 
+export const scoreErrors = {
+  20601: { status: 400, message: "该项目还没有评分标准，暂时无法算分" },
+  20602: { status: 409, message: "该学生本学年已录入同项目成绩" },
+  20603: { status: 400, message: "成绩不属于你任教的班级或不可见" },
+  20604: { status: 409, message: "成绩已发布，如需修改请先撤回发布" },
+} as const;
+
 export const importErrors = {
   20301: { status: 409, message: "已超过批次可撤销时间" },
   20302: { status: 409, message: "该批次已撤销或正在撤销" },
@@ -151,6 +158,7 @@ export const apiErrors = {
   ...importErrors,
   ...todoErrors,
   ...sportTaskErrors,
+  ...scoreErrors,
   ...numberErrors,
   ...dictErrors,
   12008: { status: 409, message: "账号信息已存在，请使用追加身份" },
