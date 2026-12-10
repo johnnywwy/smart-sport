@@ -2,12 +2,17 @@ import { dictItemSchema } from "@smart-sport/contracts";
 import type { IdentityContext } from "../identity-context/index.js";
 import type { DictItemRow } from "./dicts.repository.js";
 export function dictItemResponse(row: DictItemRow, actor: IdentityContext) {
-  const allowedActions: ("update" | "delete")[] = [];
+  const allowedActions: ("update" | "delete" | "restore")[] = [];
   if (!row.isSystem && actor.identityType === "company") {
-    if (actor.permissions.has("system:dict:update"))
-      allowedActions.push("update");
-    if (!row.usedAt && actor.permissions.has("system:dict:delete"))
-      allowedActions.push("delete");
+    if (row.deletedAt) {
+      if (actor.permissions.has("system:dict:delete"))
+        allowedActions.push("restore");
+    } else {
+      if (actor.permissions.has("system:dict:update"))
+        allowedActions.push("update");
+      if (!row.usedAt && actor.permissions.has("system:dict:delete"))
+        allowedActions.push("delete");
+    }
   }
   return dictItemSchema.parse({
     used: row.usedAt !== null,
@@ -22,5 +27,6 @@ export function dictItemResponse(row: DictItemRow, actor: IdentityContext) {
     enabled: row.enabled,
     isSystem: row.isSystem,
     version: row.version,
+    deletedAt: row.deletedAt?.toISOString() ?? null,
   });
 }

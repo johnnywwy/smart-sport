@@ -3,6 +3,7 @@ import {
   Controller,
   Delete,
   Get,
+  HttpCode,
   Inject,
   Patch,
   Post,
@@ -22,6 +23,7 @@ import {
   dictOptionsSchema,
   dictTypeParamsSchema,
   dictTypesSchema,
+  restoreDictItemSchema,
   successResponseSchema,
   type UpdateDictItem,
   updateDictItemSchema,
@@ -113,6 +115,22 @@ export class DictsController {
     return this.service.update(
       params.id,
       input,
+      this.actor(),
+      this.metadata(request),
+    );
+  }
+  @Post("dict-items/:id/restore")
+  @HttpCode(200)
+  @RequirePermissions("system:dict:delete")
+  @ApiZodResponse(200, successResponseSchema(dictItemSchema), "恢复已删除选项")
+  restore(
+    @ZodRequest("params", dictItemParamsSchema) params: { id: string },
+    @ZodRequest("body", restoreDictItemSchema) input: { version: number },
+    @Req() request: IncomingMessage,
+  ) {
+    return this.service.restore(
+      params.id,
+      input.version,
       this.actor(),
       this.metadata(request),
     );

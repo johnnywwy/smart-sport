@@ -13,6 +13,7 @@ import {
   type IdentityContext,
   IdentityContextService,
 } from "../identity-context/index.js";
+import { ParamsService } from "../params/index.js";
 import { dictItemResponse } from "./dicts.mapper.js";
 import {
   type DictItemRow,
@@ -31,6 +32,7 @@ export class DictsService implements OnModuleInit {
     @Inject(DictsRepository) private readonly repository: DictsRepository,
     @Inject(IdentityContextService)
     private readonly contexts: IdentityContextService,
+    @Inject(ParamsService) private readonly params: ParamsService,
   ) {}
   onModuleInit() {
     return this.repository.initialize();
@@ -60,7 +62,13 @@ export class DictsService implements OnModuleInit {
     actor: IdentityContext,
   ) {
     this.authorize(actor, "system:dict:view");
-    const result = await this.repository.list(typeCode, input);
+    const deletedAfter = input.deleted
+      ? new Date(
+          Date.now() -
+            (await this.params.get("recycle.retention_days")) * 86400000,
+        )
+      : undefined;
+    const result = await this.repository.list(typeCode, input, deletedAfter);
     return {
       ...result,
       items: result.items.map((row) => dictItemResponse(row, actor)),
@@ -108,6 +116,22 @@ export class DictsService implements OnModuleInit {
         return dictItemResponse(saved, fresh);
       },
     );
+  }
+  async restore(
+    id: string,
+    version: number,
+    actor: IdentityContext,
+    metadata: Metadata,
+  ) {
+    return this.write(actor, "system:dict:delete", async (tx, fresh) => {
+      const row = await this.repository.lockDeletedById(tx, id.toLowerCase());
+      if (!row) throw new ApiException(90004);
+      if (row.isSystem) throw new ApiException(30010);
+      if (row.version !== version) throw new ApiException(90002);
+      const saved = await this.repository.restore(tx, row, fresh.identityId);
+      await this.audit(tx, "dict.item.restore", row, saved, fresh, metadata);
+      return dictItemResponse(saved, fresh);
+    });
   }
   async remove(
     id: string,

@@ -99,7 +99,15 @@ export class Repository<T extends ManagedTable> {
     return this.write(input, { deletedAt: sql`now()` });
   }
 
-  private async write(input: VersionedWrite, changes: Record<string, unknown>) {
+  restoreWithVersion(input: VersionedWrite) {
+    return this.write(input, { deletedAt: null }, true);
+  }
+
+  private async write(
+    input: VersionedWrite,
+    changes: Record<string, unknown>,
+    restore = false,
+  ) {
     const patch = {
       ...changes,
       updatedAt: sql`now()`,
@@ -114,7 +122,9 @@ export class Repository<T extends ManagedTable> {
           input.scope,
           eq(this.table.id, input.id),
           eq(this.table.version, input.version),
-          isNull(this.table.deletedAt),
+          restore
+            ? sql`${this.table.deletedAt} IS NOT NULL`
+            : isNull(this.table.deletedAt),
         ),
       )
       .returning()
