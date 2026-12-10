@@ -50,6 +50,7 @@ it("查询正确编码中文和特殊字符、false筛选，排序限定共享�
     keyword: "港澳%_",
     enabled: "false",
     sort: "label:desc",
+    deleted: "false",
   });
   expect(
     new URLSearchParams(
@@ -82,7 +83,11 @@ it("已有选项的值转换剔除技术和授权字段，并保留停用布尔�
   expect(values).not.toHaveProperty("value");
   expect(values).not.toHaveProperty("allowedActions");
 });
-const render = (rows: (typeof dictItemExample)[], type = dictTypesExample[2]) =>
+const render = (
+  rows: (typeof dictItemExample)[],
+  type = dictTypesExample[2],
+  query = initialDictQuery,
+) =>
   renderToStaticMarkup(
     <DictItemList
       identityId="identity"
@@ -90,13 +95,14 @@ const render = (rows: (typeof dictItemExample)[], type = dictTypesExample[2]) =>
       type={type}
       sidebar={<span>分类</span>}
       data={{ items: rows, total: rows.length, page: 1, pageSize: 20 }}
-      query={initialDictQuery}
+      query={query}
       onQueryChange={() => {}}
       actions={{
         create: () => {},
         view: () => {},
         edit: () => {},
         remove: () => {},
+        restore: () => {},
       }}
     />,
   );
@@ -115,6 +121,21 @@ it("内置行仅查看，自定义行写入口按 allowedActions 显示，不渲
   ]);
   expect(used).toContain("编辑");
   expect(used).not.toContain(">删除<");
+});
+it("回收站页签显示删除时间且仅行授权时显示恢复", () => {
+  const deletedRow: typeof customDictItem = {
+    ...customDictItem,
+    deletedAt: "2026-12-01T10:00:00.000+08:00",
+    allowedActions: ["restore"],
+  };
+  const markup = render([deletedRow], dictTypesExample[2], {
+    ...initialDictQuery,
+    deleted: true,
+  });
+  expect(markup).toContain("删除时间");
+  expect(markup).toContain("恢复");
+  expect(markup).not.toContain(">编辑<");
+  expect(markup).not.toContain(">删除<");
 });
 it("新增入口同时遵守类型可扩展及后端新增能力，只读分类支持键盘选择", () => {
   expect(render([], dictTypesExample[1])).not.toContain("新增选项");

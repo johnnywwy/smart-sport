@@ -74,6 +74,12 @@ export function DictionariesPage({ identityId }: { identityId: string }) {
           view: (row) => setDialog({ kind: "view", row }),
           edit: (row) => setDialog({ kind: "edit", row }),
           remove: (row) => setDialog({ kind: "delete", row }),
+          restore: (row) => {
+            void data.restore(row, {
+              idempotencyKey: crypto.randomUUID(),
+              signal: new AbortController().signal,
+            });
+          },
         }}
       />
       {type && dialog?.kind === "create" && (

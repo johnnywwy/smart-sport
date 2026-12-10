@@ -24,6 +24,7 @@ export function dictRequestQuery(query: TableQuery) {
       ? { enabled: query.filters.enabled }
       : {}),
     sort: `${field}:${direction}`,
+    deleted: query.deleted ? "true" : "false",
   };
 }
 export function dictQueryString(query: TableQuery) {

@@ -30,6 +30,7 @@ export function DictItemList({
     view: (row: DictItem) => void;
     edit: (row: DictItem) => void;
     remove: (row: DictItem) => void;
+    restore: (row: DictItem) => void;
     create: () => void;
   };
 }) {
@@ -63,10 +64,18 @@ export function DictItemList({
             ],
           },
         ],
+        recycleBin: true,
         rowLabel: (row) => row.label,
         rowDetails: { label: "查看", onPress: actions.view },
         rowActions: [
           { action: "update", label: "编辑", onPress: actions.edit },
+          {
+            action: "restore",
+            label: "恢复",
+            confirmation:
+              "恢复后将重新出现在列表中。如存在同名选项将提示冲突。",
+            onPress: actions.restore,
+          },
           {
             action: "delete",
             label: "删除",
@@ -107,6 +116,20 @@ export function DictItemList({
               </Chip>
             ),
           },
+          ...(query.deleted
+            ? [
+                {
+                  id: "deletedAt",
+                  label: "删除时间",
+                  render: (row: DictItem) =>
+                    row.deletedAt
+                      ? new Date(row.deletedAt).toLocaleString("zh-CN", {
+                          hour12: false,
+                        })
+                      : "—",
+                },
+              ]
+            : []),
           {
             id: "enabled",
             label: "状态",
