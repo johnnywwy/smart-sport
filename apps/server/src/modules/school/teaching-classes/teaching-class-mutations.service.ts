@@ -12,6 +12,7 @@ import { v7 } from "uuid";
 import { ApiException } from "../../../api-response.js";
 import { TenantService } from "../../../infra/tenant/index.js";
 import type { IdentityContext } from "../../platform/identity-context/index.js";
+import { ParamsService } from "../../platform/params/index.js";
 import { SchoolDataScopeService } from "../data-scope/index.js";
 import { TeachingClassesRepository } from "./teaching-classes.repository.js";
 
@@ -25,30 +26,42 @@ export class TeachingClassMutationsService {
     @Inject(TenantService) private readonly tenants: TenantService,
     @Inject(SchoolDataScopeService)
     private readonly scopes: SchoolDataScopeService,
+    @Inject(ParamsService) private readonly params: ParamsService,
   ) {}
 
   async authorize(
-    action: "create" | "update" | "delete",
+    action: "create" | "update" | "delete" | "restore",
     schoolId: string,
     calendar: ClassCalendarQuery,
     actor: IdentityContext,
     id?: string,
   ) {
+    const permissionAction = action === "restore" ? "delete" : action;
     const scope = await this.scopes.resolve(
       actor.identityId,
-      `school:teaching-class:${action}`,
+      `school:teaching-class:${permissionAction}`,
       schoolId,
       calendar,
     );
     const school = await this.tenants.forSchool(scope.schoolId);
     if (id) {
+      const deletedAfter =
+        action === "restore" ? await this.deletedBoundary() : undefined;
       const target = await this.repository.findScoped(
         school,
         scope,
         id.toLowerCase(),
+        deletedAfter,
       );
       if (!target) throw new ApiException(90004);
     }
+  }
+
+  /** 回收站保留期截止；恢复接口直调过期行按不存在处理。 */
+  private async deletedBoundary() {
+    return new Date(
+      Date.now() - (await this.params.get("recycle.retention_days")) * 86400000,
+    );
   }
 
   create(
@@ -238,6 +251,66 @@ export class TeachingClassMutationsService {
       return teachingClassMutationResultSchema.parse({
         id: deleted.id,
         version: deleted.version,
+      });
+    });
+  }
+
+  restore(
+    schoolId: string,
+    id: string,
+    calendar: ClassCalendarQuery,
+    input: DeleteTeachingClass,
+    actor: IdentityContext,
+    metadata: Metadata,
+  ) {
+    const targetId = id.toLowerCase();
+    return this.withTransaction(schoolId, async (tx, datasourceKey) => {
+      await this.repository.lockFor(datasourceKey, tx, schoolId);
+      const scope = await this.scopes.resolve(
+        actor.identityId,
+        "school:teaching-class:delete",
+        schoolId,
+        calendar,
+      );
+      const school = await this.tenants.forSchoolTransaction(
+        tx,
+        scope.schoolId,
+      );
+      const deletedAfter = await this.deletedBoundary();
+      const target = await this.repository.lockTarget(
+        tx,
+        school,
+        scope,
+        targetId,
+        deletedAfter,
+      );
+      if (!target) throw new ApiException(90004);
+      if (target.version !== input.version) throw new ApiException(90002);
+      const restored = await this.repository.restore(
+        tx,
+        school,
+        scope,
+        targetId,
+        input.version,
+        actor.userId,
+        deletedAfter,
+      );
+      if (!restored) throw new ApiException(90002);
+      await this.auditWrite(tx, datasourceKey, school, {
+        orgId: scope.schoolId,
+        schoolId: scope.schoolId,
+        userId: actor.userId,
+        identityId: actor.identityId,
+        action: "teaching-class.restore",
+        targetType: "teaching_class",
+        targetId: restored.id,
+        changes: { name: target.name },
+        ...metadata,
+        createdAt: new Date(),
+      });
+      return teachingClassMutationResultSchema.parse({
+        id: restored.id,
+        version: restored.version,
       });
     });
   }

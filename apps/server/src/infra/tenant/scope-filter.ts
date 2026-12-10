@@ -160,9 +160,32 @@ export function teachingClassScopeFilter(
   school: SchoolDatabase,
   scope: SchoolRowScope,
 ): SQL {
+  return teachingClassScopeWhere(school, scope, null) as SQL;
+}
+
+/** 已删教学班按同一范围口径，只把删除状态换成保留期内已删。 */
+export function deletedTeachingClassScopeFilter(
+  school: SchoolDatabase,
+  scope: SchoolRowScope,
+  deletedAfter: Date,
+): SQL {
+  return teachingClassScopeWhere(school, scope, deletedAfter) as SQL;
+}
+
+function teachingClassScopeWhere(
+  school: SchoolDatabase,
+  scope: SchoolRowScope,
+  deletedAfter: Date | null,
+): SQL {
   const { db, t } = school;
+  const deletedState = deletedAfter
+    ? and(
+        isNotNull(t.teachingClasses.deletedAt),
+        gt(t.teachingClasses.deletedAt, deletedAfter),
+      )
+    : isNull(t.teachingClasses.deletedAt);
   const boundary = and(
-    isNull(t.teachingClasses.deletedAt),
+    deletedState,
     eq(t.teachingClasses.academicYearId, scope.academicYearId),
     eq(t.teachingClasses.semesterId, scope.semesterId),
   );

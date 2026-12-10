@@ -22,6 +22,7 @@ import {
   SchoolWriteRepository,
 } from "../../../infra/tenant/school-write.repository.js";
 import {
+  deletedTeachingClassScopeFilter,
   type SchoolRowScope,
   teachingClassScopeFilter,
 } from "../../../infra/tenant/scope-filter.js";
@@ -36,6 +37,7 @@ export class TeachingClassesRepository extends SchoolWriteRepository {
     school: SchoolDatabase,
     scope: SchoolRowScope,
     ids: string[],
+    deletedAfter?: Date,
   ) {
     if (!ids.length) return new Set<string>();
     const rows = await school.db
@@ -44,13 +46,20 @@ export class TeachingClassesRepository extends SchoolWriteRepository {
       .where(
         and(
           inArray(school.t.teachingClasses.id, ids),
-          teachingClassScopeFilter(school, scope),
+          deletedAfter
+            ? deletedTeachingClassScopeFilter(school, scope, deletedAfter)
+            : teachingClassScopeFilter(school, scope),
         ),
       );
     return new Set(rows.map((row) => row.id));
   }
 
-  async findScoped(school: SchoolDatabase, scope: SchoolRowScope, id: string) {
+  async findScoped(
+    school: SchoolDatabase,
+    scope: SchoolRowScope,
+    id: string,
+    deletedAfter?: Date,
+  ) {
     return (
       await school.db
         .select({ id: school.t.teachingClasses.id })
@@ -58,7 +67,9 @@ export class TeachingClassesRepository extends SchoolWriteRepository {
         .where(
           and(
             eq(school.t.teachingClasses.id, id),
-            teachingClassScopeFilter(school, scope),
+            deletedAfter
+              ? deletedTeachingClassScopeFilter(school, scope, deletedAfter)
+              : teachingClassScopeFilter(school, scope),
           ),
         )
     )[0];
@@ -69,11 +80,14 @@ export class TeachingClassesRepository extends SchoolWriteRepository {
     scope: SchoolRowScope,
     query: TeachingClassListQuery,
     id?: string,
+    deletedAfter?: Date,
   ) {
     const { db, t } = school;
     const tc = t.teachingClasses;
     const filter = and(
-      teachingClassScopeFilter(school, scope),
+      deletedAfter
+        ? deletedTeachingClassScopeFilter(school, scope, deletedAfter)
+        : teachingClassScopeFilter(school, scope),
       id ? eq(tc.id, id) : undefined,
       query.status !== undefined ? eq(tc.status, query.status) : undefined,
       query.keyword
@@ -92,6 +106,7 @@ export class TeachingClassesRepository extends SchoolWriteRepository {
         sportItemCode: tc.sportItemCode,
         status: tc.status,
         version: tc.version,
+        deletedAt: tc.deletedAt,
       })
       .from(tc)
       .where(filter)
@@ -102,7 +117,7 @@ export class TeachingClassesRepository extends SchoolWriteRepository {
     const ids = rows.map((row) => row.id);
     const studentCounts = new Map<string, number>();
     const teacherMap = new Map<string, Array<{ id: string; name: string }>>();
-    if (ids.length) {
+    if (ids.length && !deletedAfter) {
       const countRows = await db
         .select({
           teachingClassId: t.teachingClassStudents.teachingClassId,
@@ -163,6 +178,7 @@ export class TeachingClassesRepository extends SchoolWriteRepository {
       total,
       items: rows.map((row) => ({
         ...row,
+        deletedAt: row.deletedAt ? row.deletedAt.toISOString() : null,
         studentCount: studentCounts.get(row.id) ?? 0,
         teachers: teacherMap.get(row.id) ?? [],
       })),
@@ -303,6 +319,7 @@ export class TeachingClassesRepository extends SchoolWriteRepository {
     school: SchoolDatabase,
     scope: SchoolRowScope,
     id: string,
+    deletedAfter?: Date,
   ) {
     return (
       await tx
@@ -311,10 +328,43 @@ export class TeachingClassesRepository extends SchoolWriteRepository {
         .where(
           and(
             eq(school.t.teachingClasses.id, id),
-            teachingClassScopeFilter(school, scope),
+            deletedAfter
+              ? deletedTeachingClassScopeFilter(school, scope, deletedAfter)
+              : teachingClassScopeFilter(school, scope),
           ),
         )
         .for("update")
+    )[0];
+  }
+
+  async restore(
+    tx: SchoolTransaction,
+    school: SchoolDatabase,
+    scope: SchoolRowScope,
+    id: string,
+    version: number,
+    actorId: string,
+    deletedAfter: Date,
+  ) {
+    const tc = school.t.teachingClasses;
+    const now = new Date();
+    return (
+      await tx
+        .update(tc)
+        .set({
+          deletedAt: null,
+          version: sql`${tc.version}+1`,
+          updatedAt: now,
+          updatedBy: actorId,
+        })
+        .where(
+          and(
+            eq(tc.id, id),
+            eq(tc.version, version),
+            deletedTeachingClassScopeFilter(school, scope, deletedAfter),
+          ),
+        )
+        .returning()
     )[0];
   }
 

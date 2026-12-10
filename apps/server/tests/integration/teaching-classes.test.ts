@@ -308,3 +308,116 @@ it("教学班按任课数据范围过滤，只读角色403，跨校404", async (
   );
   expect(crossSchool.status).toBe(404);
 });
+
+it("回收站列出已删教学班，恢复成功、版本冲突与重复恢复被拒，过期行不可恢复", async () => {
+  const school = await f.school({ "2": 3 });
+  const term = await f.calendar(2024);
+  const query = calendarQuery(term);
+  const admin = await f.actor(school.schoolId);
+  await f.role(admin.identityId, school.schoolId, "all", "manage");
+  const createRes = await f.request(
+    `/schools/${school.schoolId}/teaching-classes?${query}`,
+    "POST",
+    { name: `回收选修-${v7().slice(0, 8)}`, sportItemCode: "yoga" },
+    admin.token,
+    v7(),
+  );
+  expect(createRes.status).toBe(201);
+  const created = successResponseSchema(
+    teachingClassMutationResultSchema,
+  ).parse(await createRes.json()).data;
+  const deleteRes = await f.request(
+    `/schools/${school.schoolId}/teaching-classes/${created.id}?${query}`,
+    "DELETE",
+    { version: 0 },
+    admin.token,
+  );
+  expect(deleteRes.status).toBe(200);
+  const deleted = successResponseSchema(
+    teachingClassMutationResultSchema,
+  ).parse(await deleteRes.json()).data;
+  const binRes = await f.request(
+    `/schools/${school.schoolId}/teaching-classes?${query}&deleted=true`,
+    "GET",
+    undefined,
+    admin.token,
+  );
+  expect(binRes.status).toBe(200);
+  const bin = successResponseSchema(teachingClassListSchema).parse(
+    await binRes.json(),
+  ).data;
+  expect(bin.items[0]).toMatchObject({
+    id: created.id,
+    allowedActions: ["restore"],
+    deletedAt: expect.any(String),
+    version: deleted.version,
+  });
+  const conflictRes = await f.request(
+    `/schools/${school.schoolId}/teaching-classes/${created.id}/restore?${query}`,
+    "POST",
+    { version: deleted.version + 99 },
+    admin.token,
+  );
+  expect(conflictRes.status).toBe(409);
+  expect(await conflictRes.json()).toMatchObject({ code: 90002 });
+  const restoreRes = await f.request(
+    `/schools/${school.schoolId}/teaching-classes/${created.id}/restore?${query}`,
+    "POST",
+    { version: deleted.version },
+    admin.token,
+  );
+  expect(restoreRes.status).toBe(200);
+  const restored = successResponseSchema(
+    teachingClassMutationResultSchema,
+  ).parse(await restoreRes.json()).data;
+  expect(restored.version).toBe(deleted.version + 1);
+  const againRes = await f.request(
+    `/schools/${school.schoolId}/teaching-classes/${created.id}/restore?${query}`,
+    "POST",
+    { version: restored.version },
+    admin.token,
+  );
+  expect(againRes.status).toBe(404);
+  expect(await againRes.json()).toMatchObject({ code: 90004 });
+  const audits = (
+    await f.pool.query(
+      "SELECT action FROM public.audit_logs WHERE target_id=$1 ORDER BY created_at",
+      [created.id],
+    )
+  ).rows.map((row: { action: string }) => row.action);
+  expect(audits).toContain("teaching-class.restore");
+  // 超过保留期：列表不展示，直调恢复按不存在处理。
+  const del2 = await f.request(
+    `/schools/${school.schoolId}/teaching-classes/${created.id}?${query}`,
+    "DELETE",
+    { version: restored.version },
+    admin.token,
+  );
+  expect(del2.status).toBe(200);
+  const deleted2 = successResponseSchema(
+    teachingClassMutationResultSchema,
+  ).parse(await del2.json()).data;
+  await f.pool.query(
+    `UPDATE school_${school.schoolId.toLowerCase().replaceAll("-", "")}.teaching_classes SET deleted_at = now() - interval '400 days' WHERE id = $1`,
+    [created.id],
+  );
+  const staleBin = await f.request(
+    `/schools/${school.schoolId}/teaching-classes?${query}&deleted=true`,
+    "GET",
+    undefined,
+    admin.token,
+  );
+  expect(staleBin.status).toBe(200);
+  expect(
+    successResponseSchema(teachingClassListSchema).parse(await staleBin.json())
+      .data.total,
+  ).toBe(0);
+  const staleRestore = await f.request(
+    `/schools/${school.schoolId}/teaching-classes/${created.id}/restore?${query}`,
+    "POST",
+    { version: deleted2.version },
+    admin.token,
+  );
+  expect(staleRestore.status).toBe(404);
+  expect(await staleRestore.json()).toMatchObject({ code: 90004 });
+});
