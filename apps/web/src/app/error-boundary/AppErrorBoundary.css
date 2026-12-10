@@ -1,0 +1,28 @@
+.app-error-boundary {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+}
+.app-error-boundary-card {
+  width: min(440px, 100%);
+  padding: 28px;
+  display: grid;
+  gap: 14px;
+}
+.app-error-boundary-card h1 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+}
+.app-error-boundary-card p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.7;
+}
+.app-error-boundary-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}

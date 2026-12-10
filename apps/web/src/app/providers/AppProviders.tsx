@@ -1,7 +1,8 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { BrowserRouter } from "react-router";
 import { ApiError, SessionChangedError } from "../../shared/api/api-error";
+import { installGlobalErrorListeners } from "../../shared/error-reporting/install-global-error-listeners";
 import { useTheme } from "../../shared/hooks/use-theme";
 import { ApiEffects } from "./ApiEffects";
 import { SessionBootstrap } from "./session-bootstrap/SessionBootstrap";
@@ -24,6 +25,7 @@ export function AppProviders({ children }: AppProvidersProps) {
       }),
   );
   useTheme();
+  useEffect(() => installGlobalErrorListeners(), []);
   return (
     <QueryClientProvider client={queryClient}>
       <BrowserRouter>
