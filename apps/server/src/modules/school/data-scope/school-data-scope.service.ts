@@ -83,6 +83,34 @@ export class SchoolDataScopeService {
     throw new ServiceUnavailableException("数据范围正在变更，请重试");
   }
 
+  /**
+   * 校内成员实际可见：以目标成员身份按所选动作解析当前学年范围，
+   * 数命中行政班与学生（与列表同一过滤口径）。调用方负责成员可见性校验，
+   * 本方法只认本校目标，跨校返回 404。
+   */
+  async visibleCounts(
+    identityId: string,
+    permission: DeclaredPermissionCode,
+    schoolId: string,
+  ): Promise<{ classCount: number; studentCount: number }> {
+    if (!idSchema.safeParse(schoolId).success) throw new ApiException(90004);
+    schoolId = schoolId.toLowerCase();
+    const year = await this.repository.currentYear();
+    if (!year) return { classCount: 0, studentCount: 0 };
+    const term = await this.repository.currentSemester(year.id);
+    if (!term) return { classCount: 0, studentCount: 0 };
+    const scope = await this.resolve(identityId, permission, schoolId, {
+      academicYearId: year.id,
+      semesterId: term.id,
+    });
+    const school = await this.tenants.forSchool(schoolId);
+    const [classCount, studentCount] = await Promise.all([
+      this.repository.countClasses(school, scope),
+      this.repository.countStudents(school, scope),
+    ]);
+    return { classCount, studentCount };
+  }
+
   /** 详情或写操作的目标存在性检查；写入仍须在权限事务中重算并应用同一过滤条件。 */
   async requireRow(
     identityId: string,

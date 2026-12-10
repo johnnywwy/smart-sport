@@ -1,5 +1,18 @@
 # 地基 M1 进度记录
 
+## 2026-12-10 · T-172 校内实际可见面板补齐
+
+- 新增校内实际可见接口 `GET /identities/:id/school-visible`（需 `org:member:view`）：
+  目标须在当前组织内且为本校成员，权限码仅 school；按当前学年真实范围以目标身份
+  解析所选动作，返回命中行政班数与学生数、贡献角色与两步摘要，不编造过程明细。
+- `SchoolDataScopeService.visibleCounts` 复用 `resolve` + `countClasses/countStudents`
+  同一过滤口径；无当前学年/学期时返回 0。契约新增 `schoolIdentityVisibleSchema`。
+- 前端：校内形态的负责范围页把原“实际可见过程尚未接入”提示换成真实面板
+  （`school-visible-panel`），显示所选动作、命中班级与学生数、贡献角色与重算按钮；
+  组件目录与 CSS 独立，未用原生控件。
+- 验证：范围相关 4 个集成文件 57 项全通过；server/web 类型检查通过。
+  T-160 已于同日关门，本次一并把 T-172 标完成；S-08 整体验收仍以切片清单为准。
+
 ## 2026-12-10 · T-160 ScopePicker 代理候选与校内数量预览补齐
 
 - 后端候选：`types()` 放开代理（只 `school`）；`ScopeOptionsRepository.schoolOptions`

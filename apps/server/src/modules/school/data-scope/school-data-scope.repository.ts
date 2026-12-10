@@ -75,6 +75,32 @@ export class SchoolDataScopeRepository {
     )[0];
     return row?.value ?? 0;
   }
+  /** 当前学期（当前学年下 is_current）：校内实际可见的学生过滤口径需要学期。 */
+  async currentSemester(academicYearId: string) {
+    return (
+      await this.db
+        .select({ id: semesters.id })
+        .from(semesters)
+        .where(
+          and(
+            eq(semesters.academicYearId, academicYearId),
+            eq(semesters.isCurrent, true),
+            isNull(semesters.deletedAt),
+          ),
+        )
+        .limit(1)
+    )[0];
+  }
+  /** 按完整行范围过滤条件数命中学生（与学生列表同一口径）。 */
+  async countStudents(school: SchoolDatabase, scope: SchoolRowScope) {
+    const row = (
+      await school.db
+        .select({ value: count() })
+        .from(school.t.students)
+        .where(studentScopeFilter(school, scope))
+    )[0];
+    return row?.value ?? 0;
+  }
   async calendar(academicYearId: string, semesterId: string) {
     return (
       await this.db

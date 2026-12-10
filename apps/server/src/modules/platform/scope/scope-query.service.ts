@@ -15,6 +15,7 @@ import {
   identityVisibleSchema,
   type ScopePreviewRequest,
   type ScopeSchoolsQuery,
+  schoolIdentityVisibleSchema,
   scopePermissionSchema,
   scopePreviewSchema,
   scopeSchoolsSchema,
@@ -93,6 +94,65 @@ export class ScopeQueryService {
         permissionName: this.permissionName(query.permission),
         roles: contributing,
         items: await this.actions(target, query.permission, list.items),
+      });
+    });
+  }
+  /** 校内成员实际可见：目标须在当前组织内且为本校成员；按所选动作数命中班级与学生。 */
+  schoolVisible(
+    actor: IdentityContext,
+    id: string,
+    query: IdentityVisibleQuery,
+  ) {
+    return this.stable(actor, async (fresh) => {
+      const orgId = (query.orgId ?? fresh.orgId).toLowerCase();
+      await this.members.resolveOrganization(
+        fresh,
+        orgId,
+        false,
+        "org:member:view",
+      );
+      id = id.toLowerCase();
+      if (!(await this.repository.identity(orgId, id)))
+        throw new ApiException(90004);
+      const target = await this.contexts.load(id);
+      if (target.orgType !== "school" || target.orgId !== orgId)
+        throw new ApiException(90004);
+      if (!query.permission.startsWith("school:"))
+        throw new ApiException(12004);
+      const permission = query.permission;
+      const counts = await this.schoolScopes.visibleCounts(
+        id,
+        permission,
+        orgId,
+      );
+      const rows = await this.repository.roleRows(
+        orgId,
+        target.identityType,
+        target.roleIds,
+      );
+      const contributing = await this.contributions(rows, permission);
+      const option = target.permissions.get(permission);
+      return schoolIdentityVisibleSchema.parse({
+        identityId: id,
+        schoolId: orgId,
+        permission,
+        permissionName: this.permissionName(permission),
+        dataScope: option ?? null,
+        roles: contributing,
+        classCount: counts.classCount,
+        studentCount: counts.studentCount,
+        steps: [
+          {
+            kind: "visible",
+            name: "与角色数据范围相交后的实际可见行政班",
+            schoolCount: counts.classCount,
+          },
+          {
+            kind: "selection",
+            name: "同一范围内的班级学生",
+            schoolCount: counts.studentCount,
+          },
+        ],
       });
     });
   }

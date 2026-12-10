@@ -69,6 +69,24 @@ export const identityVisibleSchema = scopeSchoolsSchema.extend({
     }),
   ),
 });
+export const schoolIdentityVisibleSchema = z.strictObject({
+  identityId: idSchema,
+  schoolId: idSchema,
+  permission: scopePermissionSchema,
+  permissionName: z.string().min(1),
+  dataScope: dataScopeSchema.nullable(),
+  roles: z.array(
+    z.strictObject({
+      id: idSchema,
+      name: z.string().min(1),
+      dataScope: dataScopeSchema,
+    }),
+  ),
+  classCount: z.int().nonnegative(),
+  studentCount: z.int().nonnegative(),
+  steps: z.array(scopeStepSchema),
+});
+export type SchoolIdentityVisible = z.infer<typeof schoolIdentityVisibleSchema>;
 const boundary = { orgId: idSchema.optional() };
 export const scopePreviewRequestSchema = z.discriminatedUnion("mode", [
   z.strictObject({
