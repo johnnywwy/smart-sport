@@ -20,7 +20,7 @@ export const schoolApp = defineApp({
     },
     college: {
       name: "院系专业",
-      actions: ["view", "create", "update", "delete"],
+      actions: ["view", "create", "update", "delete", "import", "export"],
     },
     student: {
       name: "学生",

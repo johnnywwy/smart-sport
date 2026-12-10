@@ -14,12 +14,14 @@ const calendar = {
 };
 const studentQuery = { ...calendar, page: 1, pageSize: 100 };
 
-test("导出功能白名单固定为当前已接入的五个列表", () => {
+test("导出功能白名单固定为当前已接入的七个列表", () => {
   assert.deepEqual(exportFeatureSchema.options, [
     "student",
     "class",
     "teacher",
     "teaching-class",
+    "college",
+    "major",
     "agent-grant-overview",
   ]);
   assert.throws(() => exportOptionsQuerySchema.parse({ feature: "member" }));
