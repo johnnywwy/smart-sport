@@ -7,6 +7,7 @@ import {
   idSchema,
   paginatedSchema,
   paginationQuerySchema,
+  timestampSchema,
   versionSchema,
 } from "./common.js";
 
@@ -16,6 +17,10 @@ export const teacherParamsSchema = classSchoolParamsSchema.extend({
 export const teacherListQuerySchema = classCalendarQuerySchema.extend({
   ...paginationQuerySchema.shape,
   keyword: z.string().trim().max(100).optional(),
+  deleted: z
+    .enum(["true", "false"])
+    .transform((v) => v === "true")
+    .optional(),
 });
 export const teacherSchema = z.strictObject({
   id: idSchema,
@@ -26,7 +31,8 @@ export const teacherSchema = z.strictObject({
     .regex(/^\d{3}\*{4}\d{4}$/)
     .nullable(),
   version: versionSchema,
-  allowedActions: z.array(z.enum(["update", "delete"])),
+  deletedAt: timestampSchema.nullable().optional(),
+  allowedActions: z.array(z.enum(["update", "delete", "restore"])),
 });
 export const teacherListSchema = paginatedSchema(teacherSchema);
 export const assignmentListQuerySchema = classCalendarQuerySchema.extend({

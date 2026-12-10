@@ -46,9 +46,11 @@ export const updateTeacherSchema = z
     "请至少修改一个字段",
   );
 export const deleteTeacherSchema = z.strictObject({ version: versionSchema });
+export const restoreTeacherSchema = z.strictObject({ version: versionSchema });
 export type CreateTeacher = z.infer<typeof createTeacherSchema>;
 export type UpdateTeacher = z.infer<typeof updateTeacherSchema>;
 export type DeleteTeacher = z.infer<typeof deleteTeacherSchema>;
+export type RestoreTeacher = z.infer<typeof restoreTeacherSchema>;
 export const teacherMutationExamples = {
   create: createTeacherSchema.parse({
     account: {
