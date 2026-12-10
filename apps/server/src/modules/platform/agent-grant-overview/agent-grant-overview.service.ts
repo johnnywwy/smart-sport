@@ -11,15 +11,8 @@ import {
   agentGrantOverviewListSchema,
   agentGrantOverviewOptionsSchema,
   agentGrantOverviewSchema,
-  type ExportRequest,
-  type ExportResult,
-  exportResultSchema,
 } from "@smart-sport/contracts";
-import { v7 } from "uuid";
 import { ApiException } from "../../../api-response.js";
-import { ExportsRepository } from "../../foundation/exports/exports.repository.js";
-import { OutboxService } from "../../foundation/outbox/index.js";
-import { TasksService } from "../../foundation/tasks/index.js";
 import {
   type IdentityContext,
   IdentityContextService,
@@ -41,9 +34,6 @@ export class AgentGrantOverviewService {
     @Inject(ScopeService) private readonly scopes: ScopeService,
     @Inject(IdentityContextService)
     private readonly contexts: IdentityContextService,
-    @Inject(TasksService) private readonly tasks: TasksService,
-    @Inject(OutboxService) private readonly outbox: OutboxService,
-    @Inject(ExportsRepository) private readonly exports: ExportsRepository,
   ) {}
 
   list(actor: IdentityContext, query: AgentGrantOverviewQuery) {
@@ -69,46 +59,6 @@ export class AgentGrantOverviewService {
    * 只有 view 没有 export 时由 options 的 canExport=false 在前端隐藏入口，
    * 服务端仍逐项拒绝，不能从查看范围推断导出动作。
    */
-  async createExport(
-    actor: IdentityContext,
-    input: Extract<ExportRequest, { feature: "agent-grant-overview" }>,
-  ): Promise<ExportResult> {
-    this.platform(actor);
-    if (!actor.permissions.has("platform:grant:export"))
-      throw new ApiException(11101);
-    return this.exports.transaction(async (tx) => {
-      const task = await this.tasks.create(
-        actor,
-        { type: "export", schoolId: null },
-        tx,
-      );
-      const request = await this.exports.createRequest(tx, {
-        id: v7(),
-        taskId: task.id,
-        identityId: actor.identityId,
-        orgId: actor.orgId,
-        schoolId: null,
-        feature: "agent-grant-overview",
-        includeSensitive: false,
-        payload: input as unknown as Record<string, unknown>,
-        status: "queued",
-        rowCount: 0,
-        createdBy: actor.identityId,
-        updatedBy: actor.identityId,
-      });
-      await this.outbox.append(
-        tx,
-        {
-          topic: "export.create.requested",
-          schoolId: null,
-          payload: { recordId: request.id, version: request.version },
-        },
-        actor.identityId,
-      );
-      return exportResultSchema.parse({ task });
-    });
-  }
-
   /**
    * worker 取数入口：按导出请求时的身份重新加载快照并复核 view 范围，
    * 支持导出请求体中的 keyword、status、agentId、schoolId 筛选。

@@ -111,6 +111,7 @@ import {
   AcademicRepository,
   AcademicService,
 } from "../../src/modules/platform/academic/index.js";
+import { AgentGrantOverviewExportController } from "../../src/modules/platform/agent-grant-overview/agent-grant-overview-export.controller.js";
 import {
   AgentGrantOverviewController,
   AgentGrantOverviewRepository,
@@ -345,6 +346,7 @@ export async function roleManagementFixture(
       SchoolAppsController,
       ...(storage
         ? [
+            AgentGrantOverviewExportController,
             FilesController,
             SchoolFilesController,
             PlatformFilesController,

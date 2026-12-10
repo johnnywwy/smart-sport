@@ -98,6 +98,7 @@ import {
   AcademicRepository,
   AcademicService,
 } from "./modules/platform/academic/index.js";
+import { AgentGrantOverviewExportController } from "./modules/platform/agent-grant-overview/agent-grant-overview-export.controller.js";
 import {
   AgentGrantOverviewController,
   AgentGrantOverviewRepository,
@@ -367,6 +368,7 @@ const databaseConfig = loadDatabaseConfig();
     HealthController,
     SubscriptionsController,
     AgentGrantOverviewController,
+    AgentGrantOverviewExportController,
     SchoolAppsController,
     AuthController,
     RegionManagementController,

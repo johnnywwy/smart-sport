@@ -28,6 +28,55 @@ export class ExportsService {
     @Inject(ExportsRepository) private readonly repository: ExportsRepository,
   ) {}
 
+  /**
+   * 平台级导出登记：与单校导出共用同一套任务与事件登记，只是学校归属为空，
+   * 且不做学校服务状态校验——平台总览没有单校服务期概念，范围由调用方
+   * 按导出人当前的 view 权限在 worker 取数时重新计算。
+   * 调用方必须已核对公司身份与 view/export 双权限，这里再次拒绝缺失动作。
+   */
+  async createPlatform(
+    actor: IdentityContext,
+    input: Extract<ExportRequest, { feature: "agent-grant-overview" }>,
+  ): Promise<ExportResult> {
+    if (
+      actor.identityType !== "company" ||
+      !actor.permissions.has("platform:grant:view") ||
+      !actor.permissions.has("platform:grant:export")
+    )
+      throw new ApiException(11101);
+    return this.repository.transaction(async (tx) => {
+      const task = await this.tasks.create(
+        actor,
+        { type: "export", schoolId: null },
+        tx,
+      );
+      const request = await this.repository.createRequest(tx, {
+        id: v7(),
+        taskId: task.id,
+        identityId: actor.identityId,
+        orgId: actor.orgId,
+        schoolId: null,
+        feature: "agent-grant-overview",
+        includeSensitive: false,
+        payload: input as unknown as Record<string, unknown>,
+        status: "queued",
+        rowCount: 0,
+        createdBy: actor.identityId,
+        updatedBy: actor.identityId,
+      });
+      await this.outbox.append(
+        tx,
+        {
+          topic: "export.create.requested",
+          schoolId: null,
+          payload: { recordId: request.id, version: request.version },
+        },
+        actor.identityId,
+      );
+      return exportResultSchema.parse({ task });
+    });
+  }
+
   /** 列表页据此显示导出入口；两个能力彼此独立，都只返回布尔值。 */
   options(actor: IdentityContext, feature: ExportFeatureCode): ExportOptions {
     const definition = exportFeatureDefinitions[feature];
