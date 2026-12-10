@@ -121,6 +121,51 @@ jobs:
       - name: 真实 PostgreSQL、Redis、MinIO 集成测试
         run: pnpm --filter @smart-sport/server test:integration
 
+  e2e:
+    name: 端到端主流程（T-180）
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      CI: "true"
+      HUSKY: "0"
+      TURBO_TELEMETRY_DISABLED: "1"
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 安装 pnpm（版本来自 packageManager）
+        uses: pnpm/action-setup@v4
+
+      - name: 安装 Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: pnpm
+
+      - name: 安装锁定依赖
+        run: pnpm install --frozen-lockfile
+
+      - name: 安装已授权的 HeroUI Pro 组件
+        env:
+          HEROUI_KEY: ${{ secrets.HEROUI_KEY }}
+        run: pnpm setup:hero
+
+      - name: 安装 Playwright Chromium
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: 隔离空库端到端主流程
+        run: pnpm test:e2e:managed
+
+      - name: 保存失败诊断（截图与报告）
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-diagnostics
+          path: |
+            test-results/
+            playwright-report/
+
   image-scan:
     name: 后端镜像漏洞扫描（高危及以上阻断）
     if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
