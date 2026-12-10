@@ -1,5 +1,17 @@
 # 地基 M1 进度记录
 
+## 2026-12-10 · T-184 新人两条命令起本地环境
+
+- 新增 `pnpm dev:all` 一站式脚本（`scripts/dev-all.sh`）：`env:init`（缺才生成）→
+  `infra:up` → 迁移 → 构建 → 区划与目录同步（区划已有则跳过）→ 常驻 server、worker 与前端，
+  Ctrl+C 一起退出，日志写 `/tmp/smart-sport-dev-*.log`。
+- README“本地运行”改为新人两条命令（`pnpm install` + `HEROUI_KEY=... pnpm dev:all`），
+  分开跑的单命令顺序保留；`DEVELOPMENT.md` 头部过期“工程预览”表述改成以 PROGRESS 为准、
+  前端走真实健康代理的现状。
+- 本地真实链路已手动验证：`env:init` 幂等（已存在不覆盖）、区划 3223 条可查、
+  server `/health/ready` 三项全通、前端 5173 返回 200；脚本复用同一套既有命令，
+  未新增依赖、未改业务代码、未触碰生产。
+
 ## 2026-12-10 · T-182 每日备份、异地同步与恢复演练
 
 - `deploy/production/backup.sh` 补齐异地同步：`BACKUP_OFFSITE_DIR` 复制到已挂载异地目录

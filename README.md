@@ -82,23 +82,29 @@ docs/         架构说明、规格、任务、进度
 
 ## 本地运行
 
-要求 Node.js 24+、pnpm 10.34.9、Docker（Compose 2.20+）。
+要求 Node.js 24+、pnpm 10.34.9、Docker（Compose 2.20+，需先启动 Docker Desktop / OrbStack）。
+
+**新人两条命令：**
 
 ```sh
-pnpm install --frozen-lockfile
-pnpm setup:hero        # 需要环境变量 HEROUI_KEY
-pnpm env:init          # 生成 .env，密码和密钥随机生成
-pnpm infra:up          # 启动 PostgreSQL、Redis、MinIO
-pnpm db:migrate
-pnpm build
-pnpm --filter @smart-sport/server start
+pnpm install --frozen-lockfile   # 已装过依赖可跳过
+HEROUI_KEY=<你的密钥> pnpm dev:all
 ```
 
-另开终端启动前端和 worker：
+`pnpm dev:all` 依次完成：生成 `.env`（缺才生成）→ 拉起 PostgreSQL / Redis / MinIO →
+迁移 → 构建 → 区划与目录同步（已导入则跳过）→ 常驻 server、worker 与前端。
+起来后打开 http://127.0.0.1:5173，后端健康检查为 http://127.0.0.1:3000/health/ready。
+`Ctrl+C` 一起停掉三个子进程，日志在 `/tmp/smart-sport-dev-*.log`。
+
+只需单个角色时也可分开跑：
 
 ```sh
+pnpm env:init        # 生成 .env（缺才生成，密码与密钥随机）
+pnpm infra:up        # 启动 PostgreSQL、Redis、MinIO
+pnpm db:migrate      # 迁移 + 目录同步 + 区划
+pnpm build
+pnpm --filter @smart-sport/server start   # 后端，另一个终端跑 pnpm dev 与 worker
 pnpm dev
-# 再开一个终端；涉及异步任务时需要 worker
 pnpm --filter @smart-sport/worker start
 ```
 
