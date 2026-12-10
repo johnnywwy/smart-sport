@@ -18,7 +18,13 @@ import {
   createStudentSchema,
   type DeleteStudent,
   deleteStudentSchema,
+  type GenerateStudentAccountsRequest,
+  generateStudentAccountsResultSchema,
+  generateStudentAccountsSchema,
+  type ResetStudentPasswordRequest,
   type RestoreStudent,
+  resetStudentPasswordResultSchema,
+  resetStudentPasswordSchema,
   restoreStudentSchema,
   type StudentListQuery,
   studentCapabilitiesSchema,
@@ -38,6 +44,7 @@ import { SchoolScoped } from "../../../core/school-scoped.js";
 import { Idempotent } from "../../../idempotency.js";
 import { ApiZodResponse, ZodRequest } from "../../../zod-route.js";
 import type { IdentityContext } from "../../platform/identity-context/index.js";
+import { StudentAccountService } from "./student-account.service.js";
 import { StudentMutationsService } from "./student-mutations.service.js";
 import { StudentWriteGuard } from "./student-write.guard.js";
 import { StudentsService } from "./students.service.js";
@@ -49,6 +56,8 @@ export class StudentsController {
     @Inject(StudentsService) private readonly service: StudentsService,
     @Inject(StudentMutationsService)
     private readonly mutations: StudentMutationsService,
+    @Inject(StudentAccountService)
+    private readonly accounts: StudentAccountService,
     @Inject(ClsService) private readonly cls: ClsService,
   ) {}
 
@@ -127,6 +136,80 @@ export class StudentsController {
       params.id,
       query,
       this.cls.get<IdentityContext>("identityContext"),
+    );
+  }
+
+  @Post("accounts/generate")
+  @HttpCode(200)
+  @RequirePermissions("school:student:reset-password")
+  @Idempotent("school.student.account.generate", (context) => {
+    const request = context.switchToHttp().getRequest<{
+      auth: { identityId: string };
+      params: { schoolId: string };
+    }>();
+    return `${request.auth.identityId}:${request.params.schoolId.toLowerCase()}`;
+  })
+  @ApiZodResponse(
+    200,
+    successResponseSchema(generateStudentAccountsResultSchema),
+    "批量生成学生登录账号",
+  )
+  generateAccounts(
+    @ZodRequest("params", classSchoolParamsSchema) params: { schoolId: string },
+    @ZodRequest("query", classCalendarQuerySchema) calendar: ClassCalendarQuery,
+    @ZodRequest("body", generateStudentAccountsSchema)
+    input: GenerateStudentAccountsRequest,
+    @Req() request: IncomingMessage,
+  ) {
+    return this.accounts.generateAccounts(
+      params.schoolId,
+      calendar,
+      input,
+      this.cls.get<IdentityContext>("identityContext"),
+      {
+        traceId: this.cls.getId(),
+        ip: request.socket.remoteAddress ?? "unknown",
+        userAgent: request.headers["user-agent"] ?? "",
+      },
+    );
+  }
+
+  @Post(":id/reset-password")
+  @HttpCode(200)
+  @RequirePermissions("school:student:reset-password")
+  @Idempotent("school.student.password.reset", (context) => {
+    const request = context.switchToHttp().getRequest<{
+      auth: { identityId: string };
+      params: { schoolId: string; id: string };
+    }>();
+    return `${request.auth.identityId}:${request.params.schoolId.toLowerCase()}:${request.params.id.toLowerCase()}`;
+  })
+  @ApiZodResponse(
+    200,
+    successResponseSchema(resetStudentPasswordResultSchema),
+    "重置学生登录密码",
+  )
+  resetPassword(
+    @ZodRequest("params", studentParamsSchema) params: {
+      schoolId: string;
+      id: string;
+    },
+    @ZodRequest("query", classCalendarQuerySchema) calendar: ClassCalendarQuery,
+    @ZodRequest("body", resetStudentPasswordSchema)
+    input: ResetStudentPasswordRequest,
+    @Req() request: IncomingMessage,
+  ) {
+    return this.accounts.resetPassword(
+      params.schoolId,
+      params.id,
+      calendar,
+      input,
+      this.cls.get<IdentityContext>("identityContext"),
+      {
+        traceId: this.cls.getId(),
+        ip: request.socket.remoteAddress ?? "unknown",
+        userAgent: request.headers["user-agent"] ?? "",
+      },
     );
   }
 

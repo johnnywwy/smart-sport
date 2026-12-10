@@ -1,0 +1,51 @@
+.student-accounts-dialog {
+  max-height: 88vh;
+}
+
+.student-accounts-header p {
+  margin: 6px 0 0;
+  color: var(--muted, #667085);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.student-accounts-body {
+  min-height: 0;
+}
+
+.student-accounts-empty {
+  margin: 0;
+  color: var(--muted, #667085);
+}
+
+.student-accounts-table-wrap {
+  max-height: 52vh;
+  overflow: auto;
+  border: 1px solid var(--border, #e4e7ec);
+  border-radius: 12px;
+}
+
+.student-accounts-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.student-accounts-table th,
+.student-accounts-table td {
+  padding: 10px 12px;
+  text-align: left;
+  border-bottom: 1px solid var(--border, #e4e7ec);
+  white-space: nowrap;
+}
+
+.student-accounts-table th {
+  position: sticky;
+  top: 0;
+  background: var(--surface-secondary, #f2f4f7);
+  font-weight: 600;
+}
+
+.student-accounts-table tbody tr:last-child td {
+  border-bottom: 0;
+}

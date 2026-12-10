@@ -7,6 +7,7 @@ import { useExportCapabilities } from "../../../../shared/hooks/export/use-expor
 import { useExportDownload } from "../../../../shared/hooks/export/use-export-download";
 import { useImportWizard } from "../../../../shared/hooks/import/use-import-wizard";
 import { useAcademicSelection } from "../../../../shared/hooks/use-academic-selection";
+import { StudentAccountsDialog } from "../components/student-accounts-dialog/StudentAccountsDialog";
 import { StudentDetailDialog } from "../components/student-detail/StudentDetailDialog";
 import { StudentForm } from "../components/student-form/StudentForm";
 import { StudentList } from "../components/student-list/StudentList";
@@ -104,6 +105,11 @@ function StudentWorkspace({
   const [target, setTarget] = useState<StudentTarget | null>(null);
   const [inspectTarget, setInspectTarget] = useState<Student | null>(null);
   const [importing, setImporting] = useState(false);
+  const [generatedAccounts, setGeneratedAccounts] = useState<{
+    accounts: import("@smart-sport/contracts").GeneratedStudentAccount[];
+    pendingCount: number;
+  } | null>(null);
+  const [resetting, setResetting] = useState(false);
   const data = useStudents(scope, query);
   const mutations = useStudentMutations(scope);
   const exportCaps = useExportCapabilities(
@@ -161,6 +167,7 @@ function StudentWorkspace({
         canCreate={data.capabilities.data?.canCreate ?? false}
         canImport={data.capabilities.data?.canImport ?? false}
         canExport={exportCaps.canExport}
+        canResetPassword={data.capabilities.data?.canResetPassword ?? false}
         classOptions={data.classes.data ?? []}
         teachingClassOptions={data.teachingClasses.data ?? []}
         onOpen={setTarget}
@@ -176,6 +183,50 @@ function StudentWorkspace({
         }}
         onImport={() => setImporting(true)}
         onExport={() => exporter.setOpen(true)}
+        onGenerateAccounts={() => {
+          void (async () => {
+            const result = await mutations.generateAccounts(
+              {},
+              {
+                idempotencyKey: crypto.randomUUID(),
+                signal: new AbortController().signal,
+              },
+            );
+            setGeneratedAccounts({
+              accounts: result.generated,
+              pendingCount: result.pendingCount,
+            });
+          })();
+        }}
+        onResetPassword={(row) => {
+          void (async () => {
+            setResetting(true);
+            try {
+              const result = await mutations.resetPassword(
+                row.id,
+                { version: row.version },
+                {
+                  idempotencyKey: crypto.randomUUID(),
+                  signal: new AbortController().signal,
+                },
+              );
+              setGeneratedAccounts({
+                accounts: [
+                  {
+                    studentId: result.studentId,
+                    studentNo: row.studentNo,
+                    name: row.name,
+                    username: result.username,
+                    initialPassword: result.initialPassword,
+                  },
+                ],
+                pendingCount: 0,
+              });
+            } finally {
+              setResetting(false);
+            }
+          })();
+        }}
         onInspect={setInspectTarget}
       />
       <ExportDialog
@@ -188,6 +239,18 @@ function StudentWorkspace({
         onOpenChange={exporter.setOpen}
         onConfirm={() => void exporter.requestExport()}
       />
+      {generatedAccounts && (
+        <StudentAccountsDialog
+          accounts={generatedAccounts.accounts}
+          pendingCount={generatedAccounts.pendingCount}
+          onClose={() => setGeneratedAccounts(null)}
+        />
+      )}
+      {resetting && (
+        <p className="students-state" role="status">
+          <Spinner size="sm" /> 正在重置学生密码…
+        </p>
+      )}
       {target && (
         <StudentForm
           scope={scope}

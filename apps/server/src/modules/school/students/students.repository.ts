@@ -27,7 +27,12 @@ import {
   type SchoolRowScope,
   studentScopeFilter,
 } from "../../../infra/tenant/scope-filter.js";
-import { dictItems } from "../../../schema/public.js";
+import {
+  dictItems,
+  identities,
+  studentLogins,
+  users,
+} from "../../../schema/public.js";
 import {
   type StudentIndexHistoryEntry,
   type StudentIndexStatus,
@@ -657,6 +662,177 @@ export class StudentsRepository extends SchoolWriteRepository {
         ),
       );
     return deleted;
+  }
+
+  /**
+   * 批量生成候选（T-207）：当前学年范围内在读学生行，含其索引与已有账号。
+   * 索引行在调用方事务内已由 lockIndexById 锁定后回填；这里只读现查。
+   */
+  async listAccountCandidates(
+    school: SchoolDatabase,
+    scope: SchoolRowScope,
+    classId?: string,
+  ) {
+    const s = school.t.students;
+    const effectiveClassId = sql<string>`COALESCE(${school.t.studentEnrollments.classId}, ${s.classId})`;
+    const rows = await school.db
+      .select({
+        id: s.id,
+        studentNo: s.studentNo,
+        name: s.name,
+        status: s.status,
+        studentIndexId: s.studentIndexId,
+        classId: effectiveClassId,
+      })
+      .from(s)
+      .leftJoin(
+        school.t.studentEnrollments,
+        and(
+          eq(school.t.studentEnrollments.studentId, s.id),
+          eq(school.t.studentEnrollments.academicYearId, scope.academicYearId),
+          isNull(school.t.studentEnrollments.deletedAt),
+        ),
+      )
+      .where(
+        and(
+          studentScopeFilter(school, scope),
+          eq(s.status, "studying"),
+          classId ? eq(effectiveClassId, classId) : undefined,
+        ),
+      )
+      .orderBy(asc(s.studentNo), asc(s.name), asc(s.id));
+    if (!rows.length) return [];
+    const indexes = await this.sources
+      .get()
+      .db.select({
+        id: studentIndex.id,
+        userId: studentIndex.userId,
+      })
+      .from(studentIndex)
+      .where(
+        and(
+          inArray(
+            studentIndex.id,
+            rows.map((r) => r.studentIndexId),
+          ),
+          isNull(studentIndex.deletedAt),
+        ),
+      );
+    const byId = new Map(indexes.map((r) => [r.id, r.userId]));
+    return rows.map((r) => ({
+      ...r,
+      accountUserId: byId.get(r.studentIndexId) ?? null,
+    }));
+  }
+
+  /** 全校未生成账号的在读学生总数（管理端提示用，不含明文）。 */
+  async countPendingAccounts(school: SchoolDatabase, scope: SchoolRowScope) {
+    const pending = await this.listAccountCandidates(school, scope);
+    return pending.filter((r) => !r.accountUserId).length;
+  }
+
+  /** 插入学生账号（系统用户名）。冲突时返回 null，调用方按整批失败处理。 */
+  async insertStudentAccount(
+    tx: SchoolTransaction,
+    input: typeof users.$inferInsert,
+  ) {
+    return (
+      await tx.insert(users).values(input).onConflictDoNothing().returning()
+    )[0];
+  }
+
+  /** 插入学生身份；已存在时返回空，调用方按幂等成功处理。 */
+  async insertStudentIdentity(
+    tx: SchoolTransaction,
+    input: typeof identities.$inferInsert,
+  ) {
+    return (
+      await tx
+        .insert(identities)
+        .values(input)
+        .onConflictDoNothing()
+        .returning()
+    )[0];
+  }
+
+  /** 回填索引账号并递增版本。 */
+  async backfillIndexUser(
+    tx: SchoolTransaction,
+    studentIndexId: string,
+    userId: string,
+    actorId: string,
+  ) {
+    return (
+      await tx
+        .update(studentIndex)
+        .set({
+          userId,
+          version: sql`${studentIndex.version} + 1`,
+          updatedAt: new Date(),
+          updatedBy: actorId,
+        })
+        .where(
+          and(
+            eq(studentIndex.id, studentIndexId),
+            isNull(studentIndex.deletedAt),
+          ),
+        )
+        .returning()
+    )[0];
+  }
+
+  /** 锁定账号行并重置初始密码（单人重置）：强制首次改密并递增 tokenVersion 使旧会话失效。 */
+  async resetAccountPassword(
+    tx: SchoolTransaction,
+    userId: string,
+    passwordHash: string,
+    actorId: string,
+  ) {
+    return (
+      await tx
+        .update(users)
+        .set({
+          passwordHash,
+          mustChangePassword: true,
+          passwordChangedAt: null,
+          failedAttempts: 0,
+          lockedUntil: null,
+          tokenVersion: sql`${users.tokenVersion} + 1`,
+          version: sql`${users.version} + 1`,
+          updatedAt: new Date(),
+          updatedBy: actorId,
+        })
+        .where(and(eq(users.id, userId), isNull(users.deletedAt)))
+        .returning()
+    )[0];
+  }
+
+  /** 查找账号行（重置前确认用户名）。 */
+  async findAccount(tx: SchoolTransaction, userId: string) {
+    return (
+      (
+        await tx
+          .select({ id: users.id, username: users.username })
+          .from(users)
+          .where(and(eq(users.id, userId), isNull(users.deletedAt)))
+          .limit(1)
+          .for("update")
+      )[0] ?? null
+    );
+  }
+
+  /** 同步登录映射一行（无历史时新建；已有由 syncStudentLogin 体系处理，这里只建档路径用）。 */
+  async insertStudentLogin(
+    tx: SchoolTransaction,
+    input: typeof studentLogins.$inferInsert,
+  ) {
+    return (
+      await tx
+        .insert(studentLogins)
+        .values(input)
+        .onConflictDoNothing()
+        .returning()
+    )[0];
   }
 
   private formatClassName(

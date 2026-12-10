@@ -322,6 +322,7 @@ import {
   StudentIndexService,
 } from "./modules/school/student-index/index.js";
 import {
+  StudentAccountService,
   StudentMutationsService,
   StudentsController,
   StudentsRepository,
@@ -596,6 +597,7 @@ const databaseConfig = loadDatabaseConfig();
     RolloverPlanner,
     RolloverService,
     StudentMutationsService,
+    StudentAccountService,
     StudentWriteGuard,
     AuthContextService,
     { provide: AUTH_CONTEXT_LOADER, useExisting: AuthContextService },

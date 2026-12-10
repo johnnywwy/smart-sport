@@ -34,6 +34,7 @@ export const actionLabels: Record<Action, string> = {
   export: "导出",
   approve: "审核",
   sensitive: "查看敏感信息",
+  "reset-password": "重置密码",
 };
 
 export function declaredActions(

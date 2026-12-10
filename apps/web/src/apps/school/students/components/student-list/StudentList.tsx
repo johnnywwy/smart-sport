@@ -13,24 +13,30 @@ export function StudentList({
   canCreate,
   canImport,
   canExport,
+  canResetPassword,
   classOptions,
   teachingClassOptions,
   onOpen,
   onRestore,
   onImport,
   onExport,
+  onGenerateAccounts,
+  onResetPassword,
   onInspect,
   ...table
 }: Omit<DataTableProps<Student>, "config"> & {
   canCreate: boolean;
   canImport: boolean;
   canExport: boolean;
+  canResetPassword: boolean;
   classOptions: readonly StudentFilterOption[];
   teachingClassOptions: readonly StudentFilterOption[];
   onOpen: (target: StudentTarget) => void;
   onRestore?: (id: string, version: number) => void;
   onImport: () => void;
   onExport: () => void;
+  onGenerateAccounts: () => void;
+  onResetPassword: (row: Student) => void;
   onInspect: (row: Student) => void;
 }) {
   return (
@@ -47,6 +53,9 @@ export function StudentList({
             ...(canCreate ? ["school:student:create" as const] : []),
             ...(canImport ? ["school:student:import" as const] : []),
             ...(canExport ? ["school:student:export" as const] : []),
+            ...(canResetPassword
+              ? ["school:student:reset-password" as const]
+              : []),
           ],
           filters: [
             {
@@ -96,6 +105,16 @@ export function StudentList({
                     label: "导出",
                     permission: "school:student:export" as const,
                     onPress: onExport,
+                  },
+                ]
+              : []),
+            ...(canResetPassword
+              ? [
+                  {
+                    id: "secondary" as const,
+                    label: "生成登录账号",
+                    permission: "school:student:reset-password" as const,
+                    onPress: onGenerateAccounts,
                   },
                 ]
               : []),
@@ -174,6 +193,17 @@ export function StudentList({
                 "恢复后将重新出现在列表中。如存在同学号或同证件的在读学生将提示冲突。",
               onPress: (row) => onRestore?.(row.id, row.version),
             },
+            ...(canResetPassword
+              ? [
+                  {
+                    action: "reset-password",
+                    label: "重置密码",
+                    confirmation:
+                      "重置后旧密码立即失效，学生首次登录必须修改新密码。确定重置吗？",
+                    onPress: (row: Student) => onResetPassword(row),
+                  },
+                ]
+              : []),
             {
               action: "update",
               label: "编辑",

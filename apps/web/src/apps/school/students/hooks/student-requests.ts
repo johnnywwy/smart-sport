@@ -7,7 +7,13 @@ import {
   type DeleteStudent,
   deleteStudentSchema,
   type ExportRequest,
+  type GenerateStudentAccountsRequest,
+  generateStudentAccountsResultSchema,
+  generateStudentAccountsSchema,
+  type ResetStudentPasswordRequest,
   type RestoreStudent,
+  resetStudentPasswordResultSchema,
+  resetStudentPasswordSchema,
   restoreStudentSchema,
   type StudentCheckInput,
   studentCapabilitiesSchema,
@@ -290,6 +296,43 @@ export function restoreStudent(
     {
       method: "POST",
       body: restoreStudentSchema.parse(input),
+      idempotencyKey: context.idempotencyKey,
+      signal: context.signal,
+    },
+  );
+}
+
+export function generateStudentAccounts(
+  scope: StudentScope,
+  input: GenerateStudentAccountsRequest,
+  context: FormSubmissionContext,
+) {
+  const calendar = classCalendarQuerySchema.parse(scope.period);
+  return apiClient.request(
+    `${basePath(scope)}/accounts/generate?${queryString(calendar)}`,
+    generateStudentAccountsResultSchema,
+    {
+      method: "POST",
+      body: generateStudentAccountsSchema.parse(input),
+      idempotencyKey: context.idempotencyKey,
+      signal: context.signal,
+    },
+  );
+}
+
+export function resetStudentPassword(
+  scope: StudentScope,
+  id: string,
+  input: ResetStudentPasswordRequest,
+  context: FormSubmissionContext,
+) {
+  const calendar = classCalendarQuerySchema.parse(scope.period);
+  return apiClient.request(
+    `${basePath(scope, id)}/reset-password?${queryString(calendar)}`,
+    resetStudentPasswordResultSchema,
+    {
+      method: "POST",
+      body: resetStudentPasswordSchema.parse(input),
       idempotencyKey: context.idempotencyKey,
       signal: context.signal,
     },

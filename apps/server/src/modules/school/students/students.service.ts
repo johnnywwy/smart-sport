@@ -99,11 +99,30 @@ export class StudentsService {
           )
             throw error;
         }
+        let canResetPassword = false;
+        if (this.repository.isLocal(school)) {
+          try {
+            await this.scopes.resolve(
+              actor.identityId,
+              "school:student:reset-password",
+              schoolId,
+              query,
+            );
+            canResetPassword = true;
+          } catch (error) {
+            if (
+              !(error instanceof ApiException) ||
+              !deniedCapabilityCodes.includes(error.code)
+            )
+              throw error;
+          }
+        }
         const documentTypes = await this.repository.listDocumentTypes();
         return studentCapabilitiesSchema.parse({
           canCreate,
           canImport,
           canViewSensitive,
+          canResetPassword,
           documentTypes,
         });
       },

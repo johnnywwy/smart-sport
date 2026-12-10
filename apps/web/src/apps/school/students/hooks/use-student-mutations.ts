@@ -1,6 +1,8 @@
 import type {
   CreateStudent,
   DeleteStudent,
+  GenerateStudentAccountsRequest,
+  ResetStudentPasswordRequest,
   RestoreStudent,
   UpdateStudent,
 } from "@smart-sport/contracts";
@@ -10,7 +12,9 @@ import { useApiEvents } from "../../../../shared/stores/api-events";
 import {
   createStudent,
   deleteStudent,
+  generateStudentAccounts,
   refreshStudents,
+  resetStudentPassword,
   restoreStudent,
   type StudentScope,
   updateStudent,
@@ -58,6 +62,25 @@ export function useStudentMutations(scope: StudentScope) {
       mutate(
         () => deleteStudent(scope, id, input, context),
         "学生档案已删除。",
+        context,
+      ),
+    generateAccounts: (
+      input: GenerateStudentAccountsRequest,
+      context: FormSubmissionContext,
+    ) =>
+      mutate(
+        () => generateStudentAccounts(scope, input, context),
+        "学生登录账号已生成。",
+        context,
+      ),
+    resetPassword: (
+      id: string,
+      input: ResetStudentPasswordRequest,
+      context: FormSubmissionContext,
+    ) =>
+      mutate(
+        () => resetStudentPassword(scope, id, input, context),
+        "学生密码已重置。",
         context,
       ),
     restore: (

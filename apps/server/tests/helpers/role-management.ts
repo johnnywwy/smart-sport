@@ -309,6 +309,7 @@ import {
   StudentIndexService,
 } from "../../src/modules/school/student-index/index.js";
 import {
+  StudentAccountService,
   StudentMutationsService,
   StudentsController,
   StudentsRepository,
@@ -577,6 +578,7 @@ export async function roleManagementFixture(
       StudentsRepository,
       StudentsService,
       StudentMutationsService,
+      StudentAccountService,
       StudentWriteGuard,
       ...(withAuth
         ? [

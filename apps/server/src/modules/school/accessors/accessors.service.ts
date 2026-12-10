@@ -25,6 +25,7 @@ const actionNames: Record<string, string> = {
   export: "导出",
   approve: "审核",
   sensitive: "查看敏感信息",
+  "reset-password": "重置密码",
 };
 
 /** 权限码转展示名；未知动作原样回退为功能名，避免把技术码直接丢给页面猜测。 */
