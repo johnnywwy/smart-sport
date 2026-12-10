@@ -1,0 +1,23 @@
+{
+  "name": "@smart-sport/api-client",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@smart-sport/contracts": "workspace:*"
+  },
+  "devDependencies": {
+    "@smart-sport/config": "workspace:*",
+    "@types/node": "24.19.2"
+  }
+}

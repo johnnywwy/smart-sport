@@ -9,9 +9,9 @@ import {
 } from "@smart-sport/contracts";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
+import { ApiError } from "../../../../shared/api/api-error";
 import { apiClient } from "../../../../shared/api/client";
 import type { FormSubmissionContext } from "../../../../shared/components/schema-form/types";
-import { ApiError } from "../../../../shared/errors/api-error";
 import { useApiEvents } from "../../../../shared/stores/api-events";
 import type { PresetRole, TemplateImpact } from "../template-state";
 

@@ -1,1 +1,1 @@
-export { ApiError, SessionChangedError } from "../errors/api-error";
+export { ApiError, SessionChangedError } from "@smart-sport/api-client";

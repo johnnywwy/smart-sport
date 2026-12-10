@@ -9,7 +9,7 @@ import {
 const { request } = vi.hoisted(() => ({ request: vi.fn() }));
 vi.mock("../../../../shared/api/client", () => ({ apiClient: { request } }));
 
-import { ApiError } from "../../../../shared/errors/api-error";
+import { ApiError } from "../../../../shared/api/api-error";
 import { initialClassQuery } from "../class-state";
 import {
   type ClassScope,

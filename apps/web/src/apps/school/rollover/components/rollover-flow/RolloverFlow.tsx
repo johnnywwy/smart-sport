@@ -66,7 +66,9 @@ export function RolloverFlow({
       onSubmitted();
     } catch (error) {
       if (error instanceof ApiError && error.fields) {
-        const first = Object.values(error.fields)[0]?.[0];
+        const first = Object.entries(error.fields).find(
+          (entry): entry is [string, string[]] => Array.isArray(entry[1]),
+        )?.[1]?.[0];
         useApiEvents.getState().notifyError(first ?? error.message);
       }
     } finally {

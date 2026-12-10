@@ -4,12 +4,12 @@ import {
   type SaveRoleGrants,
 } from "@smart-sport/contracts";
 import { useEffect, useRef, useState } from "react";
+import { SessionChangedError } from "../../../../shared/api/api-error";
 import { createFormSubmission } from "../../../../shared/components/schema-form/form-submission";
 import type {
   FormSnapshot,
   FormSubmissionContext,
 } from "../../../../shared/components/schema-form/types";
-import { SessionChangedError } from "../../../../shared/errors/api-error";
 
 export function useRoleReset({
   version,

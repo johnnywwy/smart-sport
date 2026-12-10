@@ -13,10 +13,10 @@ import {
   updateDictItemSchema,
 } from "@smart-sport/contracts";
 import { queryOptions } from "@tanstack/react-query";
+import { ApiError } from "../../../../shared/api/api-error";
 import { apiClient } from "../../../../shared/api/client";
 import type { TableQuery } from "../../../../shared/components/data-table/types";
 import type { FormSubmissionContext } from "../../../../shared/components/schema-form/types";
-import { ApiError } from "../../../../shared/errors/api-error";
 import { dictQueryString } from "../dict-state";
 
 const queryDefaults = {

@@ -4,7 +4,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 const { request } = vi.hoisted(() => ({ request: vi.fn() }));
 vi.mock("../../../shared/api/client", () => ({ apiClient: { request } }));
 
-import { ApiError } from "../../../shared/errors/api-error";
+import { ApiError } from "../../../shared/api/api-error";
 import { initialSchoolQuery } from "../../../shared/hooks/school-navigation";
 import { schoolManagementOptions } from "./hooks/use-school-management";
 import { schoolManagementPage } from "./school-management-state";

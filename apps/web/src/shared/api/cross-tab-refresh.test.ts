@@ -1,8 +1,8 @@
+import { withRefreshLock } from "@smart-sport/api-client";
 import { livenessSchema } from "@smart-sport/contracts";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { SessionChangedError } from "./api-error";
 import { createApiClient } from "./create-api-client";
-import { withRefreshLock } from "./refresh-lock";
 
 const success = (data: unknown) =>
   Response.json({ code: 0, message: "ok", data, traceId: "refresh-test" });

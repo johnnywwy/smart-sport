@@ -1,5 +1,15 @@
 # 地基 M1 进度记录
 
+## 2026-12-11 · 前端接口客户端抽取为共享包（T-203）
+
+- 新增 `packages/api-client`（`@smart-sport/api-client`）：搬入页面无关的
+  错误类型、传输层、刷新锁、超时信号与 `createApiClient`；web 侧
+  `shared/api/*` 与 `shared/errors/api-error` 改为转发层，业务引用不变。
+- 刷新请求按 `ApiClientOptions.client` 声明端（缺省 admin），web 保持缺省；
+  H5 建客户端时传 `mobile` 即读写移动端 Cookie。
+- 验证：全仓类型 12/12、Web 97 文件 432 项（含刷新声明断言更新）、
+  依赖方向 1288 模块零违规、lint 通过。未新增页面。
+
 ## 2026-12-11 · Excel 解析库替换与 .xls 退出（T-113/T-114/T-183）
 
 - 依赖：服务端移除停更且无修复版的 `xlsx@0.18.5`（原型污染 GHSA-4r6h 与
