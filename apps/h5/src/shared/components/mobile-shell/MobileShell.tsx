@@ -7,14 +7,19 @@ import "./MobileShell.css";
 /** 按身份给标签项（spec 17 §4）：家长第二项为消息，学生与教师不同。 */
 function tabsFor(type: string | undefined, unread: number): TabBarItem[] {
   const tabs: TabBarItem[] = [{ id: "home", label: "首页" }];
-  if (type === "student") tabs.push({ id: "sports", label: "运动" });
+  if (type === "student") {
+    tabs.push({ id: "sports", label: "运动" });
+    tabs.push({ id: "grades", label: "成绩" });
+  }
   if (type === "teacher") tabs.push({ id: "classes", label: "班级" });
-  if (type === "parent")
+  if (type === "parent") {
+    tabs.push({ id: "grades", label: "成绩" });
     tabs.push({
       id: "messages",
       label: "消息",
       ...(unread > 0 ? { badge: unread } : {}),
     });
+  }
   tabs.push({ id: "profile", label: "我的" });
   return tabs;
 }
@@ -39,7 +44,10 @@ export function MobileShell({
   const activeId = useMemo(() => {
     if (pathname.startsWith("/profile")) return "profile";
     if (pathname.startsWith("/messages")) return "messages";
+    if (pathname.startsWith("/classes")) return "classes";
+    if (pathname.startsWith("/sports")) return "sports";
     if (pathname.startsWith("/grades")) return "grades";
+    if (pathname.startsWith("/student-scores")) return "grades";
     return "home";
   }, [pathname]);
   const tabs = tabsFor(identityType, unread);
@@ -47,11 +55,17 @@ export function MobileShell({
     void navigate(
       id === "home"
         ? "/"
-        : id === "messages"
-          ? "/messages"
-          : id === "profile"
-            ? "/profile"
-            : "/",
+        : id === "classes"
+          ? "/classes"
+          : id === "sports"
+            ? "/sports"
+            : id === "grades"
+              ? "/student-scores"
+              : id === "messages"
+                ? "/messages"
+                : id === "profile"
+                  ? "/profile"
+                  : "/",
       { replace: true },
     );
   };

@@ -1,0 +1,29 @@
+.class-students-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.class-students-head h2 {
+  margin: 0;
+  font-size: 16px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.class-students-state {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 10px 0 0;
+  color: var(--muted, #667085);
+  font-size: 14px;
+}
+
+.class-students-count {
+  margin: 12px 0 8px;
+  color: var(--muted, #667085);
+  font-size: 13px;
+}

@@ -16,7 +16,7 @@ export function Cell({
 }: {
   title: string;
   value?: ReactNode;
-  description?: string;
+  description?: string | undefined;
   onPress?: () => void;
   isDisabled?: boolean;
 }) {

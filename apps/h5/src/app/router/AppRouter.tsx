@@ -7,6 +7,12 @@ import { LoginPage } from "../../pages/login/LoginPage";
 import { MessagesPage } from "../../pages/messages/MessagesPage";
 import { NotFoundPage } from "../../pages/not-found/NotFoundPage";
 import { ProfilePage } from "../../pages/profile/ProfilePage";
+import {
+  StudentHomePage,
+  StudentScoresPage,
+  StudentSportsPage,
+} from "../../pages/student/StudentPages";
+import { TeacherClassesPage } from "../../pages/teacher/TeacherClassesPage";
 import { UpgradeBrowserPage } from "../../pages/upgrade-browser/UpgradeBrowserPage";
 
 export function AppRouter() {
@@ -17,6 +23,10 @@ export function AppRouter() {
       <Route path="/messages" element={<MessagesPage />} />
       <Route path="/profile" element={<ProfilePage />} />
       <Route path="/grades" element={<ParentGradesPage />} />
+      <Route path="/classes" element={<TeacherClassesPage />} />
+      <Route path="/sports" element={<StudentSportsPage />} />
+      <Route path="/student-home" element={<StudentHomePage />} />
+      <Route path="/student-scores" element={<StudentScoresPage />} />
       <Route path="/" element={<HomePage />} />
       <Route path="/upgrade-browser" element={<UpgradeBrowserPage />} />
       <Route path="/403" element={<ForbiddenPage />} />

@@ -4,6 +4,8 @@ import { MobileShell } from "../../shared/components/mobile-shell/MobileShell";
 import { useGuardianChildren } from "../../shared/hooks/mobile/use-guardian-children";
 import { useUnreadCount } from "../../shared/hooks/mobile/use-notifications";
 import { useSession } from "../../shared/stores/session";
+import { StudentHome } from "../student/components/student-home/StudentHome";
+import { TeacherClasses } from "../teacher/components/teacher-classes/TeacherClasses";
 import { BindChildForm } from "./components/bind-child-form/BindChildForm";
 import { ChildSwitcher } from "./components/child-switcher/ChildSwitcher";
 import { MyChildren } from "./components/my-children/MyChildren";
@@ -20,6 +22,29 @@ export function HomePage() {
   const query = useGuardianChildren();
   const [showBind, setShowBind] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+
+  if (identity?.type === "student") {
+    return (
+      <MobileShell title="首页" identityType="student" unread={unread}>
+        <main className="h5-home-page">
+          <StudentHome identity={identity} />
+        </main>
+      </MobileShell>
+    );
+  }
+
+  if (identity?.type === "teacher") {
+    return (
+      <MobileShell title="首页" identityType="teacher" unread={unread}>
+        <main className="h5-home-page">
+          <TeacherClasses onOpenClass={() => {}} />
+          <p className="h5-home-hint">
+            今日课程待学校接入课表后显示；点上方班级进入学生名单。
+          </p>
+        </main>
+      </MobileShell>
+    );
+  }
 
   if (identity?.type !== "parent") {
     return (
