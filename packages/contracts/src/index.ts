@@ -29,6 +29,7 @@ export * from "./imports.js";
 export * from "./member-options.js";
 export * from "./members.js";
 export * from "./menu-overrides.js";
+export * from "./mobile-auth.js";
 export * from "./modules.js";
 export * from "./navigation.js";
 export * from "./notifications.js";
