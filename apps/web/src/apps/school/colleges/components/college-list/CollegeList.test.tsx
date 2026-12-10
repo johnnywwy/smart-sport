@@ -11,6 +11,10 @@ it("左右学院专业列表使用各自真实新增能力，无权限不显示�
     query: initialSchoolQuery(),
     onQueryChange: () => {},
     onOpen: () => {},
+    canImport: false,
+    canExport: false,
+    onImport: () => {},
+    onExport: () => {},
   };
   const left = renderToStaticMarkup(
     <CollegeList

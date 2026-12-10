@@ -1,4 +1,10 @@
 import { useEffect, useState } from "react";
+import { ExportDialog } from "../../../../../shared/components/export-dialog/ExportDialog";
+import { ImportWizard } from "../../../../../shared/components/import-wizard/ImportWizard";
+import { useExportCapabilities } from "../../../../../shared/hooks/export/use-export-capability";
+import { useExportDownload } from "../../../../../shared/hooks/export/use-export-download";
+import { useImportCapability } from "../../../../../shared/hooks/import/use-import-capability";
+import { useImportWizard } from "../../../../../shared/hooks/import/use-import-wizard";
 import { initialSchoolQuery } from "../../../../../shared/hooks/school-navigation";
 import type { CollegeTarget } from "../../college-state";
 import type { CollegeScope } from "../../hooks/college-requests";
@@ -6,6 +12,25 @@ import { useMajors } from "../../hooks/use-majors";
 import { MajorList } from "../major-list/MajorList";
 import { ResourceEditor } from "../resource-editor/ResourceEditor";
 import { ResourceState } from "../resource-state/ResourceState";
+
+function MajorImportWizard({
+  schoolId,
+  onExit,
+  onChanged,
+}: {
+  schoolId: string;
+  onExit: () => void;
+  onChanged: () => void;
+}) {
+  const wizard = useImportWizard({
+    feature: "major",
+    schoolId,
+    onExit,
+    onChanged,
+  });
+  return <ImportWizard {...wizard} />;
+}
+
 export function MajorWorkspace({
   scope,
   collegeId,
@@ -14,8 +39,31 @@ export function MajorWorkspace({
   collegeId: string;
 }) {
   const [query, setQuery] = useState(initialSchoolQuery),
-    [target, setTarget] = useState<CollegeTarget | null>(null);
+    [target, setTarget] = useState<CollegeTarget | null>(null),
+    [importing, setImporting] = useState(false);
   const data = useMajors(scope, collegeId, query);
+  const canImport = useImportCapability(
+    scope.identityId,
+    scope.schoolId,
+    "major",
+  );
+  const exportCaps = useExportCapabilities(
+    scope.identityId,
+    scope.schoolId,
+    "major",
+  );
+  const exporter = useExportDownload({
+    schoolId: scope.schoolId,
+    request: () => ({
+      feature: "major",
+      query: {
+        page: query.page,
+        pageSize: query.pageSize,
+        collegeId,
+        ...(query.keyword ? { keyword: query.keyword } : {}),
+      },
+    }),
+  });
   useEffect(() => {
     if (!data.items.isSuccess) return;
     const last = Math.max(1, Math.ceil(data.items.data.total / query.pageSize));
@@ -41,6 +89,10 @@ export function MajorWorkspace({
   return (
     <>
       <MajorList
+        canImport={canImport}
+        canExport={exportCaps.canExport}
+        onImport={() => setImporting(true)}
+        onExport={() => exporter.setOpen(true)}
         scopeKey={JSON.stringify([scope, collegeId])}
         collegeName={college.name}
         data={page}
@@ -63,6 +115,26 @@ export function MajorWorkspace({
           onRetry={() => void data.capabilities.refetch()}
         />
       )}
+      {importing && (
+        <MajorImportWizard
+          schoolId={scope.schoolId}
+          onExit={() => setImporting(false)}
+          onChanged={() => {
+            void data.items.refetch();
+            void data.capabilities.refetch();
+          }}
+        />
+      )}
+      <ExportDialog
+        open={exporter.open}
+        label="专业"
+        canViewSensitive={false}
+        includeSensitive={false}
+        busy={exporter.busy}
+        onIncludeSensitiveChange={() => undefined}
+        onOpenChange={exporter.setOpen}
+        onConfirm={() => void exporter.requestExport()}
+      />
       {target && (
         <ResourceEditor
           key={JSON.stringify(target)}

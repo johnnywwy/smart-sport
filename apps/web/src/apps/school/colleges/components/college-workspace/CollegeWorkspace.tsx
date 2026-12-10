@@ -1,4 +1,10 @@
 import { useEffect, useState } from "react";
+import { ExportDialog } from "../../../../../shared/components/export-dialog/ExportDialog";
+import { ImportWizard } from "../../../../../shared/components/import-wizard/ImportWizard";
+import { useExportCapabilities } from "../../../../../shared/hooks/export/use-export-capability";
+import { useExportDownload } from "../../../../../shared/hooks/export/use-export-download";
+import { useImportCapability } from "../../../../../shared/hooks/import/use-import-capability";
+import { useImportWizard } from "../../../../../shared/hooks/import/use-import-wizard";
 import { initialSchoolQuery } from "../../../../../shared/hooks/school-navigation";
 import type { CollegeTarget } from "../../college-state";
 import type { CollegeScope } from "../../hooks/college-requests";
@@ -8,11 +14,52 @@ import { MajorWorkspace } from "../major-workspace/MajorWorkspace";
 import { ResourceEditor } from "../resource-editor/ResourceEditor";
 import { ResourceState } from "../resource-state/ResourceState";
 import "./CollegeWorkspace.css";
+
+function CollegeImportWizard({
+  schoolId,
+  onExit,
+  onChanged,
+}: {
+  schoolId: string;
+  onExit: () => void;
+  onChanged: () => void;
+}) {
+  const wizard = useImportWizard({
+    feature: "college",
+    schoolId,
+    onExit,
+    onChanged,
+  });
+  return <ImportWizard {...wizard} />;
+}
+
 export function CollegeWorkspace({ scope }: { scope: CollegeScope }) {
   const [query, setQuery] = useState(initialSchoolQuery),
     [selectedId, setSelectedId] = useState<string | null>(null),
-    [target, setTarget] = useState<CollegeTarget | null>(null);
+    [target, setTarget] = useState<CollegeTarget | null>(null),
+    [importing, setImporting] = useState(false);
   const data = useColleges(scope, query);
+  const canImport = useImportCapability(
+    scope.identityId,
+    scope.schoolId,
+    "college",
+  );
+  const exportCaps = useExportCapabilities(
+    scope.identityId,
+    scope.schoolId,
+    "college",
+  );
+  const exporter = useExportDownload({
+    schoolId: scope.schoolId,
+    request: () => ({
+      feature: "college",
+      query: {
+        page: query.page,
+        pageSize: query.pageSize,
+        ...(query.keyword ? { keyword: query.keyword } : {}),
+      },
+    }),
+  });
   useEffect(() => {
     if (!data.items.isSuccess) return;
     const last = Math.max(1, Math.ceil(data.items.data.total / query.pageSize));
@@ -34,6 +81,10 @@ export function CollegeWorkspace({ scope }: { scope: CollegeScope }) {
     <>
       <div className="college-workspace">
         <CollegeList
+          canImport={canImport}
+          canExport={exportCaps.canExport}
+          onImport={() => setImporting(true)}
+          onExport={() => exporter.setOpen(true)}
           scopeKey={JSON.stringify(scope)}
           data={page}
           query={query}
@@ -85,6 +136,26 @@ export function CollegeWorkspace({ scope }: { scope: CollegeScope }) {
           onRetry={() => void data.capabilities.refetch()}
         />
       )}
+      {importing && (
+        <CollegeImportWizard
+          schoolId={scope.schoolId}
+          onExit={() => setImporting(false)}
+          onChanged={() => {
+            void data.items.refetch();
+            void data.capabilities.refetch();
+          }}
+        />
+      )}
+      <ExportDialog
+        open={exporter.open}
+        label="学院"
+        canViewSensitive={false}
+        includeSensitive={false}
+        busy={exporter.busy}
+        onIncludeSensitiveChange={() => undefined}
+        onOpenChange={exporter.setOpen}
+        onConfirm={() => void exporter.requestExport()}
+      />
       {target && (
         <ResourceEditor
           key={JSON.stringify(target)}

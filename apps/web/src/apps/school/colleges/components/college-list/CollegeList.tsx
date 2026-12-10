@@ -7,14 +7,22 @@ import "./CollegeList.css";
 export function CollegeList({
   selectedId,
   canCreate,
+  canImport,
+  canExport,
   onSelect,
   onOpen,
+  onImport,
+  onExport,
   ...table
 }: Omit<DataTableProps<College>, "config"> & {
   selectedId: string | null;
   canCreate: boolean;
+  canImport: boolean;
+  canExport: boolean;
   onSelect: (college: College) => void;
   onOpen: (target: CollegeTarget) => void;
+  onImport: () => void;
+  onExport: () => void;
 }) {
   return (
     <div className="college-list">
@@ -25,9 +33,33 @@ export function CollegeList({
           description: "选择学院，查看所属专业",
           searchPlaceholder: "学院名称",
           searchMaxLength: 100,
-          permissions: canCreate ? ["school:college:create"] : [],
+          permissions: [
+            ...(canCreate ? ["school:college:create" as const] : []),
+            ...(canImport ? ["school:college:import" as const] : []),
+            ...(canExport ? ["school:college:export" as const] : []),
+          ],
           activeRowId: selectedId ?? undefined,
           actions: [
+            ...(canImport
+              ? [
+                  {
+                    id: "import" as const,
+                    label: "导入",
+                    permission: "school:college:import" as const,
+                    onPress: onImport,
+                  },
+                ]
+              : []),
+            ...(canExport
+              ? [
+                  {
+                    id: "export" as const,
+                    label: "导出",
+                    permission: "school:college:export" as const,
+                    onPress: onExport,
+                  },
+                ]
+              : []),
             {
               id: "create",
               label: "新增学院",

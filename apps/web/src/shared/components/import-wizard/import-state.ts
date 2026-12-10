@@ -78,6 +78,24 @@ export const importFeatureMeta: Record<ImportFeature, ImportFeatureMeta> = {
     ],
     requiresCalendar: true,
   },
+  college: {
+    key: "college",
+    title: "批量导入学院",
+    permission: "school:college:import",
+    templateColumns: ["学院名称"],
+    optionalColumns: ["排序"],
+    rules: ["学院名称在本校内不能重复，排序留空时默认为 0。"],
+    requiresCalendar: false,
+  },
+  major: {
+    key: "major",
+    title: "批量导入专业",
+    permission: "school:college:import",
+    templateColumns: ["专业名称", "所属学院"],
+    optionalColumns: [],
+    rules: ["所属学院按名称匹配本校已有学院，专业名称在学院内不能重复。"],
+    requiresCalendar: false,
+  },
 };
 
 export type ImportStep = "upload" | "preview" | "result";

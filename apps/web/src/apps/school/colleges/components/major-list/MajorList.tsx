@@ -6,12 +6,20 @@ import "./MajorList.css";
 export function MajorList({
   collegeName,
   canCreate,
+  canImport,
+  canExport,
   onOpen,
+  onImport,
+  onExport,
   ...table
 }: Omit<DataTableProps<Major>, "config"> & {
   collegeName: string;
   canCreate: boolean;
+  canImport: boolean;
+  canExport: boolean;
   onOpen: (target: CollegeTarget) => void;
+  onImport: () => void;
+  onExport: () => void;
 }) {
   return (
     <div className="major-list">
@@ -22,8 +30,32 @@ export function MajorList({
           description: collegeName,
           searchPlaceholder: "专业名称",
           searchMaxLength: 100,
-          permissions: canCreate ? ["school:college:create"] : [],
+          permissions: [
+            ...(canCreate ? ["school:college:create" as const] : []),
+            ...(canImport ? ["school:college:import" as const] : []),
+            ...(canExport ? ["school:college:export" as const] : []),
+          ],
           actions: [
+            ...(canImport
+              ? [
+                  {
+                    id: "import" as const,
+                    label: "导入",
+                    permission: "school:college:import" as const,
+                    onPress: onImport,
+                  },
+                ]
+              : []),
+            ...(canExport
+              ? [
+                  {
+                    id: "export" as const,
+                    label: "导出",
+                    permission: "school:college:export" as const,
+                    onPress: onExport,
+                  },
+                ]
+              : []),
             {
               id: "create",
               label: "新增专业",

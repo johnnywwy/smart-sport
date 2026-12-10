@@ -294,7 +294,7 @@ describe("角色模板草稿和预览", () => {
     });
     expect(grants.find((entry) => entry.feature === "college")?.grant).toEqual({
       level: "custom",
-      actions: ["view"],
+      actions: ["view", "import"],
     });
     for (const feature of ["class", "teaching-class"]) {
       expect(grants.find((entry) => entry.feature === feature)?.grant).toEqual({
