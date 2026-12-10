@@ -144,6 +144,15 @@ server 收到 SIGTERM 后停止接收新请求，处理完进行中的请求再�
 - M1：pino 结构化日志（含 traceId、identityId、schoolId）；`/health/live`、`/health/ready`。
 - P1：@nestjs/observe + OpenTelemetry 链路与指标；前端错误上报；运维面板（队列、学校库迁移状态、失败任务重试）；功能开关。
 
+运维面板（T-192，2026-12-10）：系统管理下 “平台运维” 菜单（`system:ops:view/update`，
+仅公司身份）。概览聚合队列死信数、待处理学校库数与失败任务数；死信列表跨数据源
+只回主题、学校、次数与时间，不带事件载荷；学校库迁移状态仅列 provisioning/failed。
+死信重置（`POST /api/v1/ops/queue-failures/:datasource/:id/retry`）只把终态失败事件
+放回 pending 并清零次数，仍由 outbox 调度按退避重新投递，不改载荷；
+迁移重试（`POST /api/v1/ops/tenant-migrations/:schoolId/retry`）复用单校迁移入口，
+先校验登记状态（仅 provisioning/failed）与版本，失败保留登记。两类重试均需
+`system:ops:update` 并写 `ops.*` 审计；失败任务本体仍在任务中心处理。
+
 ## 11. 验收标准
 
 - 新开发者按 README 两条命令可在本地跑起全部服务。
