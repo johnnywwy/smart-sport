@@ -28,6 +28,7 @@ import { AuditLogsPage } from "../../apps/system/audits";
 import { DictionariesPage } from "../../apps/system/dicts";
 import { MenusPage } from "../../apps/system/menus";
 import { NumberRulesPage } from "../../apps/system/numbers";
+import { OpsPage } from "../../apps/system/ops";
 import { SystemParamsPage } from "../../apps/system/params";
 import { PresetRolesPage } from "../../apps/system/preset-roles";
 import { RegionsPage } from "../../apps/system/regions";
@@ -113,6 +114,7 @@ export function WorkbenchPage() {
             : (selected?.name ?? "页面不存在")
       }
       contentPadding={
+        selected?.key === "ops" ||
         selected?.key === "preset-roles" ||
         selected?.key === "academic" ||
         selected?.key === "onboarding" ||
@@ -364,6 +366,8 @@ export function WorkbenchPage() {
           name={selected?.name ?? "学校业务"}
           permissions={schoolPermission}
         />
+      ) : selected?.key === "ops" && module.code === "platform-admin" ? (
+        <OpsPage key={identity.id} identityId={identity.id} />
       ) : selected?.key === "audits" ? (
         <AuditLogsPage
           key={`${identity.id}:${module.code}`}

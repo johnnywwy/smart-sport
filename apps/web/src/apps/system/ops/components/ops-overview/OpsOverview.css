@@ -1,0 +1,37 @@
+.ops-overview {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ops-overview-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 12px;
+}
+
+.ops-overview-card {
+  border: 1px solid var(--color-border-secondary, #e6e8eb);
+  border-radius: 12px;
+  padding: 16px;
+  background: var(--color-surface, #fff);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ops-overview-value {
+  font-size: 24px;
+  font-weight: 600;
+}
+
+.ops-overview-label {
+  font-size: 12px;
+  color: var(--color-text-tertiary, #8b909a);
+}
+
+.ops-overview-total {
+  margin: 0;
+  font-size: 12px;
+  color: var(--color-text-tertiary, #8b909a);
+}
