@@ -126,8 +126,8 @@ export class AuthController {
   @HttpCode(200)
   @ApiZodResponse(200, successResponseSchema(emptyResultSchema), "退出当前会话")
   async logout(
-    @ZodRequest("body", refreshRequestSchema)
-    input: RefreshRequest,
+    @ZodRequest("body", logoutRequestSchema)
+    input: LogoutRequest,
     @Req() request: IncomingMessage,
     @Res({ passthrough: true }) response: ServerResponse,
   ) {
