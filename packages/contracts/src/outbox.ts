@@ -4,6 +4,7 @@ import { idSchema } from "./common.js";
 export const outboxTopicSchema = z.enum([
   "school.student.created",
   "school.student.status_changed",
+  "school.student.no_changed",
   "subscription.changed",
   "onboarding.provision.requested",
   "onboarding.completed",
