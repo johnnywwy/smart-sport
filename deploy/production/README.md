@@ -36,3 +36,11 @@ docker compose --env-file .env.production -f deploy/production/compose.yaml up -
 
 注意：生产默认关闭 OpenAPI 文档（代码逻辑：仅 development 挂载），缺任一密钥时服务拒绝启动校验，
 不会静默降级。MinIO 签名下载链接的 Host 问题沿用试运行说明，公网下载需浏览器可达的 S3 入口。
+
+## 每日备份与异地（T-182）
+
+在服务器上启用生产编排后，每日备份脚本 `backup.sh` 负责 `pg_dump`、
+校验与保留 7 天；把异地存储挂载到 `BACKUP_OFFSITE_DIR` 的目录，
+或给 `BACKUP_OFFSITE_CMD` 设置同步命令（如 `rclone copy "$BACKUP_FILE" remote:bucket/`），
+定时用 systemd timer（模板与说明见 `systemd/` 目录）。恢复演练用
+`backup-restore-check.sh`，先实际恢复一遍再相信备份。

@@ -122,10 +122,20 @@ server 收到 SIGTERM 后停止接收新请求，处理完进行中的请求再�
 
 ## 9. 备份
 
-- 每日 03:00 `pg_dump` 全库，保留 7 天，存放到数据库服务器以外的存储。
-- 试运行服务器目前只有本机备份，不满足上一条；放进真实学校数据前必须先完成 T-182。
-- MinIO 里的文件（导入文件、导出结果）同样需要备份，和数据库备份放在一起。
-- 完整恢复方案与演练不在 M1。
+- 每日 03:00 `pg_dump` 全库（自定义格式），`pg_restore --list` 校验，本地保留 7 天，
+  存放到数据库服务器以外的存储（T-182）。脚本：`deploy/production/backup.sh`，
+  支持 `BACKUP_DIR` 本地目录、`BACKUP_OFFSITE_DIR` 异地已挂载目录或
+  `BACKUP_OFFSITE_CMD`·同步命令（二选一，失败即报错不静默）；
+  定时配置见 `deploy/production/systemd/`（每日 03:00）。
+- 恢复演练脚本 `deploy/production/backup-restore-check.sh`：恢复到一次性空库，
+  校验 `pg_restore` 退出码与 public 表数量/迁移条数，校验完自动清理容器。
+  2026-12-10 已在本地开发库真实跑通（备份 536K、`pg_restore --list` 737 条、
+  恢复后 public 表 56、迁移 54）。MinIO 文件（导入文件、导出结果）同样需要备份，
+  与数据库备份放在一起做版本化同步。
+- 试运行服务器目前只有本机备份，不满足上一条；放进真实学校数据前必须按
+  `deploy/production/systemd/README.md` 把异地目录真正挂好并跑一段时间的
+  `systemctl list-timers` 校验；生产编排的每日定时同理需在服务器上启用后才算满足。
+- 完整恢复方案（跨可用区容灾、MinIO 与数据库联动恢复）不在 M1。
 
 ## 10. 可观测（P1 为主）
 

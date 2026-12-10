@@ -1,0 +1,17 @@
+[Unit]
+Description=Smart Sport daily database backup
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/smart-sport
+EnvironmentFile=/opt/smart-sport/.env.production
+Environment=BACKUP_DIR=/opt/smart-sport/backups
+Environment=BACKUP_OFFSITE_DIR=/mnt/offsite/smart-sport-backups
+ExecStart=/bin/sh deploy/production/backup.sh
+Nice=10
+IOSchedulingClass=idle
+
+[Install]
+WantedBy=multi-user.target

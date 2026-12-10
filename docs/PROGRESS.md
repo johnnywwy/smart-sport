@@ -1,5 +1,19 @@
 # 地基 M1 进度记录
 
+## 2026-12-10 · T-182 每日备份、异地同步与恢复演练
+
+- `deploy/production/backup.sh` 补齐异地同步：`BACKUP_OFFSITE_DIR` 复制到已挂载异地目录
+  或 `BACKUP_OFFSITE_CMD` 执行同步命令，二选一，失败即报错不静默；仍保留 7 天清理。
+- 新增 `deploy/production/systemd/` 定时模板（每日 03:00、随机延迟 5 分钟、Persistent）
+  与启用说明，`WorkingDirectory`/`EnvironmentFile` 按服务器实际路径调整。
+- 新增恢复演练脚本 `backup-restore-check.sh`：恢复到一次性空库、校验退出码与表/迁移数、
+  校验完自动清理容器（`KEEP_CONTAINER=1` 可保留排查）。
+- 本地真实验证（开发库）：`pg_dump` 536K、`pg_restore --list` 737 条、恢复后 public 表 56、
+  迁移 54，输出“恢复校验通过”。MinIO 文件与数据库备份同目录版本化同步的口径在 spec 15 第 9 节，
+  跨可用区完整恢复方案不在 M1。
+- 真实服务器上的定时启用与异地挂载仍需在部署时配置（`systemctl list-timers` 校验），
+  脚本与演练已就绪，不在代码内写死真实路径或凭据；未新增依赖，未触碰生产服务器。
+
 ## 2026-12-10 · T-181 生产镜像与 Compose 编排
 
 - 新增 `deploy/production/`：后端多阶段镜像（server/worker 分 target，非 root，保留迁移与区划种子相对路径）、前端镜像（HeroUI 密钥走 BuildKit secret 注入，不进镜像层）、Nginx 网关（安全响应头、上传放宽、同域反代）、生产 Compose（postgres/redis/minio/migrate/server/worker/web，migrate 一次性先行：public/outbox 迁移 + 学校库增量 + 目录同步 + 区划导入）、`.env.production.example` 模板与 `backup.sh`（pg_dump 自定义格式 + `pg_restore --list` 校验，保留 7 天）。

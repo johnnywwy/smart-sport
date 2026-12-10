@@ -1,0 +1,11 @@
+[Unit]
+Description=Run Smart Sport backup daily at 03:00
+
+[Timer]
+OnCalendar=*-*-* 03:00:00
+RandomizedDelaySec=5m
+Persistent=true
+Unit=smart-sport-backup.service
+
+[Install]
+WantedBy=timers.target
