@@ -19,6 +19,10 @@ export const authErrors = {
   10006: { status: 400, message: "新密码不符合要求" },
   10007: { status: 400, message: "邮箱验证码错误或已过期" },
   10008: { status: 429, message: "验证码发送过于频繁" },
+  10010: { status: 400, message: "绑定信息不正确" },
+  10011: { status: 409, message: "该孩子已绑定满 4 位家长" },
+  10012: { status: 409, message: "你已绑定该孩子" },
+  10013: { status: 429, message: "绑定尝试过于频繁，请稍后再试" },
 } as const;
 
 export const identityErrors = {
