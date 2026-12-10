@@ -14,12 +14,13 @@ const calendar = {
 };
 const studentQuery = { ...calendar, page: 1, pageSize: 100 };
 
-test("导出功能白名单固定为当前已接入的四个列表", () => {
+test("导出功能白名单固定为当前已接入的五个列表", () => {
   assert.deepEqual(exportFeatureSchema.options, [
     "student",
     "class",
     "teacher",
     "teaching-class",
+    "agent-grant-overview",
   ]);
   assert.throws(() => exportOptionsQuerySchema.parse({ feature: "member" }));
 });
@@ -90,4 +91,25 @@ test("导出结果只返回排队任务，产物在任务终态通过任务中�
   assert.equal(parsed.task.type, "export");
   assert.equal(parsed.task.status, "queued");
   assert.throws(() => exportResultSchema.parse({ ...parsed, rowCount: 3 }));
+});
+
+test("平台授权总览导出复用总览查询且不接受敏感开关", () => {
+  const request = exportRequestSchema.parse({
+    feature: "agent-grant-overview",
+    query: { page: 1, pageSize: 100, status: "active" },
+  });
+  assert.deepEqual(request.query, { page: 1, pageSize: 100, status: "active" });
+  assert.throws(() =>
+    exportRequestSchema.parse({
+      feature: "agent-grant-overview",
+      includeSensitive: true,
+      query: { page: 1, pageSize: 100 },
+    }),
+  );
+  assert.throws(() =>
+    exportRequestSchema.parse({
+      feature: "agent-grant-overview",
+      query: { page: 1, pageSize: 100, deleted: true },
+    }),
+  );
 });

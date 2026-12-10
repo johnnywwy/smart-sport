@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { agentGrantOverviewQuerySchema } from "./agent-grant-overview.js";
 import { classWorkspaceListQuerySchema } from "./class-workspace.js";
 import { studentListQuerySchema } from "./students.js";
 import { taskSchema } from "./tasks.js";
@@ -14,6 +15,7 @@ export const exportFeatureSchema = z.enum([
   "class",
   "teacher",
   "teaching-class",
+  "agent-grant-overview",
 ]);
 export type ExportFeature = z.infer<typeof exportFeatureSchema>;
 
@@ -32,8 +34,14 @@ export type ExportOptions = z.infer<typeof exportOptionsSchema>;
 /**
  * 导出请求复用列表查询契约，`page` 被忽略、`pageSize` 只作为服务端取数块大小
  * 的提示；导出结果始终覆盖当前筛选条件下的全部可见数据。
+ * `agent-grant-overview` 是平台级只读导出：走平台接口、按相同查询条件取数，
+ * 不接受 `includeSensitive`，产物归导出身份本身。
  */
 export const exportRequestSchema = z.discriminatedUnion("feature", [
+  z.strictObject({
+    feature: z.literal("agent-grant-overview"),
+    query: agentGrantOverviewQuerySchema,
+  }),
   z.strictObject({
     feature: z.literal("student"),
     includeSensitive: z.boolean().default(false),

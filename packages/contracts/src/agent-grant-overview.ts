@@ -42,7 +42,7 @@ export const agentGrantOverviewListSchema = paginatedSchema(
 /**
  * 总览能力只回答当前身份是否具备导出动作。
  * canExport 由 platform:grant:export 单独判断，不能从查看权限推断；
- * 平台级导出任务接入前，页面不据此渲染导出入口。
+ * 导出走异步任务（POST /platform/agent-grants/exports），按当前查询条件取数。
  */
 export const agentGrantOverviewOptionsSchema = z.strictObject({
   canExport: z.boolean(),
