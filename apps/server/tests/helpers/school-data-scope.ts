@@ -49,9 +49,10 @@ export async function schoolDataScopeFixture(
       "INSERT INTO public.school_profiles(school_id,school_code,stages,stage_years,nature) VALUES($1,$2,$3,$4,'公办')",
       [id, String(++code), Object.keys(stageYears).map(Number), stageYears],
     );
-    const result = await migrator.provisionSchool(id, {
-      datasource: options.datasource,
-    });
+    const result = await migrator.provisionSchool(
+      id,
+      options.datasource ? { datasource: options.datasource } : {},
+    );
     if (result.status !== "active") throw new Error("测试学校建库失败");
     return tenants.forSchool(id);
   }

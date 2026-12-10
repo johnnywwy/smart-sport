@@ -32,12 +32,19 @@ import {
   ApiResponseInterceptor,
 } from "../../src/api-response.js";
 import { migratePublic } from "../../src/database/migrate.js";
-import { DRIZZLE } from "../../src/database/registry.js";
+import { DataSourceRegistry, DRIZZLE } from "../../src/database/registry.js";
 import { AccessTokenSigner } from "../../src/infra/auth/access-token-signer.js";
 import { PasswordHasher } from "../../src/infra/crypto/password-hasher.js";
+import {
+  NotificationsRepository,
+  NotificationsService,
+} from "../../src/modules/foundation/notifications/index.js";
+import { OutboxService } from "../../src/modules/foundation/outbox/index.js";
+import { OutboxRepository } from "../../src/modules/foundation/outbox/outbox.repository.js";
 import { AuthController } from "../../src/modules/platform/auth/auth.controller.js";
 import { AuthRepository } from "../../src/modules/platform/auth/auth.repository.js";
 import { AuthService } from "../../src/modules/platform/auth/auth.service.js";
+import { EmailCodeStore } from "../../src/modules/platform/auth/email-code.store.js";
 import { syncCatalog } from "../../src/modules/platform/catalog/catalog-sync.js";
 import {
   IdentitiesController,
@@ -108,6 +115,11 @@ beforeAll(async () => {
     imports: [ClsModule.forRoot({ global: true })],
     controllers: [AuthController, IdentitiesController, ContextProbeController],
     providers: [
+      EmailCodeStore,
+      NotificationsRepository,
+      NotificationsService,
+      OutboxRepository,
+      OutboxService,
       AuthRepository,
       ParamsRepository,
       ParamsService,
@@ -116,6 +128,13 @@ beforeAll(async () => {
       IdentitiesService,
       PasswordHasher,
       AccessTokenSigner,
+      {
+        provide: DataSourceRegistry,
+        useValue: new DataSourceRegistry({
+          DATABASE_URL: pool.options.connectionString ?? "",
+          EXTRA_DATASOURCES: {},
+        }),
+      },
       ...security.providers,
       { provide: DRIZZLE, useValue: drizzle(pool) },
       { provide: SERVER_CONFIG, useValue: security.config },

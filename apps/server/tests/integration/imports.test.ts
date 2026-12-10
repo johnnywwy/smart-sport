@@ -662,7 +662,7 @@ it("学院导入确认写入真实数据并可撤销，仍有专业时撤销跳�
     await listed.json(),
   ).data;
   expect(colleges.items.map((item) => item.name)).toContain("体育学院");
-  const collegeId = colleges.items[0].id;
+  const collegeId = colleges.items[0]!.id;
 
   // 学院下已有专业时，撤销应跳过该学院而不是误删。
   await f.request(

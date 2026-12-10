@@ -421,7 +421,8 @@ it("未开放组织和类型拒绝非空范围，但仍能安全清空原配置"
         [{ type: "school", value: actor.orgId }],
         actor.token,
       ),
-      ...(type === "agent" ? [404, 90004] : [422, 12004]),
+      type === "agent" ? 404 : 422,
+      type === "agent" ? 90004 : 12004,
     );
     if (type === "agent") {
       const opts = await f.request(

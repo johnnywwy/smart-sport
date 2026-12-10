@@ -300,7 +300,8 @@ it("当前未开放的类型拒绝非空范围，但允许安全清空；公司�
         [{ type: "school", value: target.orgId }],
         target.token,
       ),
-      ...(type === "agent" ? [404, 90004] : [422, 12004]),
+      type === "agent" ? 404 : 422,
+      type === "agent" ? 90004 : 12004,
     );
     expect(
       await data(await set(target.identityId, 0, [], target.token)),
