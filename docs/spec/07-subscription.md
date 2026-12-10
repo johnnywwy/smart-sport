@@ -95,3 +95,5 @@ suspended --学校申请--> 导出交付后归档或销毁（spec 06）
 - 审核通过与驳回都生成 `subscription_review` 待办；待办处理与专用审核接口共用同一套事务逻辑。通过时在同一事务内写服务、应用、`school_subscription_logs`（action=`request_approved`，开通仍为 `initialize`）、审计与 `subscription.changed`，随后应用与菜单立即按新状态生效；驳回只改申请状态并通知发起人。
 - 接口：`GET /subscriptions/:schoolId/requests`、`GET /subscriptions/:schoolId/requests/options`、`POST /subscriptions/:schoolId/requests`、`POST /subscriptions/:schoolId/requests/:id/approve`、`POST /subscriptions/:schoolId/requests/:id/reject`。写接口带幂等键，审核带 `version`；旧版本 90002，越校 90004，缺功能权限 11101。
 - 前端“服务与应用”页面（T-165）已接入：平台管理模块 `subscription` 菜单下展示服务列表与详情（含应用、申请审核、变更历史）；提交续约/变更申请与审核复用公共 `FormDialog`，只调用上述接口，不提供绕过审核的管理写入口。负责销售沿用在册销售身份，无销售时为空。
+
+- T-142 合同开通通过内部事务入口创建 `open` 申请并写入 `onboarding_draft_id`；向导发起人不需要 `platform:subscription:create`，但仍执行无待审、无现有服务、销售有效与基础应用规则。审核通过初始化服务后，如有关联草稿，再创建开通任务与可靠事件并转入第④步；驳回时草稿回退并保留原因。详情接口对尚无服务的学校仍返回不存在，前端应使用申请列表渲染待审核视图。
