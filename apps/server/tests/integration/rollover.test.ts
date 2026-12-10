@@ -548,6 +548,123 @@ it("毕业送对口生成待确认转入，目标校确认后建档，撤回被�
   expect(undoBody.code).toBe(20005);
 });
 
+async function completedRollover() {
+  const ctx = await setup();
+  const started = await run(ctx, {});
+  const row = successResponseSchema(rolloverSchema).parse(
+    await started.json(),
+  ).data;
+  const execution = f.app.get(RolloverExecutionService);
+  await execution.run(await reference(row.id ?? ""));
+  const done = await f.request(
+    `/schools/${ctx.school.orgId}/rollover`,
+    "GET",
+    undefined,
+    ctx.school.token,
+  );
+  const after = successResponseSchema(rolloverViewSchema).parse(
+    await done.json(),
+  ).data;
+  return {
+    ctx,
+    version: after.rollover?.version ?? 0,
+    confirmedAt: after.rollover?.confirmedAt ?? null,
+  };
+}
+
+async function undoAttempt(
+  ctx: Awaited<ReturnType<typeof setup>>,
+  version: number,
+) {
+  const undo = await f.request(
+    `/schools/${ctx.school.orgId}/rollover/undo`,
+    "POST",
+    { version },
+    ctx.school.token,
+    v7(),
+  );
+  return {
+    status: undo.status,
+    body: apiResponseSchema.parse(await undo.json()),
+  };
+}
+
+it("新学年已有导入批次时撤回返回 20005 并列明原因", async () => {
+  const { ctx, version } = await completedRollover();
+  const fileId = v7();
+  await f.pool.query(
+    `INSERT INTO public.files(id,identity_id,org_id,object_key,filename,content_type,size,sha256,school_id,purpose,expires_at)
+     VALUES($1,$2,$3,$4,'导入测试.xlsx','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',10,$5,$6,'import',$7)`,
+    [
+      fileId,
+      ctx.school.identityId,
+      ctx.school.orgId,
+      v7(),
+      "a".repeat(64),
+      ctx.school.orgId,
+      new Date(Date.now() + 24 * 60 * 60 * 1000),
+    ],
+  );
+  await f.pool.query(
+    `INSERT INTO public.import_batches(id,no,identity_id,org_id,school_id,academic_year_id,feature,file_id,status,expires_at)
+     VALUES($1,$2,$3,$4,$5,$6,'student',$7,'done',$8)`,
+    [
+      v7(),
+      v7(),
+      ctx.school.identityId,
+      ctx.school.orgId,
+      ctx.school.orgId,
+      ctx.target.academicYearId,
+      fileId,
+      new Date(Date.now() + 24 * 60 * 60 * 1000),
+    ],
+  );
+  const { status, body } = await undoAttempt(ctx, version);
+  expect(status).toBe(409);
+  expect(body.code).toBe(20005);
+  expect(body).toMatchObject({
+    data: {
+      fields: { version: expect.arrayContaining(["新学年已有导入批次"]) },
+    },
+  });
+});
+
+it("升级完成后已有被确认的转学时撤回返回 20005 并列明原因", async () => {
+  const { ctx, version } = await completedRollover();
+  const before = new Date(Date.now() - 60 * 1000);
+  const after = new Date(Date.now() + 60 * 1000);
+  const insertTransfer = async (id: string, decidedAt: Date) => {
+    await f.pool.query(
+      `INSERT INTO public.transfer_requests(id,no,id_hash,from_school_id,to_school_id,student_name,id_type,id_card_enc,gender,birthday,class_id,student_no,status,requester_identity_id,decided_by,decided_at,comment,version)
+       VALUES($1,$2,$3,$4,$5,'转学测试学生','resident_id','v1:a:b:c',1,$6,$7,'T001','approved',$8,$9,$10,NULL,0)`,
+      [
+        id,
+        v7(),
+        "a".repeat(64),
+        ctx.school.orgId,
+        v7(),
+        new Date("2012-05-10T00:00:00.000Z"),
+        ctx.promoting,
+        ctx.school.identityId,
+        ctx.school.identityId,
+        decidedAt,
+      ],
+    );
+  };
+  await insertTransfer(v7(), before);
+  await insertTransfer(v7(), after);
+  const { status, body } = await undoAttempt(ctx, version);
+  expect(status).toBe(409);
+  expect(body.code).toBe(20005);
+  expect(body).toMatchObject({
+    data: {
+      fields: {
+        version: expect.arrayContaining(["新学年已有被确认的转学"]),
+      },
+    },
+  });
+});
+
 it("送对口但未维护对口学校时执行失败并给出字段提示，不生成转入", async () => {
   const ctx = await setup();
   const started = await run(ctx, { graduation: "transfer" });
