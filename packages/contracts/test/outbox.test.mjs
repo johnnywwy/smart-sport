@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  auditOutboxEventInputSchema,
   outboxEventInputSchema,
   outboxReferenceSchema,
 } from "../dist/index.js";
@@ -60,4 +61,49 @@ test("队列引用拒绝任意数据源地址、额外载荷及非法ID", () => 
     { datasource: "default", eventId: id, payload: {} },
   ])
     assert.equal(outboxReferenceSchema.safeParse(input).success, false);
+});
+
+test("跨数据源审计事件必须带完整审计行且引用一致", () => {
+  const audit = {
+    id,
+    userId: id,
+    identityId: id,
+    orgId: id,
+    action: "teaching-class.create",
+    targetType: "teaching_class",
+    targetId: id,
+    changes: { name: [null, "初三篮球"] },
+    ip: "127.0.0.1",
+    userAgent: "test",
+    traceId: id,
+    createdAt: new Date().toISOString(),
+  };
+  const event = {
+    topic: "audit.recorded",
+    schoolId: id,
+    payload: {
+      recordId: id,
+      version: 0,
+      audit: { ...audit, schoolId: id },
+    },
+  };
+  assert.equal(auditOutboxEventInputSchema.safeParse(event).success, true);
+  assert.equal(
+    auditOutboxEventInputSchema.safeParse({
+      ...event,
+      payload: {
+        ...event.payload,
+        recordId: "0193a000-0000-7000-8000-000000000002",
+      },
+    }).success,
+    false,
+  );
+  assert.equal(
+    auditOutboxEventInputSchema.safeParse({
+      ...event,
+      schoolId: "0193a000-0000-7000-8000-000000000002",
+    }).success,
+    false,
+  );
+  assert.equal(outboxEventInputSchema.safeParse(event).success, false);
 });
