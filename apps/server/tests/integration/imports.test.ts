@@ -91,7 +91,7 @@ async function workbook() {
     {
       sheet: "学生",
       data: [
-        Object.keys(sheet[0]!),
+        Object.keys(sheet[0] ?? {}),
         ...sheet.map((row) => Object.values(row).map((c) => String(c))),
       ],
     },
@@ -146,7 +146,7 @@ async function studentWorkbookWithUnknownClass() {
     {
       sheet: "学生",
       data: [
-        Object.keys(sheet[0]!),
+        Object.keys(sheet[0] ?? {}),
         ...sheet.map((row) => Object.values(row).map((c) => String(c))),
       ],
     },
@@ -159,7 +159,7 @@ async function teachingClassWorkbook() {
     {
       sheet: "教学班",
       data: [
-        Object.keys(sheet[0]!),
+        Object.keys(sheet[0] ?? {}),
         ...sheet.map((row) => Object.values(row).map((c) => String(c))),
       ],
     },
@@ -633,7 +633,7 @@ async function collegeWorkbook() {
     {
       sheet: "学院",
       data: [
-        Object.keys(sheet[0]!),
+        Object.keys(sheet[0] ?? {}),
         ...sheet.map((row) => Object.values(row).map((c) => String(c))),
       ],
     },
@@ -649,7 +649,7 @@ async function majorWorkbook(collegeName: string) {
     {
       sheet: "专业",
       data: [
-        Object.keys(sheet[0]!),
+        Object.keys(sheet[0] ?? {}),
         ...sheet.map((row) => Object.values(row).map((c) => String(c))),
       ],
     },
