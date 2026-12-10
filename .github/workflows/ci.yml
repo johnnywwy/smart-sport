@@ -36,6 +36,9 @@ jobs:
       - name: 安装锁定依赖
         run: pnpm install --frozen-lockfile
 
+      - name: 生产依赖漏洞审计（高危及以上阻断）
+        run: pnpm audit:prod
+
       - name: 安装已授权的 HeroUI Pro 组件
         env:
           HEROUI_KEY: ${{ secrets.HEROUI_KEY }}
@@ -117,3 +120,45 @@ jobs:
 
       - name: 真实 PostgreSQL、Redis、MinIO 集成测试
         run: pnpm --filter @smart-sport/server test:integration
+
+  image-scan:
+    name: 后端镜像漏洞扫描（高危及以上阻断）
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      CI: "true"
+      HUSKY: "0"
+      TURBO_TELEMETRY_DISABLED: "1"
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 安装 pnpm（版本来自 packageManager）
+        uses: pnpm/action-setup@v4
+
+      - name: 安装 Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: pnpm
+
+      - name: 只安装后端及其依赖包
+        run: pnpm --filter '@smart-sport/server...' --filter '@smart-sport/worker...' install --frozen-lockfile
+
+      - name: 构建后端镜像（server 与 worker）
+        run: |
+          docker build -f deploy/production/Dockerfile.backend --target server --tag smart-sport-server:ci .
+          docker build -f deploy/production/Dockerfile.backend --target worker --tag smart-sport-worker:ci .
+
+      - name: 安装 Trivy
+        env:
+          TRIVY_VERSION: "0.58.2"
+        run: |
+          curl -fsSL "https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz" | tar -xzf - -C /tmp trivy
+          sudo install -m 0755 /tmp/trivy /usr/local/bin/trivy
+
+      - name: 扫描后端镜像（高危及以上阻断）
+        run: |
+          trivy image --severity HIGH,CRITICAL --exit-code 1 --ignore-unfixed smart-sport-server:ci
+          trivy image --severity HIGH,CRITICAL --exit-code 1 --ignore-unfixed smart-sport-worker:ci

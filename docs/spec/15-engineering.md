@@ -66,7 +66,7 @@ install → biome → typecheck → unit → integration（Testcontainers）→ 
 
 任何一步失败阻断合并。
 
-**当前实际（2026-11-18，`.github/workflows/ci.yml`）**：install → HeroUI Pro 安装 → 依赖声明未被改写检查 → biome 与 UI 控件检查 → 依赖方向 → typecheck → unit → build。新增独立的后端集成测试任务（Testcontainers，34 个文件），只在 PR 与 main 推送运行；隔离专项套件、漏洞扫描尚未接入。T-186 的远端运行和必需检查设置状态见 PROGRESS。
+**当前实际（2026-11-18，`.github/workflows/ci.yml`）**：install → HeroUI Pro 安装 → 依赖声明未被改写检查 → biome 与 UI 控件检查 → 依赖方向 → typecheck → unit → build。新增独立的后端集成测试任务（Testcontainers，34 个文件），只在 PR 与 main 推送运行；隔离专项套件已在本地集成测试覆盖，漏洞扫描见下方 T-183 口径。T-186 的远端运行和必需检查设置状态见 PROGRESS。
 
 **集成测试进 CI（T-186，2026-11-18 确认提前）**：
 
@@ -80,7 +80,7 @@ install → biome → typecheck → unit → integration（Testcontainers）→ 
 | 合并         | 设为必需检查，失败不能合并                                                                        |
 | 不稳定的测试 | 不配置自动重跑；偶发失败要修测试或修代码                                                          |
 
-隔离测试套件、漏洞扫描、推送镜像仍归 T-183。在 T-186 完成之前：
+推送镜像仍未接入；隔离测试套件与漏洞扫描已按 T-56/T-183 接入。在 T-186 完成之前：
 
 - 涉及数据库、权限或数据范围的提交，汇报里必须写明本地运行的集成测试命令和结果（AGENTS 第 8 节）。
 - 不能把“CI 通过”当作集成测试通过。
@@ -110,6 +110,8 @@ Docker Compose 服务：postgres、redis、minio、migrate（一次性）、serv
 server 收到 SIGTERM 后停止接收新请求，处理完进行中的请求再退出（最长 30 秒）。
 
 **生产编排（T-181，2026-12-10）**：`deploy/production/` 提供一条命令部署——`docker compose --env-file .env.production -f deploy/production/compose.yaml up -d --build`。其中 migrate 为一次性服务，依次执行 public/outbox 迁移、学校库增量迁移、目录同步与区划导入，完成后才放行 server/worker；server 与 worker 分镜像、非 root 运行；前端镜像的 HeroUI 密钥走 BuildKit secret，禁止写入镜像层或仓库；生产环境关闭 OpenAPI。每日备份脚本 `deploy/production/backup.sh` 用 pg_dump 自定义格式并校验 `pg_restore --list`，保留 7 天，异地存放由部署方把备份目录挂到异地存储后调用。
+
+**漏洞扫描（T-183，2026-12-10）**：工程检查 job 在安装锁定依赖后跑 `pnpm audit:prod`（`pnpm audit --prod --audit-level=high`），高危及以上直接阻断合并；镜像扫描 job 单独构建后端 server/worker 镜像并用 Trivy（固定版本 0.58.2）以 `--severity HIGH,CRITICAL --exit-code 1 --ignore-unfixed` 扫描，同样高危阻断。前端镜像走 BuildKit secret 单独构建，不在这个 job 里扫，发布时按同一口径扫。
 
 **试运行形态**：`deploy/host/` 是一台服务器上的试运行部署（systemd 运行 server、worker、Nginx；Redis、MinIO 用容器；PostgreSQL 用服务器共享实例）。它不替代上面的 Compose 生产编排，也不算 T-181 完成。`deploy/host/` 只放本项目需要的文件，已有的服务器运维脚本保持现状（见 REVIEW R-05），以后新增的部署文件只放本项目需要的内容。
 

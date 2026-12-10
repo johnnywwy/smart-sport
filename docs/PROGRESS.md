@@ -1,5 +1,16 @@
 # 地基 M1 进度记录
 
+## 2026-12-10 · T-183 依赖与镜像漏洞扫描接入 CI
+
+- 新增根脚本 `pnpm audit:prod`（`pnpm audit --prod --audit-level=high`）；
+  工程检查 job 在安装锁定依赖后执行，高危及以上阻断合并，不查开发依赖避免噪音淹没真问题。
+- 新增独立镜像扫描 job（仅 PR 与 main）：只构建后端 server/worker 镜像，
+  安装固定版本 Trivy 并以 HIGH/CRITICAL + `--exit-code 1 --ignore-unfixed` 扫描，
+  同样高危阻断；不装 HeroUI Pro、不进前端密钥路径，与集成测试 job 平行。
+- 本地已校验流水线 YAML 结构（ruby YAML 解析通过）；`pnpm audit` 在当前沙箱因
+  无外网（registry ENOTFOUND）未能本地跑通结论，真实结论以推送后 GitHub Actions
+  实跑为准。未新增业务依赖，未触碰生产。
+
 ## 2026-12-10 · T-184 新人两条命令起本地环境
 
 - 新增 `pnpm dev:all` 一站式脚本（`scripts/dev-all.sh`）：`env:init`（缺才生成）→
