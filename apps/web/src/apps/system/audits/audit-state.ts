@@ -30,6 +30,10 @@ export function auditQueryString(scope: AuditScope, query: TableQuery) {
       ? { organizationName: query.filters.organizationName.trim() }
       : {}),
     ...(query.filters.userId ? { userId: query.filters.userId } : {}),
+    ...(query.filters.targetType
+      ? { targetType: query.filters.targetType }
+      : {}),
+    ...(query.filters.targetId ? { targetId: query.filters.targetId } : {}),
     ...(query.filters.from
       ? { from: `${dateSchema.parse(query.filters.from)}T00:00:00+08:00` }
       : {}),

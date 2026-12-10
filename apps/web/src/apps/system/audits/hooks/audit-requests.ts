@@ -20,3 +20,19 @@ export const auditOptions = (
         { signal, notify: false },
       ),
   });
+
+/** 详情页“变更历史”页签：同一对象的全部审计记录，沿用平台/组织范围边界。 */
+export const auditTargetOptions = (
+  identityId: string,
+  scope: AuditScope,
+  targetType: string,
+  targetId: string,
+) =>
+  auditOptions(identityId, scope, {
+    page: 1,
+    pageSize: 100,
+    keyword: "",
+    filters: { targetType, targetId },
+    deleted: false,
+    sort: { column: "createdAt", direction: "ascending" },
+  });

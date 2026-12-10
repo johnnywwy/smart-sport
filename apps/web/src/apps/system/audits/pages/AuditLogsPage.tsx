@@ -67,7 +67,12 @@ export function AuditLogsPage({
         点击操作人可筛选该账号的记录。日期按北京时间查询；操作记录只读，未记录的结果显示为“已记录”。
       </p>
       {selected && !data.isError && (
-        <AuditDetails row={selected} onClose={() => setSelected(null)} />
+        <AuditDetails
+          row={selected}
+          identityId={identityId}
+          scope={scope}
+          onClose={() => setSelected(null)}
+        />
       )}
     </div>
   );

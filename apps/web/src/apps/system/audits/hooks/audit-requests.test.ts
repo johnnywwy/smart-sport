@@ -6,8 +6,10 @@ vi.mock("../../../../shared/api/client", () => ({ apiClient: { request } }));
 
 import { ApiError } from "../../../../shared/errors/api-error";
 import { initialAuditQuery } from "../audit-state";
-import { auditOptions } from "./audit-requests";
+import { auditOptions, auditTargetOptions } from "./audit-requests";
 
+const targetId = "019aa000-0000-7000-8000-000000000099";
+const client0 = new QueryClient();
 beforeEach(() => {
   request.mockReset();
 });
@@ -70,4 +72,21 @@ it("姓名和组织名称各自参与缓存键，组合条件编码进入请求"
   expect(params.get("operatorName")).toBe("李四");
   expect(params.get("organizationName")).toBe("学校%_\\");
   client.clear();
+});
+it("变更历史按对象查询：升序、当前范围隔离、携带目标编码", async () => {
+  request.mockResolvedValue({ items: [], total: 0, page: 1, pageSize: 100 });
+  await client0.fetchQuery(
+    auditTargetOptions("actor", "platform", "system_param", targetId),
+  );
+  const params = new URLSearchParams(request.mock.calls[0]?.[0].split("?")[1]);
+  expect(params.get("targetType")).toBe("system_param");
+  expect(params.get("targetId")).toBe(targetId);
+  expect(params.get("sort")).toBe("createdAt:asc");
+  expect(params.get("scope")).toBe("platform");
+  expect(
+    auditTargetOptions("actor", "platform", "system_param", targetId).queryKey,
+  ).not.toEqual(
+    auditTargetOptions("actor", "organization", "system_param", targetId)
+      .queryKey,
+  );
 });

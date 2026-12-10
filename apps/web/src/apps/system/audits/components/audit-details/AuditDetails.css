@@ -58,3 +58,9 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+.audit-details-tabs {
+  margin-top: 20px;
+}
+.audit-details-tabs [role="tabpanel"] {
+  padding-top: 16px;
+}
