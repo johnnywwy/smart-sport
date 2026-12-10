@@ -49,6 +49,11 @@ import {
   TenantService,
 } from "./infra/tenant/index.js";
 import {
+  ClientErrorsController,
+  ClientErrorsRepository,
+  ClientErrorsService,
+} from "./modules/foundation/client-errors/index.js";
+import {
   ExportsController,
   ExportsExecutionService,
   ExportsRepository,
@@ -387,6 +392,7 @@ const databaseConfig = loadDatabaseConfig();
     PlatformFilesController,
     ImportsController,
     ExportsController,
+    ClientErrorsController,
     AuditQueryController,
     MenuManagementController,
     ParamsController,
@@ -470,6 +476,8 @@ const databaseConfig = loadDatabaseConfig();
     ExportsService,
     ExportsExecutionService,
     ExportsRepository,
+    ClientErrorsRepository,
+    ClientErrorsService,
     AuditQueryRepository,
     AuditQueryService,
     AuditPartitionsRepository,

@@ -82,6 +82,11 @@ import { MemberCredentials } from "../../src/infra/crypto/member-credentials.js"
 import { PasswordHasher } from "../../src/infra/crypto/password-hasher.js";
 import { ObjectStorage } from "../../src/infra/storage/object-storage.js";
 import {
+  ClientErrorsController,
+  ClientErrorsRepository,
+  ClientErrorsService,
+} from "../../src/modules/foundation/client-errors/index.js";
+import {
   ExportsController,
   ExportsExecutionService,
   ExportsRepository,
@@ -389,6 +394,7 @@ export async function roleManagementFixture(
       FeatureTogglesController,
       AgentGrantOverviewController,
       SchoolAppsController,
+      ClientErrorsController,
       ...(storage
         ? [
             AgentGrantOverviewExportController,
@@ -476,6 +482,8 @@ export async function roleManagementFixture(
           ]
         : []),
       RolloverExecutionService,
+      ClientErrorsRepository,
+      ClientErrorsService,
       AuditQueryRepository,
       AuditQueryService,
       MenuManagementRepository,

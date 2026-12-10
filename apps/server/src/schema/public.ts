@@ -548,6 +548,7 @@ export const schoolProfiles = pgTable(
   ],
 );
 export { agentSchoolGrants } from "./agent-school-grants.js";
+export { clientErrors } from "./client-errors.js";
 export { exportRequests } from "./export-requests.js";
 export { featureToggles } from "./feature-toggles.js";
 export { files } from "./files.js";

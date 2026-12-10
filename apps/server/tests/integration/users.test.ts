@@ -119,6 +119,7 @@ describe("用户表 PostgreSQL 18.6 迁移与约束", () => {
       "0057_notifications_dedupe.sql",
       "0058_create_tenant_export_requests.sql",
       "0059_create_feature_toggles.sql",
+      "0060_create_client_errors.sql",
     ]);
     expect(await migratePublic(pool)).toEqual([]);
   });
