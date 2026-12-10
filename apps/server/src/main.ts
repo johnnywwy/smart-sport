@@ -317,6 +317,11 @@ import {
   RolloverService,
 } from "./modules/school/rollover/index.js";
 import {
+  ScoresController,
+  ScoresRepository,
+  ScoresService,
+} from "./modules/school/scores/index.js";
+import {
   SportsController,
   SportsRepository,
   SportsService,
@@ -401,6 +406,7 @@ const databaseConfig = loadDatabaseConfig();
     TeachersController,
     TeachingClassesController,
     SportsController,
+    ScoresController,
     StudentIndexController,
     TransfersController,
     PromotionTransfersController,
@@ -590,6 +596,8 @@ const databaseConfig = loadDatabaseConfig();
     TeachingClassesRepository,
     SportsRepository,
     SportsService,
+    ScoresRepository,
+    ScoresService,
     TeachingClassesService,
     TeachingClassMutationsService,
     TeachingClassWriteGuard,

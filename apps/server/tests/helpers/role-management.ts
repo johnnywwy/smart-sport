@@ -304,6 +304,11 @@ import {
   RolloverService,
 } from "../../src/modules/school/rollover/index.js";
 import {
+  ScoresController,
+  ScoresRepository,
+  ScoresService,
+} from "../../src/modules/school/scores/index.js";
+import {
   SportsController,
   SportsRepository,
   SportsService,
@@ -401,6 +406,7 @@ export async function roleManagementFixture(
       TeachersController,
       TeachingClassesController,
       SportsController,
+      ScoresController,
       TransfersController,
       PromotionTransfersController,
       RolloverAdminController,
@@ -571,6 +577,8 @@ export async function roleManagementFixture(
       TeachingClassesRepository,
       SportsRepository,
       SportsService,
+      ScoresRepository,
+      ScoresService,
       TeachingClassesService,
       TeachingClassMutationsService,
       TeachingClassWriteGuard,
