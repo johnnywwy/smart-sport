@@ -33,7 +33,7 @@
     "tenant:provision": "turbo run build --filter=@smart-sport/worker && pnpm --filter @smart-sport/worker tenant:provision",
     "tenant:backfill": "turbo run build --filter=@smart-sport/worker && pnpm --filter @smart-sport/worker tenant:backfill",
     "dev:all": "sh scripts/dev-all.sh",
-    "audit:prod": "pnpm audit --prod --audit-level=high",
+    "audit:prod": "node scripts/check-audit.mjs",
     "test:e2e": "playwright test",
     "test:e2e:managed": "E2E_MANAGED_STACK=1 playwright test"
   },
