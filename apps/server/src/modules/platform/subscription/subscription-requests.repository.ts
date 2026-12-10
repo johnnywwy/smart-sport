@@ -6,10 +6,12 @@ import type {
 import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { DRIZZLE } from "../../../database/registry.js";
+import { Repository } from "../../../database/repository.js";
 import { auditWriter } from "../../../infra/audit/audit-writer.js";
 import {
   type auditLogs,
   identities,
+  onboardingDrafts,
   organizations,
   schoolSubscriptionRequests,
   users,
@@ -19,6 +21,7 @@ import type { SubscriptionTransaction } from "./subscription.repository.js";
 export type SubscriptionRequestTransaction = SubscriptionTransaction;
 export type SubscriptionRequestRow =
   typeof schoolSubscriptionRequests.$inferSelect;
+export type OnboardingDraftRow = typeof onboardingDrafts.$inferSelect;
 
 @Injectable()
 export class SubscriptionRequestsRepository {
@@ -216,6 +219,37 @@ export class SubscriptionRequestsRepository {
         )
     )[0]?.userId;
   }
+  /** 订阅审核过渡直接按关联草稿 id 定位并更新，不跨模块引用向导仓储。 */
+  async findDraftForReview(tx: SubscriptionRequestTransaction, id: string) {
+    const rows = await tx
+      .select()
+      .from(onboardingDrafts)
+      .where(eq(onboardingDrafts.id, id))
+      .for("update");
+    return rows[0];
+  }
+  async saveDraftForReview(
+    tx: SubscriptionRequestTransaction,
+    row: OnboardingDraftRow,
+    changes: Partial<
+      Pick<
+        OnboardingDraftRow,
+        "step" | "status" | "taskId" | "provisionEventId" | "reviewError"
+      >
+    >,
+    actorId: string,
+  ) {
+    return new Repository(tx, onboardingDrafts).updateWithVersion(
+      {
+        id: row.id,
+        version: row.version,
+        actorId,
+        scope: eq(onboardingDrafts.id, row.id),
+      },
+      changes,
+    );
+  }
+
   audit(
     tx: SubscriptionRequestTransaction,
     input: typeof auditLogs.$inferInsert,

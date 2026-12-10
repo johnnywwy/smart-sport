@@ -32,7 +32,6 @@ import {
   type IdentityContext,
   IdentityContextService,
 } from "../identity-context/index.js";
-import { OnboardingRepository } from "../onboarding/onboarding.repository.js";
 import { ParamsService } from "../params/index.js";
 import { ScopeService } from "../scope/index.js";
 import { SubscriptionRepository } from "./subscription.repository.js";
@@ -70,8 +69,6 @@ export class SubscriptionRequestsService implements OnModuleInit {
     @Inject(ParamsService) private readonly params: ParamsService,
     @Inject(NotificationsService)
     private readonly notifications: NotificationsService,
-    @Inject(OnboardingRepository)
-    private readonly onboarding: OnboardingRepository,
     @Inject(TasksService) private readonly tasks: TasksService,
     @Inject(OutboxService) private readonly events: OutboxService,
   ) {}
@@ -517,10 +514,9 @@ export class SubscriptionRequestsService implements OnModuleInit {
     actor: IdentityContext,
   ) {
     if (!row.onboardingDraftId) return;
-    const draft = await this.onboarding.findByIdForReview(
+    const draft = await this.repository.findDraftForReview(
       tx,
       row.onboardingDraftId,
-      true,
     );
     if (!draft || draft.status !== "review" || draft.schoolId !== row.schoolId)
       return;
@@ -538,7 +534,7 @@ export class SubscriptionRequestsService implements OnModuleInit {
       },
       draft.createdBy,
     );
-    await this.onboarding.saveForReview(
+    await this.repository.saveDraftForReview(
       tx,
       draft,
       {
@@ -559,14 +555,13 @@ export class SubscriptionRequestsService implements OnModuleInit {
     comment: string | null,
   ) {
     if (!row.onboardingDraftId) return;
-    const draft = await this.onboarding.findByIdForReview(
+    const draft = await this.repository.findDraftForReview(
       tx,
       row.onboardingDraftId,
-      true,
     );
     if (!draft || draft.status !== "review" || draft.schoolId !== row.schoolId)
       return;
-    await this.onboarding.saveForReview(
+    await this.repository.saveDraftForReview(
       tx,
       draft,
       { status: "draft", step: 3, reviewError: comment },
