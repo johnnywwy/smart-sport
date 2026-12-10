@@ -20,6 +20,7 @@ import { ClassesPage } from "../../apps/school/classes";
 import { CollegesPage } from "../../apps/school/colleges";
 import { SchoolProfilePage } from "../../apps/school/profiles";
 import { RolloverPage } from "../../apps/school/rollover";
+import { SportsPage } from "../../apps/school/sports";
 import { StudentsPage } from "../../apps/school/students";
 import { TeachersPage } from "../../apps/school/teachers";
 import { TeachingClassesPage } from "../../apps/school/teaching-classes";
@@ -304,6 +305,8 @@ export function WorkbenchPage() {
           />
         )}
       />
+    ) : routeSelected?.key === "sports" && module.code === "base" ? (
+      <SportsPage key={`${identity.id}:sports`} />
     ) : routeSelected?.key === "rollover" &&
       module.code === "base" &&
       (identity.type === "school" || identity.type === "teacher") ? (

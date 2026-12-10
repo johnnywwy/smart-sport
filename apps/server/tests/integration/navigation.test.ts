@@ -233,7 +233,7 @@ describe("当前身份的可用应用与菜单", () => {
     ]);
     expect(
       (await menus("school", teacherToken)).map(({ key }) => key).sort(),
-    ).toEqual(["class", "student", "teaching-class"]);
+    ).toEqual(["class", "sports", "student", "teaching-class"]);
     expect(await menus("system", teacherToken)).toEqual([]);
   });
   it("身份类型限制不因错误配置的跨应用授权而放宽", async () => {
@@ -392,7 +392,7 @@ describe("新版模块导航", () => {
       ).data;
       expect(
         remaining.flatMap(({ children }) => children).map(({ key }) => key),
-      ).toEqual(["students"]);
+      ).toEqual(["students", "sports"]);
     } finally {
       await pool.query("DELETE FROM public.menu_overrides");
       await syncCatalog(pool);
@@ -425,7 +425,7 @@ describe("新版模块导航", () => {
         .some(({ key }) => key === "members"),
     ).toBe(false);
   });
-  it("教师仅见基础信息的班级与学生，无角色返回空列表", async () => {
+  it("教师仅见基础信息的班级、学生与运动任务，无角色返回空列表", async () => {
     const response = await request("modules/available", teacherToken);
     const items = successResponseSchema(availableModulesSchema).parse(
       await response.json(),
@@ -437,7 +437,7 @@ describe("新版模块导航", () => {
     ).data;
     expect(
       groups.flatMap(({ children }) => children).map(({ name }) => name),
-    ).toEqual(["班级管理", "学生管理"]);
+    ).toEqual(["班级管理", "学生管理", "运动任务"]);
     const denied = await request(
       "menus/current?module=platform-admin",
       teacherToken,

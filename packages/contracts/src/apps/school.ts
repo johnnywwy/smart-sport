@@ -136,6 +136,14 @@ export const schoolApp = defineApp({
       sort: 90,
     },
     {
+      key: "sports",
+      name: "运动任务",
+      path: "/sports",
+      icon: "activity",
+      feature: "sport-task",
+      sort: 65,
+    },
+    {
       key: "accessor",
       name: "谁能访问本校数据",
       path: "/accessors",
