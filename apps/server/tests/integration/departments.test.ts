@@ -1,6 +1,7 @@
 import {
   apiResponseSchema,
   type Department,
+  deletedDepartmentListSchema,
   departmentSchema,
   departmentTreeSchema,
   successResponseSchema,
@@ -542,5 +543,117 @@ describe("部门树真实鉴权与事务", () => {
       expect(assigned.reason.code).toBe("23503");
     else if (deletion.status === "fulfilled")
       expect(deletion.value.status).toBe(409);
+  });
+  it("回收站列出已删部门，恢复成功、版本冲突、撞名与父级已删被拒", async () => {
+    const parent = await create(`回收父部门${v7().slice(0, 6)}`);
+    const child = await create(`回收子部门${v7().slice(0, 6)}`, parent.id);
+    const removed = await remove(child);
+    expect(removed.status).toBe(200);
+    const binRes = await f.request("/departments/deleted", "GET");
+    expect(binRes.status).toBe(200);
+    const bin = successResponseSchema(deletedDepartmentListSchema).parse(
+      await binRes.json(),
+    ).data;
+    const found = bin.items.find((item) => item.id === child.id);
+    expect(found).toMatchObject({
+      name: child.name,
+      parentName: parent.name,
+      allowedActions: ["restore"],
+      deletedAt: expect.any(String),
+      version: child.version + 1,
+    });
+    await errorCode(
+      await f.request(
+        `/departments/${child.id}/restore`,
+        "POST",
+        { version: child.version + 99 },
+        f.admin.token,
+        v7(),
+      ),
+      409,
+      90002,
+    );
+    const restored = await f.request(
+      `/departments/${child.id}/restore`,
+      "POST",
+      { version: child.version + 1 },
+      f.admin.token,
+      v7(),
+    );
+    expect(restored.status).toBe(200);
+    const again = await f.request(
+      `/departments/${child.id}/restore`,
+      "POST",
+      { version: child.version + 2 },
+      f.admin.token,
+      v7(),
+    );
+    expect(again.status).toBe(404);
+    // 撞名：删后再建同级同名，恢复旧行被拒。
+    const removed2 = await remove({ ...child, version: child.version + 2 });
+    expect(removed2.status).toBe(200);
+    const clashName = child.name;
+    const replacement = await create(clashName, parent.id);
+    expect(replacement.id).not.toBe(child.id);
+    await errorCode(
+      await f.request(
+        `/departments/${child.id}/restore`,
+        "POST",
+        { version: child.version + 3 },
+        f.admin.token,
+        v7(),
+      ),
+      409,
+      12001,
+    );
+    // 父级已删：先删替补与空父级，再恢复子部门应被拒。
+    const removedReplacement = await remove(replacement);
+    expect(removedReplacement.status).toBe(200);
+    const removedParent = await remove(parent);
+    expect(removedParent.status).toBe(200);
+    await errorCode(
+      await f.request(
+        `/departments/${child.id}/restore`,
+        "POST",
+        { version: child.version + 3 },
+        f.admin.token,
+        v7(),
+      ),
+      404,
+      90004,
+    );
+    const actions = (
+      await f.pool.query(
+        "SELECT action FROM public.audit_logs WHERE target_id=$1 ORDER BY created_at",
+        [child.id],
+      )
+    ).rows.map((row: { action: string }) => row.action);
+    expect(actions).toContain("department.restore");
+  });
+  it("过期已删部门不列出且不可恢复", async () => {
+    const row = await create(`过期部门${v7().slice(0, 6)}`);
+    const removed = await remove(row);
+    expect(removed.status).toBe(200);
+    await f.pool.query(
+      "UPDATE public.departments SET deleted_at = now() - interval '400 days' WHERE id=$1",
+      [row.id],
+    );
+    const binRes = await f.request("/departments/deleted", "GET");
+    expect(binRes.status).toBe(200);
+    const bin = successResponseSchema(deletedDepartmentListSchema).parse(
+      await binRes.json(),
+    ).data;
+    expect(bin.items.some((item) => item.id === row.id)).toBe(false);
+    await errorCode(
+      await f.request(
+        `/departments/${row.id}/restore`,
+        "POST",
+        { version: row.version + 1 },
+        f.admin.token,
+        v7(),
+      ),
+      404,
+      90004,
+    );
   });
 });

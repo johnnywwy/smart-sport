@@ -5,12 +5,14 @@ import type {
   DepartmentOrgQuery,
   UpdateDepartment,
 } from "@smart-sport/contracts";
+import { deletedDepartmentListSchema } from "@smart-sport/contracts";
 import { v7 } from "uuid";
 import { ApiException } from "../../../api-response.js";
 import {
   type IdentityContext,
   IdentityContextService,
 } from "../identity-context/index.js";
+import { ParamsService } from "../params/index.js";
 import { DepartmentStatisticsRepository } from "./department-statistics.repository.js";
 import { departmentContract, departmentTree } from "./departments.mapper.js";
 import {
@@ -29,6 +31,7 @@ export class DepartmentsService {
     private readonly statistics: DepartmentStatisticsRepository,
     @Inject(IdentityContextService)
     private readonly contexts: IdentityContextService,
+    @Inject(ParamsService) private readonly params: ParamsService,
   ) {}
   /** 在幂等重放前验证指定组织权限，不能把公司普通员工当作平台超管。 */
   resolveOrganization(actor: IdentityContext, query: DepartmentOrgQuery) {
@@ -208,6 +211,70 @@ export class DepartmentsService {
     });
     await this.contexts.invalidate();
     return null;
+  }
+  /** 回收站保留期截止；过期已删行不列出、不可恢复。 */
+  private async deletedBoundary() {
+    return new Date(
+      Date.now() - (await this.params.get("recycle.retention_days")) * 86400000,
+    );
+  }
+  /** 已删部门列表：仅有删除权限的身份能恢复，其余只读。 */
+  async deletedList(orgId: string, actor: IdentityContext) {
+    const deletedAfter = await this.deletedBoundary();
+    const rows = await this.repository.transaction((tx) =>
+      this.repository.listDeleted(tx, orgId, deletedAfter),
+    );
+    const canRestore = actor.permissions.has("org:department:delete");
+    return deletedDepartmentListSchema.parse({
+      items: rows.map((row) => ({
+        id: row.id,
+        parentId: row.parentId,
+        parentName: row.parentName,
+        name: row.name,
+        sort: row.sort,
+        version: row.version,
+        deletedAt: (row.deletedAt as Date).toISOString(),
+        allowedActions: canRestore ? (["restore"] as const) : [],
+      })),
+    });
+  }
+  /** 恢复已删部门：父级须仍存活，同级同名冲突时拒绝并提示先处理。 */
+  async restore(
+    orgId: string,
+    id: string,
+    version: number,
+    actor: IdentityContext,
+    metadata: Metadata,
+  ) {
+    const result = await this.repository.transaction(async (tx) => {
+      await this.lockOrganization(tx, orgId);
+      const current = await this.repository.findDeleted(tx, orgId, id, true);
+      if (!current) throw new ApiException(90004);
+      this.checkVersion(current, version);
+      const deletedAfter = await this.deletedBoundary();
+      if (!current.deletedAt || current.deletedAt <= deletedAfter)
+        throw new ApiException(90004);
+      if (current.parentId) {
+        const parent = await this.repository.find(tx, orgId, current.parentId);
+        if (!parent) throw new ApiException(90004);
+      }
+      await this.ensureName(tx, orgId, current.parentId, current.name, id);
+      const row = await this.repository.restore(
+        tx,
+        orgId,
+        id,
+        version,
+        actor.identityId,
+        deletedAfter,
+      );
+      if (!row) throw new ApiException(90002);
+      await this.audit(tx, "department.restore", current, actor, metadata, {
+        deleted: [true, false],
+      });
+      return departmentContract(row, actor);
+    });
+    await this.contexts.invalidate();
+    return result;
   }
   private async lockOrganization(tx: DepartmentTransaction, orgId: string) {
     if (!(await this.repository.organization(tx, orgId, true)))
