@@ -9,9 +9,10 @@ import {
   organizations,
   schoolTenants,
 } from "../../../schema/public.js";
-import type { RetentionTransaction } from "../retention/retention.repository.js";
-
-export type { RetentionTransaction };
+/** 公开库事务句柄类型（与保留清理仓储同一 Drizzle 推导口径，本模块内自洽声明）。 */
+export type FieldEncryptionTransaction = Parameters<
+  Parameters<NodePgDatabase["transaction"]>[0]
+>[0];
 
 /** 一行待扫描密文：主键定位 + 当前密文与版本号，供条件更新乐观比对。 */
 export type EncryptedRow = {
@@ -46,7 +47,7 @@ export class FieldEncryptionRepository {
     return this.database;
   }
 
-  transaction<T>(callback: (tx: RetentionTransaction) => Promise<T>) {
+  transaction<T>(callback: (tx: FieldEncryptionTransaction) => Promise<T>) {
     return this.database.transaction(callback);
   }
 
@@ -123,7 +124,10 @@ export class FieldEncryptionRepository {
     return updated.length > 0;
   }
 
-  async audit(tx: RetentionTransaction, input: typeof auditLogs.$inferInsert) {
+  async audit(
+    tx: FieldEncryptionTransaction,
+    input: typeof auditLogs.$inferInsert,
+  ) {
     return auditWriter.write(tx, input);
   }
 }
