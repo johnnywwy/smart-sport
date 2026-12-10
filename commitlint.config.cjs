@@ -25,6 +25,7 @@ module.exports = {
         "contracts",
         "domain",
         "db",
+        "h5",
         "deploy",
         "docs",
       ],
