@@ -29,5 +29,6 @@ export const useSchool = create<SchoolState>((set) => ({
   clear: () => set({ current: null, recent: [] }),
 }));
 useSession.subscribe((state, previous) => {
-  if (state.generation !== previous.generation) useSchool.getState().clear();
+  if (state.generation !== previous.generation && !state.restoredFromRefresh)
+    useSchool.getState().clear();
 });

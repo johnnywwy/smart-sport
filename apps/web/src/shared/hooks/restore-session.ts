@@ -21,7 +21,9 @@ export function restoreSession() {
     if (useSession.getState().generation !== generation) return;
     const token = useSession.getState().accessToken;
     if (result.currentIdentity && token)
-      useSession.getState().selectIdentity(token, result.currentIdentity);
+      useSession
+        .getState()
+        .selectIdentity(token, result.currentIdentity, { restored: true });
     useSession
       .getState()
       .setLoginContext(result.mustChangePassword, result.identityCount);

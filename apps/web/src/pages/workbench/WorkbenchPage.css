@@ -3,6 +3,9 @@
   flex-direction: column;
   gap: 28px;
 }
+.workbench-keepalive-page[hidden] {
+  display: none;
+}
 .workbench-bottom-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

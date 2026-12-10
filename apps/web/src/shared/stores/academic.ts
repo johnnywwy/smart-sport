@@ -23,5 +23,6 @@ export const useAcademic = create<AcademicState>((set) => ({
   clear: () => set({ identityId: null, choice: null }),
 }));
 useSession.subscribe((state, previous) => {
-  if (state.generation !== previous.generation) useAcademic.getState().clear();
+  if (state.generation !== previous.generation && !state.restoredFromRefresh)
+    useAcademic.getState().clear();
 });
