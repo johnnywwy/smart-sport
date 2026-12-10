@@ -9,6 +9,7 @@ import {
   ScopeVisibleCell,
   ScopeWorkspace,
 } from "../../apps/organization/scopes";
+import { AgentGrantOverviewPage } from "../../apps/platform/agent-grants";
 import { OnboardingPage } from "../../apps/platform/onboarding";
 import { OrganizationsPage } from "../../apps/platform/organizations";
 import { SubscriptionsPage } from "../../apps/platform/subscriptions";
@@ -109,6 +110,7 @@ export function WorkbenchPage() {
         selected?.key === "onboarding" ||
         selected?.key === "organizations" ||
         selected?.key === "subscriptions" ||
+        selected?.key === "grant" ||
         selected?.key === "number-rules" ||
         selected?.key === "dictionaries" ||
         selected?.key === "roles" ||
@@ -366,6 +368,8 @@ export function WorkbenchPage() {
       ) : selected?.key === "subscriptions" &&
         module.code === "platform-admin" ? (
         <SubscriptionsPage key={identity.id} identityId={identity.id} />
+      ) : selected?.key === "grant" && module.code === "platform-admin" ? (
+        <AgentGrantOverviewPage key={identity.id} identityId={identity.id} />
       ) : selected?.key === "academic" && module.code === "platform-admin" ? (
         <AcademicYearsPage key={identity.id} identityId={identity.id} />
       ) : selected?.key === "dictionaries" &&
