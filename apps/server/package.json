@@ -15,7 +15,8 @@
     "regions:import": "node --env-file-if-exists=../../.env dist/modules/platform/regions/import-cli.js ../../deploy/seed/regions.csv",
     "seed:admin-identity": "node --env-file-if-exists=../../.env dist/modules/platform/identities/seed-admin-cli.js",
     "cli:init": "node --env-file-if-exists=../../.env dist/init-cli.js",
-    "cli": "node --env-file-if-exists=../../.env dist/init-cli.js"
+    "cli": "node --env-file-if-exists=../../.env dist/init-cli.js",
+    "cli:seed-demo": "node --env-file-if-exists=../../.env dist/seed-demo-cli.js"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "3.1164.0",
