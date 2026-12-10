@@ -7,6 +7,7 @@ import {
   idSchema,
   paginatedSchema,
   paginationQuerySchema,
+  timestampSchema,
   versionSchema,
 } from "./common.js";
 
@@ -21,6 +22,10 @@ export const teachingClassParamsSchema = classSchoolParamsSchema.extend({
 export const teachingClassListQuerySchema = classCalendarQuerySchema.extend({
   ...paginationQuerySchema.shape,
   keyword: z.string().trim().max(100).optional(),
+  deleted: z
+    .enum(["true", "false"])
+    .transform((v) => v === "true")
+    .optional(),
   status: z.preprocess((value) => {
     if (value === undefined || value === "") return undefined;
     if (typeof value === "string" && /^\d+$/.test(value)) return Number(value);
@@ -43,7 +48,8 @@ export const teachingClassSchema = z.strictObject({
     }),
   ),
   version: versionSchema,
-  allowedActions: z.array(z.enum(["update", "delete"])),
+  deletedAt: timestampSchema.nullable().optional(),
+  allowedActions: z.array(z.enum(["update", "delete", "restore"])),
 });
 
 export const teachingClassListSchema = paginatedSchema(teachingClassSchema);
@@ -74,6 +80,10 @@ export const updateTeachingClassSchema = z
   );
 
 export const deleteTeachingClassSchema = z.strictObject({
+  version: versionSchema,
+});
+
+export const restoreTeachingClassSchema = z.strictObject({
   version: versionSchema,
 });
 
@@ -131,6 +141,7 @@ export type TeachingClassListQuery = z.infer<
 export type CreateTeachingClass = z.infer<typeof createTeachingClassSchema>;
 export type UpdateTeachingClass = z.infer<typeof updateTeachingClassSchema>;
 export type DeleteTeachingClass = z.infer<typeof deleteTeachingClassSchema>;
+export type RestoreTeachingClass = z.infer<typeof restoreTeachingClassSchema>;
 export type TeachingClassStudent = z.infer<typeof teachingClassStudentSchema>;
 export type TeachingClassStudentCandidateQuery = z.infer<
   typeof teachingClassStudentCandidateQuerySchema
