@@ -213,6 +213,11 @@ import {
   ParamsService,
 } from "../../src/modules/platform/params/index.js";
 import {
+  PortalController,
+  PortalRepository,
+  PortalService,
+} from "../../src/modules/platform/portal/index.js";
+import {
   PresetRolesController,
   PresetRolesRepository,
   PresetRolesService,
@@ -389,6 +394,7 @@ export async function roleManagementFixture(
       TasksController,
       NotificationsController,
       TodosController,
+      PortalController,
       SubscriptionsController,
       TenantsController,
       OpsController,
@@ -461,6 +467,8 @@ export async function roleManagementFixture(
       NotificationsService,
       TodosRepository,
       TodosService,
+      PortalRepository,
+      PortalService,
       TaskExecutionService,
       ...(storage
         ? [

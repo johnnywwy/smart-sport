@@ -93,23 +93,28 @@ export class SchoolDataScopeService {
     identityId: string,
     permission: DeclaredPermissionCode,
     schoolId: string,
-  ): Promise<{ classCount: number; studentCount: number }> {
+  ): Promise<{
+    classCount: number;
+    studentCount: number;
+    teacherCount: number;
+  }> {
     if (!idSchema.safeParse(schoolId).success) throw new ApiException(90004);
     schoolId = schoolId.toLowerCase();
     const year = await this.repository.currentYear();
-    if (!year) return { classCount: 0, studentCount: 0 };
+    if (!year) return { classCount: 0, studentCount: 0, teacherCount: 0 };
     const term = await this.repository.currentSemester(year.id);
-    if (!term) return { classCount: 0, studentCount: 0 };
+    if (!term) return { classCount: 0, studentCount: 0, teacherCount: 0 };
     const scope = await this.resolve(identityId, permission, schoolId, {
       academicYearId: year.id,
       semesterId: term.id,
     });
     const school = await this.tenants.forSchool(schoolId);
-    const [classCount, studentCount] = await Promise.all([
+    const [classCount, studentCount, teacherCount] = await Promise.all([
       this.repository.countClasses(school, scope),
       this.repository.countStudents(school, scope),
+      this.repository.countTeachers(school, scope),
     ]);
-    return { classCount, studentCount };
+    return { classCount, studentCount, teacherCount };
   }
 
   /** 详情或写操作的目标存在性检查；写入仍须在权限事务中重算并应用同一过滤条件。 */

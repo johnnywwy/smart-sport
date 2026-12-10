@@ -9,6 +9,7 @@ import {
   studentScopeFilter,
   teachingClassScopeFilter,
 } from "../../../infra/tenant/scope-filter.js";
+import { teacherScopeFilter } from "../../../infra/tenant/teacher-scope-filter.js";
 import { academicYears, semesters } from "../../../schema/academic.js";
 import {
   departmentScopes,
@@ -98,6 +99,16 @@ export class SchoolDataScopeRepository {
         .select({ value: count() })
         .from(school.t.students)
         .where(studentScopeFilter(school, scope))
+    )[0];
+    return row?.value ?? 0;
+  }
+  /** 按教师查看行范围数命中在岗教师（与教师列表同一过滤口径，不含已删除）。 */
+  async countTeachers(school: SchoolDatabase, scope: SchoolRowScope) {
+    const row = (
+      await school.db
+        .select({ value: count() })
+        .from(school.t.teacherProfiles)
+        .where(teacherScopeFilter(school, scope))
     )[0];
     return row?.value ?? 0;
   }

@@ -196,6 +196,11 @@ import {
   ParamsService,
 } from "./modules/platform/params/index.js";
 import {
+  PortalController,
+  PortalRepository,
+  PortalService,
+} from "./modules/platform/portal/index.js";
+import {
   PresetRolesController,
   PresetRolesRepository,
   PresetRolesService,
@@ -387,6 +392,7 @@ const databaseConfig = loadDatabaseConfig();
     TasksController,
     NotificationsController,
     TodosController,
+    PortalController,
     FilesController,
     SchoolFilesController,
     PlatformFilesController,
@@ -462,6 +468,8 @@ const databaseConfig = loadDatabaseConfig();
     NotificationsService,
     TodosRepository,
     TodosService,
+    PortalRepository,
+    PortalService,
     TaskExecutionService,
     ObjectStorage,
     FileAccessService,
