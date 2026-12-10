@@ -26,6 +26,7 @@ import { TransfersPage } from "../../apps/school/transfers";
 import { AcademicYearsPage } from "../../apps/system/academic";
 import { AuditLogsPage } from "../../apps/system/audits";
 import { DictionariesPage } from "../../apps/system/dicts";
+import { FeatureTogglesPage } from "../../apps/system/feature-toggles";
 import { MenusPage } from "../../apps/system/menus";
 import { NumberRulesPage } from "../../apps/system/numbers";
 import { OpsPage } from "../../apps/system/ops";
@@ -115,6 +116,7 @@ export function WorkbenchPage() {
       }
       contentPadding={
         selected?.key === "ops" ||
+        selected?.key === "feature-toggle" ||
         selected?.key === "preset-roles" ||
         selected?.key === "academic" ||
         selected?.key === "onboarding" ||
@@ -366,6 +368,9 @@ export function WorkbenchPage() {
           name={selected?.name ?? "学校业务"}
           permissions={schoolPermission}
         />
+      ) : selected?.key === "feature-toggle" &&
+        module.code === "platform-admin" ? (
+        <FeatureTogglesPage key={identity.id} identityId={identity.id} />
       ) : selected?.key === "ops" && module.code === "platform-admin" ? (
         <OpsPage key={identity.id} identityId={identity.id} />
       ) : selected?.key === "audits" ? (
