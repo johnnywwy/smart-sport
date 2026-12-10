@@ -151,9 +151,9 @@ export function WorkbenchPage() {
     ) : routeHome ? (
       <main className="workbench-page">
         <WelcomePanel identity={identity} />
-        <PortalKpiGroup type={identity.type} module={module.code} />
+        <PortalKpiGroup identityId={identity.id} module={module.code} />
         <div className="workbench-bottom-grid">
-          <RecentTodos />
+          <RecentTodos identityId={identity.id} />
           <WorkbenchRecentVisits
             scope={`${identity.id}:${module.code}`}
             paths={(menus.data ?? []).flatMap((group) =>

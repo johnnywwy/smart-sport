@@ -37,3 +37,31 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+.portal-kpi-loading,
+.portal-kpi-error {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 20px 22px;
+  border-radius: 20px;
+  background: #fff;
+  box-shadow:
+    0 2px 4px #0000000a,
+    0 1px 2px #0000000f,
+    0 0 1px #0000000f;
+  color: #63636b;
+  font-size: 14px;
+}
+
+.portal-kpi-value-button {
+  padding: 0;
+  min-height: auto;
+  justify-content: flex-start;
+}
+
+.dark .portal-kpi-loading,
+.dark .portal-kpi-error {
+  background: #27272a;
+  color: #d4d4d8;
+}

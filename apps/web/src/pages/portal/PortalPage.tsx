@@ -22,7 +22,7 @@ export function PortalPage() {
     <PortalLayout identity={identity}>
       <div className="portal-main">
         <WelcomePanel identity={identity} />
-        <PortalKpiGroup type={identity.type} />
+        <PortalKpiGroup identityId={identity.id} module="base" />
         <section aria-labelledby="portal-applications">
           <div className="portal-section-heading">
             <h2 id="portal-applications">我的应用</h2>
@@ -39,7 +39,7 @@ export function PortalPage() {
           )}
         </section>
         <div className="portal-bottom-grid">
-          <RecentTodos />
+          <RecentTodos identityId={identity.id} />
           <RecentVisits identityId={identity.id} apps={apps.data ?? []} />
         </div>
       </div>
