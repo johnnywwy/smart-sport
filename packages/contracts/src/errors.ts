@@ -80,6 +80,13 @@ export const promotionTransferErrors = {
   20206: { status: 409, message: "升学转入已被目标学校确认，无法操作" },
 } as const;
 
+export const sportTaskErrors = {
+  20501: { status: 409, message: "任务已截止，不能再提交" },
+  20502: { status: 409, message: "任务已关闭，不能再提交" },
+  20503: { status: 400, message: "今天已完成打卡，如需修改请联系教师" },
+  20504: { status: 400, message: "任务不属于你任教的班级或不可见" },
+} as const;
+
 export const importErrors = {
   20301: { status: 409, message: "已超过批次可撤销时间" },
   20302: { status: 409, message: "该批次已撤销或正在撤销" },
@@ -143,6 +150,7 @@ export const apiErrors = {
   ...promotionTransferErrors,
   ...importErrors,
   ...todoErrors,
+  ...sportTaskErrors,
   ...numberErrors,
   ...dictErrors,
   12008: { status: 409, message: "账号信息已存在，请使用追加身份" },

@@ -16,8 +16,8 @@ import {
   updateDictItemSchema,
 } from "../dist/index.js";
 
-test("七类字典值唯一，民族完整，年级编码及身份组织与现有契约一致", () => {
-  assert.equal(dictDefinitions.length, 7);
+test("八类字典值唯一，民族完整，年级编码及身份组织与现有契约一致", () => {
+  assert.equal(dictDefinitions.length, 8);
   for (const d of dictDefinitions) {
     assert.equal(new Set(d.items.map((i) => i.value)).size, d.items.length);
     assert.equal(new Set(d.items.map((i) => i.label)).size, d.items.length);
@@ -32,6 +32,20 @@ test("七类字典值唯一，民族完整，年级编码及身份组织与现�
   assert.equal(find("grade").items.length, 18);
   assert.ok(
     find("grade").items.some((i) => i.value === "24" && i.label === "初四"),
+  );
+  assert.deepEqual(
+    find("sport_item").items.map((i) => i.value),
+    [
+      "rope-skipping",
+      "running",
+      "sit-ups",
+      "sit-and-reach",
+      "pull-ups",
+      "push-ups",
+      "long-jump",
+      "ball",
+      "free",
+    ],
   );
   assert.deepEqual(
     find("identity_type").items.map((i) => i.value),

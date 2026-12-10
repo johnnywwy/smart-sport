@@ -15,6 +15,7 @@ export const dictTypeCodeSchema = z.enum([
   "document_type",
   "organization_type",
   "identity_type",
+  "sport_item",
 ]);
 export const dictTypeParamsSchema = z.strictObject({
   typeCode: dictTypeCodeSchema,

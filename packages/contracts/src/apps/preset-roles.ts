@@ -211,6 +211,7 @@ export const presetRoles = [
         class: { level: "view" },
         "teaching-class": { level: "view" },
         student: { level: "view" },
+        "sport-task": { level: "edit" },
       },
     },
   }),
@@ -219,7 +220,12 @@ export const presetRoles = [
     name: "班主任",
     identityType: "teacher",
     dataScope: "personal",
-    grants: { school: { student: { level: "edit" } } },
+    grants: {
+      school: {
+        student: { level: "edit" },
+        "sport-task": { level: "view" },
+      },
+    },
   }),
   definePresetRole({
     code: "teacher-grade-leader",
@@ -230,6 +236,29 @@ export const presetRoles = [
       school: {
         class: { level: "view" },
         student: { level: "view" },
+        "sport-task": { level: "view" },
+      },
+    },
+  }),
+  definePresetRole({
+    code: "student",
+    name: "学生",
+    identityType: "student",
+    dataScope: "personal",
+    grants: {
+      school: {
+        "sport-task": { level: "custom", actions: ["view", "submit"] },
+      },
+    },
+  }),
+  definePresetRole({
+    code: "parent",
+    name: "家长",
+    identityType: "parent",
+    dataScope: "personal",
+    grants: {
+      school: {
+        "sport-task": { level: "custom", actions: ["view"] },
       },
     },
   }),

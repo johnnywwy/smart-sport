@@ -95,6 +95,22 @@ export const dictDefinitions: readonly Definition[] = [
     ]),
   },
   {
+    code: "sport_item",
+    name: "运动项目",
+    allowCustom: false,
+    items: options([
+      ["rope-skipping", "跳绳"],
+      ["running", "跑步"],
+      ["sit-ups", "仰卧起坐"],
+      ["sit-and-reach", "坐位体前屈"],
+      ["pull-ups", "引体向上"],
+      ["push-ups", "俯卧撑"],
+      ["long-jump", "立定跳远"],
+      ["ball", "球类"],
+      ["free", "自由活动"],
+    ]),
+  },
+  {
     code: "identity_type",
     name: "身份类型",
     allowCustom: false,

@@ -54,6 +54,7 @@ export * from "./school-accessors.js";
 export * from "./school-profiles.js";
 export * from "./scope.js";
 export * from "./scope-queries.js";
+export * from "./sports.js";
 export * from "./student-index.js";
 export * from "./students.js";
 export * from "./subscriptions.js";

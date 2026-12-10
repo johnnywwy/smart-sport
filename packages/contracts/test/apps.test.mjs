@@ -22,7 +22,7 @@ test("声明 M1 五个应用与全部功能模块", () => {
       (count, app) => count + Object.keys(app.features).length,
       0,
     ),
-    29,
+    30,
   );
 });
 
@@ -67,8 +67,8 @@ test("代理商授权上限只包含四类学校数据的常用动作", () => {
 });
 
 test("声明全部内置角色且授权引用有效模块", () => {
-  assert.equal(presetRoles.length, 16);
-  assert.equal(new Set(presetRoles.map(({ code }) => code)).size, 16);
+  assert.equal(presetRoles.length, 18);
+  assert.equal(new Set(presetRoles.map(({ code }) => code)).size, 18);
   for (const role of presetRoles) {
     for (const [appCode, grants] of Object.entries(role.grants)) {
       assert(appCode in appRegistry);

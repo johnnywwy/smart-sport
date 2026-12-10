@@ -113,6 +113,13 @@ export const moduleDefinitions = [
             icon: "user-check",
             features: [{ app: "school", feature: "teacher" }],
           },
+          {
+            key: "sports",
+            name: "运动任务",
+            path: "/sports",
+            icon: "activity",
+            features: [{ app: "school", feature: "sport-task" }],
+          },
         ],
       },
       {

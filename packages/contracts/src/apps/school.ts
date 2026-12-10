@@ -57,6 +57,10 @@ export const schoolApp = defineApp({
       actions: ["view", "create", "update", "delete"],
     },
     accessor: { name: "谁能访问本校数据", actions: ["view"] },
+    "sport-task": {
+      name: "运动任务",
+      actions: ["view", "create", "update", "delete", "submit"],
+    },
   },
   menus: [
     {
@@ -155,7 +159,7 @@ export const schoolApp = defineApp({
       name: "运动",
       path: "/h5/sports",
       icon: "activity",
-      feature: "student",
+      feature: "sport-task",
       client: "mobile",
       sort: 20,
     },
@@ -164,7 +168,7 @@ export const schoolApp = defineApp({
       name: "成绩",
       path: "/h5/grades",
       icon: "chart",
-      feature: "student",
+      feature: "sport-task",
       client: "mobile",
       sort: 30,
     },
