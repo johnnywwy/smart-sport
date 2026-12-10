@@ -111,6 +111,11 @@ import {
   AcademicService,
 } from "../../src/modules/platform/academic/index.js";
 import {
+  AgentGrantOverviewController,
+  AgentGrantOverviewRepository,
+  AgentGrantOverviewService,
+} from "../../src/modules/platform/agent-grant-overview/index.js";
+import {
   AuditQueryController,
   AuditQueryRepository,
   AuditQueryService,
@@ -335,6 +340,7 @@ export async function roleManagementFixture(
       NotificationsController,
       TodosController,
       SubscriptionsController,
+      AgentGrantOverviewController,
       SchoolAppsController,
       ...(storage
         ? [
@@ -449,6 +455,8 @@ export async function roleManagementFixture(
       SchoolDataScopeService,
       AgentGrantsRepository,
       AgentGrantsService,
+      AgentGrantOverviewRepository,
+      AgentGrantOverviewService,
       ClassMutationsRepository,
       ClassMutationsService,
       CollegesService,

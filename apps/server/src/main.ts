@@ -98,6 +98,11 @@ import {
   AcademicService,
 } from "./modules/platform/academic/index.js";
 import {
+  AgentGrantOverviewController,
+  AgentGrantOverviewRepository,
+  AgentGrantOverviewService,
+} from "./modules/platform/agent-grant-overview/index.js";
+import {
   AuditPartitionsRepository,
   AuditPartitionsService,
   AuditQueryController,
@@ -359,6 +364,7 @@ const databaseConfig = loadDatabaseConfig();
     MembersController,
     HealthController,
     SubscriptionsController,
+    AgentGrantOverviewController,
     SchoolAppsController,
     AuthController,
     RegionManagementController,
@@ -376,6 +382,8 @@ const databaseConfig = loadDatabaseConfig();
   providers: [
     AgentGrantsRepository,
     AgentGrantsService,
+    AgentGrantOverviewRepository,
+    AgentGrantOverviewService,
     OnboardingAdministratorService,
     OnboardingCompletionService,
     OnboardingRepository,
