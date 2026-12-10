@@ -41,12 +41,13 @@ export function StudentAccountsDialog({
               ) : (
                 <div className="student-accounts-table-wrap">
                   <table className="student-accounts-table">
+                    <caption>已生成的学生登录账号</caption>
                     <thead>
                       <tr>
-                        <th>学号</th>
-                        <th>姓名</th>
-                        <th>登录账号</th>
-                        <th>初始密码</th>
+                        <th scope="col">学号</th>
+                        <th scope="col">姓名</th>
+                        <th scope="col">登录账号</th>
+                        <th scope="col">初始密码</th>
                       </tr>
                     </thead>
                     <tbody>

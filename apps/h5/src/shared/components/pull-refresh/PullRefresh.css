@@ -1,0 +1,13 @@
+.h5-pull-refresh {
+  min-height: 100%;
+}
+
+.h5-pull-refresh-tip {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  color: var(--muted, #667085);
+  font-size: 13px;
+}

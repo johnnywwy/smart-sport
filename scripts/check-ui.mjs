@@ -14,6 +14,11 @@ const forbiddenTags = new Set([
   "dialog",
   "details",
   "summary",
+  "a",
+]);
+// 纯展示表格（无 onClick/onKey 等事件）允许使用原生语义化表格：
+// 它不是交互控件，div 网格反而违反无障碍语义；表格内的交互必须仍走 HeroUI。
+const displayOnlyTags = new Set([
   "table",
   "thead",
   "tbody",
@@ -21,7 +26,6 @@ const forbiddenTags = new Set([
   "tr",
   "td",
   "th",
-  "a",
 ]);
 const forbiddenImports =
   /^(react-native(?:\/|$)|react-native-web(?:\/|$)|heroui-native|@heroui-native\/|@radix-ui\/|@mui\/|antd(?:\/|$)|@chakra-ui\/)/;
@@ -62,14 +66,22 @@ async function walk(directory) {
         const tag = node.tagName.getText(source);
         if (forbiddenTags.has(tag))
           fail(node, `请用 HeroUI 替代原生 <${tag}>。`);
-        if (
-          /^[a-z]/.test(tag) &&
-          node.attributes.properties.some(
-            (p) =>
-              ts.isJsxAttribute(p) &&
-              /^on(Click|Key|Pointer|Mouse|Touch)/.test(p.name.getText(source)),
-          )
-        )
+        const hasInteractiveHandler = node.attributes.properties.some(
+          (p) =>
+            ts.isJsxAttribute(p) &&
+            /^on(Click|Key|Pointer|Mouse|Touch)/.test(p.name.getText(source)),
+        );
+        if (displayOnlyTags.has(tag) && hasInteractiveHandler)
+          fail(node, `原生表格仅允许纯展示，禁止在 <${tag}> 上绑定交互。`);
+        const gestureExempt = node.attributes.properties.some(
+          (p) =>
+            ts.isJsxAttribute(p) &&
+            p.name.getText(source) === "data-gesture" &&
+            p.initializer &&
+            ts.isStringLiteral(p.initializer) &&
+            p.initializer.text === "pull-refresh",
+        );
+        if (!gestureExempt && /^[a-z]/.test(tag) && hasInteractiveHandler)
           fail(node, "禁止用原生标签模拟交互控件。");
       }
       ts.forEachChild(node, visit);

@@ -1,0 +1,57 @@
+.h5-cell-group {
+  overflow: hidden;
+  border-radius: 16px;
+  border: 1px solid var(--border, #e4e7ec);
+  background: var(--surface, #fff);
+}
+
+.h5-cell {
+  width: 100%;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 16px;
+  text-align: left;
+  font-size: 15px;
+}
+
+.h5-cell + .h5-cell,
+.h5-cell-group .h5-cell + .h5-cell {
+  border-top: 1px solid var(--border, #e4e7ec);
+}
+
+.h5-cell--static {
+  cursor: default;
+}
+
+.h5-cell-main {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.h5-cell-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.h5-cell-description {
+  color: var(--muted, #667085);
+  font-size: 13px;
+}
+
+.h5-cell-value {
+  flex: 0 0 auto;
+  color: var(--muted, #667085);
+  font-size: 14px;
+}
+
+.h5-cell-arrow {
+  flex: 0 0 auto;
+  color: var(--muted, #98a2b3);
+  font-size: 18px;
+}

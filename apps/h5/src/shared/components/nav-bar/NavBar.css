@@ -1,0 +1,39 @@
+.h5-nav-bar {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  min-height: calc(44px + env(safe-area-inset-top, 0px));
+  padding: env(safe-area-inset-top, 0px) 8px 0;
+  background: var(--surface, #fff);
+  border-bottom: 1px solid var(--border, #e4e7ec);
+}
+
+.h5-nav-bar-side {
+  flex: 0 0 44px;
+  display: flex;
+  align-items: center;
+}
+
+.h5-nav-bar-side--right {
+  justify-content: flex-end;
+}
+
+.h5-nav-bar-title {
+  flex: 1 1 auto;
+  margin: 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: center;
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.h5-nav-bar-back {
+  min-width: 44px;
+  min-height: 44px;
+  font-size: 22px;
+}
