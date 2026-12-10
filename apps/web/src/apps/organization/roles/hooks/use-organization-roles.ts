@@ -8,6 +8,7 @@ import {
   resetRoleSchema,
   roleDetailSchema,
   roleListSchema,
+  rolePreviewSchema,
   type SaveRoleGrants,
   saveRoleGrantsSchema,
 } from "@smart-sport/contracts";
@@ -32,6 +33,21 @@ export const roleDetailOptions = (identityId: string, id: string | undefined) =>
     refetchOnReconnect: false,
     queryFn: ({ signal }) =>
       apiClient.request(`/api/v1/roles/${id}`, roleDetailSchema, { signal }),
+  });
+
+export const rolePreviewOptions = (
+  identityId: string,
+  id: string | undefined,
+) =>
+  queryOptions({
+    queryKey: [identityId, "role-preview", id],
+    enabled: !!id,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+    queryFn: ({ signal }) =>
+      apiClient.request(`/api/v1/roles/${id}/preview`, rolePreviewSchema, {
+        signal,
+      }),
   });
 
 export function useOrganizationRoles(

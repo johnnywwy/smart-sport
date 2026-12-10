@@ -5,6 +5,7 @@ import {
   type RoleDetail,
   type SaveRoleGrants,
 } from "@smart-sport/contracts";
+import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { EditorDraftState } from "../../../../../shared/components/role-permissions/editor-draft-state/EditorDraftState";
 import { GrantTree } from "../../../../../shared/components/role-permissions/grant-tree/GrantTree";
@@ -14,6 +15,7 @@ import type {
   FormSnapshot,
   FormSubmissionContext,
 } from "../../../../../shared/components/schema-form/types";
+import { rolePreviewOptions } from "../../hooks/use-organization-roles";
 import { useRoleReset } from "../../hooks/use-role-reset";
 import {
   type ActorScopes,
@@ -52,6 +54,7 @@ export function OrganizationRoleEditor({
   onReload: () => Promise<FormSnapshot<SaveRoleGrants>>;
 }) {
   const [revision, setRevision] = useState(0);
+  const preview = useQuery(rolePreviewOptions(role.identityType, role.id));
   const reset = useRoleReset({
     version: role.version,
     onReset,
@@ -164,7 +167,11 @@ export function OrganizationRoleEditor({
                     onReset={() => {}}
                   />
                 </div>
-                <OrganizationRolePreview role={role} values={values} />
+                <OrganizationRolePreview
+                  role={role}
+                  values={values}
+                  estimatedSchoolCount={preview.data?.estimatedSchoolCount}
+                />
               </div>
             </>
           );

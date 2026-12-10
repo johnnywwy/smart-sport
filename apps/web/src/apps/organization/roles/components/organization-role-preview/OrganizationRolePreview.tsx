@@ -8,9 +8,11 @@ import "./OrganizationRolePreview.css";
 export function OrganizationRolePreview({
   role,
   values,
+  estimatedSchoolCount,
 }: {
   role: RoleDetail;
   values: SaveRoleGrants;
+  estimatedSchoolCount?: number | undefined;
 }) {
   return (
     <aside className="organization-role-preview">
@@ -30,6 +32,12 @@ export function OrganizationRolePreview({
         <p>
           数据范围与本机构的负责范围取交集。未授权查看敏感信息时，证件号和手机号保持脱敏。
         </p>
+        {estimatedSchoolCount !== undefined ? (
+          <p>
+            按当前组织与该角色范围估算：可见学校约 {estimatedSchoolCount}{" "}
+            所（保存后以服务端预览为准）。
+          </p>
+        ) : null}
       </section>
     </aside>
   );
