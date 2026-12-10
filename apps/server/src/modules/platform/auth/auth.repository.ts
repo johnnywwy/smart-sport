@@ -1,11 +1,12 @@
 import { Inject, Injectable } from "@nestjs/common";
-import { and, eq, isNull, notInArray, or, sql } from "drizzle-orm";
+import { and, desc, eq, gt, isNull, notInArray, or, sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { DRIZZLE } from "../../../database/registry.js";
 import { auditWriter } from "../../../infra/audit/audit-writer.js";
 import {
   identities,
   loginLogs,
+  organizations,
   passwordHistory,
   refreshTokens,
   userSessions,
@@ -174,6 +175,178 @@ export class AuthRepository {
         version: sql`${userSessions.version} + 1`,
       })
       .where(eq(userSessions.id, sessionId));
+  }
+
+  /** 当前账号的在线会话；只返回未吊销、未过期且未删除的会话。 */
+  activeSessions(tx: AuthTransaction, userId: string, now: Date) {
+    return tx
+      .select({
+        session: userSessions,
+        identity: identities,
+        organization: organizations,
+      })
+      .from(userSessions)
+      .leftJoin(
+        identities,
+        and(
+          eq(identities.id, userSessions.identityId),
+          eq(identities.userId, userId),
+          isNull(identities.deletedAt),
+        ),
+      )
+      .leftJoin(
+        organizations,
+        and(
+          eq(organizations.id, identities.orgId),
+          isNull(organizations.deletedAt),
+        ),
+      )
+      .where(
+        and(
+          eq(userSessions.userId, userId),
+          eq(userSessions.client, "admin"),
+          isNull(userSessions.revokedAt),
+          isNull(userSessions.deletedAt),
+          gt(userSessions.expiresAt, now),
+        ),
+      )
+      .orderBy(desc(userSessions.lastActiveAt), desc(userSessions.createdAt));
+  }
+
+  async findOwnedSession(
+    tx: AuthTransaction,
+    sessionId: string,
+    userId: string,
+  ) {
+    const [row] = await tx
+      .select()
+      .from(userSessions)
+      .where(
+        and(
+          eq(userSessions.id, sessionId),
+          eq(userSessions.userId, userId),
+          isNull(userSessions.deletedAt),
+        ),
+      )
+      .for("update");
+    return row;
+  }
+
+  /** 管理员强制下线前的组织归属核验：目标账号在操作人组织内有有效身份。 */
+  async targetInOrganization(
+    tx: AuthTransaction,
+    orgId: string,
+    userId: string,
+  ) {
+    const [row] = await tx
+      .select({ id: identities.id })
+      .from(identities)
+      .where(
+        and(
+          eq(identities.orgId, orgId),
+          eq(identities.userId, userId),
+          eq(identities.status, 1),
+          isNull(identities.deletedAt),
+        ),
+      )
+      .limit(1);
+    return Boolean(row);
+  }
+
+  async revokeOwnedSession(
+    tx: AuthTransaction,
+    sessionId: string,
+    userId: string,
+    date: Date,
+  ) {
+    const [row] = await tx
+      .update(userSessions)
+      .set({
+        revokedAt: date,
+        updatedAt: date,
+        version: sql`${userSessions.version} + 1`,
+      })
+      .where(
+        and(
+          eq(userSessions.id, sessionId),
+          eq(userSessions.userId, userId),
+          isNull(userSessions.revokedAt),
+          isNull(userSessions.deletedAt),
+        ),
+      )
+      .returning({ id: userSessions.id });
+    return row;
+  }
+
+  /** 强制下线时吊销目标用户全部未过期会话，返回被吊销的会话 ID。 */
+  async revokeUserSessions(tx: AuthTransaction, userId: string, date: Date) {
+    return tx
+      .update(userSessions)
+      .set({
+        revokedAt: date,
+        updatedAt: date,
+        version: sql`${userSessions.version} + 1`,
+      })
+      .where(
+        and(
+          eq(userSessions.userId, userId),
+          isNull(userSessions.revokedAt),
+          isNull(userSessions.deletedAt),
+          gt(userSessions.expiresAt, date),
+        ),
+      )
+      .returning({ id: userSessions.id });
+  }
+
+  async recordForceLogout(
+    tx: AuthTransaction,
+    data: {
+      actorUserId: string;
+      actorIdentityId: string;
+      orgId: string;
+      targetUserId: string;
+      revokedCount: number;
+      metadata: LoginMetadata;
+      date: Date;
+    },
+  ) {
+    await auditWriter.write(tx, {
+      userId: data.actorUserId,
+      identityId: data.actorIdentityId,
+      orgId: data.orgId,
+      action: "auth.force-logout",
+      targetType: "user",
+      targetId: data.targetUserId,
+      changes: { revokedSessions: data.revokedCount },
+      ip: data.metadata.ip,
+      userAgent: data.metadata.userAgent,
+      traceId: data.metadata.traceId,
+      createdAt: data.date,
+    });
+  }
+
+  async recordRevokeOwnSession(
+    tx: AuthTransaction,
+    data: {
+      userId: string;
+      sessionId: string;
+      targetSessionId: string;
+      metadata: LoginMetadata;
+      date: Date;
+    },
+  ) {
+    const actor = await this.sessionActor(tx, data.userId, data.sessionId);
+    await auditWriter.write(tx, {
+      userId: data.userId,
+      ...actor,
+      action: "auth.session.revoke",
+      targetType: "session",
+      targetId: data.targetSessionId,
+      ip: data.metadata.ip,
+      userAgent: data.metadata.userAgent,
+      traceId: data.metadata.traceId,
+      createdAt: data.date,
+    });
   }
 
   async revokeSession(tx: AuthTransaction, sessionId: string, date: Date) {

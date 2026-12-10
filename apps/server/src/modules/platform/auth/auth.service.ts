@@ -3,9 +3,13 @@ import { Inject, Injectable } from "@nestjs/common";
 import type { ServerConfig } from "@smart-sport/config/env";
 import {
   type ChangePasswordRequest,
+  identitySummarySchema,
+  identityTypeNames,
   type LoginRequest,
   type LoginResponse,
   loginResponseSchema,
+  type UserSessionItem,
+  userSessionsSchema,
 } from "@smart-sport/contracts";
 import { v7 } from "uuid";
 import { ApiException } from "../../../api-response.js";
@@ -13,6 +17,7 @@ import { AccessTokenSigner } from "../../../infra/auth/access-token-signer.js";
 import { PasswordHasher } from "../../../infra/crypto/password-hasher.js";
 import { SERVER_CONFIG } from "../../../server-config.js";
 import { IdentitiesService } from "../identities/index.js";
+import type { IdentityContext } from "../identity-context/index.js";
 import { ParamsService } from "../params/index.js";
 import { AuthRepository, type LoginMetadata } from "./auth.repository.js";
 import { passwordExpired } from "./password-expiry.js";
@@ -231,6 +236,125 @@ export class AuthService {
         metadata,
         date,
       );
+    });
+  }
+
+  /** 本人在线会话列表；只返回自己的会话，当前会话置顶并标注，可下线其他会话。 */
+  async listMySessions(claims: { userId: string; sessionId: string }) {
+    const now = new Date();
+    const rows = await this.repository.transaction((tx) =>
+      this.repository.activeSessions(tx, claims.userId, now),
+    );
+    return userSessionsSchema.parse({
+      items: rows.map((row): UserSessionItem => {
+        const session = row.session;
+        return {
+          id: session.id,
+          current: session.id === claims.sessionId,
+          identity: row.identity
+            ? identitySummarySchema.parse({
+                id: row.identity.id,
+                type: row.identity.type,
+                typeName:
+                  identityTypeNames[
+                    row.identity.type as keyof typeof identityTypeNames
+                  ],
+                orgId: row.identity.orgId,
+                orgName: row.organization?.name ?? "",
+                departmentName: null,
+                title: row.identity.title,
+                roleIds: [],
+                lastUsed: false,
+                available: row.identity.status === 1,
+                unavailableReason:
+                  row.identity.status === 1 ? null : "身份已停用",
+              })
+            : null,
+          client: session.client === "mobile" ? "mobile" : "admin",
+          ip: session.ip,
+          userAgent: session.userAgent,
+          createdAt: session.createdAt.toISOString(),
+          lastActiveAt: session.lastActiveAt.toISOString(),
+          expiresAt: session.expiresAt.toISOString(),
+          allowedActions: session.id === claims.sessionId ? [] : ["revoke"],
+        };
+      }),
+    });
+  }
+
+  /** 下线本人某个会话；不能下线当前会话（当前会话用退出登录），越权会话返回 404。 */
+  async revokeMySession(
+    claims: { userId: string; sessionId: string },
+    targetSessionId: string,
+    metadata: LoginMetadata,
+  ) {
+    if (targetSessionId === claims.sessionId)
+      throw new ApiException(90001, {
+        fields: { session: ["当前会话请使用退出登录"] },
+      });
+    const date = new Date();
+    const revoked = await this.repository.transaction(async (tx) => {
+      const target = await this.repository.findOwnedSession(
+        tx,
+        targetSessionId.toLowerCase(),
+        claims.userId,
+      );
+      if (!target || target.revokedAt || target.deletedAt)
+        throw new ApiException(90004);
+      const row = await this.repository.revokeOwnedSession(
+        tx,
+        targetSessionId.toLowerCase(),
+        claims.userId,
+        date,
+      );
+      if (!row) throw new ApiException(90004);
+      await this.repository.recordRevokeOwnSession(tx, {
+        userId: claims.userId,
+        sessionId: claims.sessionId,
+        targetSessionId: targetSessionId.toLowerCase(),
+        metadata,
+        date,
+      });
+      return row;
+    });
+    return revoked;
+  }
+
+  /** 管理员强制下线：目标用户在本组织有有效身份才可下线；该用户未过期会话全部吊销，跨组织返回 404。 */
+  async forceLogout(
+    actor: IdentityContext,
+    targetUserId: string,
+    orgId: string,
+    metadata: LoginMetadata,
+  ) {
+    if (!actor.permissions.has("org:member:update"))
+      throw new ApiException(11101);
+    if (actor.orgId !== orgId) throw new ApiException(90004);
+    const date = new Date();
+    const targetUserIdValue = targetUserId.toLowerCase();
+    await this.repository.transaction(async (tx) => {
+      const inOrg = await this.repository.targetInOrganization(
+        tx,
+        orgId,
+        targetUserIdValue,
+      );
+      if (!inOrg) throw new ApiException(90004);
+      const revoked = await this.repository.revokeUserSessions(
+        tx,
+        targetUserIdValue,
+        date,
+      );
+      // 审计只记录目标用户与已吊销会话数，不记录会话内容。
+      await this.repository.recordForceLogout(tx, {
+        actorUserId: actor.userId,
+        actorIdentityId: actor.identityId,
+        orgId,
+        targetUserId: targetUserIdValue,
+        revokedCount: revoked.length,
+        metadata,
+        date,
+      });
+      return revoked;
     });
   }
 

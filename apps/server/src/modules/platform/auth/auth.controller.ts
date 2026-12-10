@@ -1,21 +1,38 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { Controller, HttpCode, Inject, Post, Req, Res } from "@nestjs/common";
+import {
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  Inject,
+  Param,
+  Post,
+  Req,
+  Res,
+} from "@nestjs/common";
 import type { ServerConfig } from "@smart-sport/config/env";
 import {
   type ChangePasswordRequest,
   changePasswordRequestSchema,
   emptyResultSchema,
+  type ForceLogoutRequest,
+  forceLogoutParamsSchema,
+  forceLogoutRequestSchema,
   type LoginRequest,
   loginRequestSchema,
   loginResponseSchema,
   refreshAccessTokenSchema,
   successResponseSchema,
+  userSessionParamsSchema,
+  userSessionsSchema,
 } from "@smart-sport/contracts";
 import { ClsService } from "nestjs-cls";
 import { ApiException } from "../../../api-response.js";
 import { AccountAllowed, PublicRoute } from "../../../core/auth-policy.js";
+import { RequirePermissions } from "../../../core/permission.guard.js";
 import { SERVER_CONFIG } from "../../../server-config.js";
 import { ApiZodResponse, ZodRequest } from "../../../zod-route.js";
+import type { IdentityContext } from "../identity-context/index.js";
 import { AuthService } from "./auth.service.js";
 import { readRefreshCookie, writeRefreshCookie } from "./refresh-cookie.js";
 
@@ -142,6 +159,91 @@ export class AuthController {
       throw error;
     }
   }
+  @AccountAllowed()
+  @Get("sessions")
+  @ApiZodResponse(
+    200,
+    successResponseSchema(userSessionsSchema),
+    "我的在线会话",
+  )
+  listSessions(@Req() request: AuthenticatedRequestLike) {
+    const claims = requireClaims(request);
+    return this.auth.listMySessions({
+      userId: claims.userId,
+      sessionId: claims.sessionId,
+    });
+  }
+
+  @AccountAllowed()
+  @Delete("sessions/:id")
+  @HttpCode(200)
+  @ApiZodResponse(
+    200,
+    successResponseSchema(emptyResultSchema),
+    "下线我的其他会话",
+  )
+  revokeSession(
+    @Param() rawParams: unknown,
+    @Req() request: AuthenticatedRequestLike,
+  ) {
+    const claims = requireClaims(request);
+    const params = userSessionParamsSchema.parse(rawParams);
+    return this.auth
+      .revokeMySession(
+        { userId: claims.userId, sessionId: claims.sessionId },
+        params.id,
+        this.metadata(request),
+      )
+      .then(() => null);
+  }
+
+  @RequirePermissions("org:member:update")
+  @Post("users/:id/force-logout")
+  @HttpCode(200)
+  @ApiZodResponse(
+    200,
+    successResponseSchema(emptyResultSchema),
+    "管理员强制下线",
+  )
+  async forceLogout(
+    @Param() rawParams: unknown,
+    @ZodRequest("body", forceLogoutRequestSchema) input: ForceLogoutRequest,
+    @Req() request: AuthenticatedRequestLike,
+  ) {
+    const params = forceLogoutParamsSchema.parse(rawParams);
+    const actor = this.cls.get<IdentityContext>("identityContext");
+    if (!actor) throw new ApiException(11101);
+    await this.auth.forceLogout(
+      actor,
+      params.id,
+      input.orgId,
+      this.metadata(request),
+    );
+    return null;
+  }
+
+  private metadata(request: IncomingMessage) {
+    return {
+      ip: request.socket.remoteAddress ?? "unknown",
+      userAgent: request.headers["user-agent"] ?? "",
+      traceId: this.cls.getId(),
+    };
+  }
+}
+
+type AuthenticatedRequestLike = IncomingMessage & {
+  auth?: {
+    userId: string;
+    sessionId: string;
+    tokenVersion: number;
+    stage: string;
+    identityId?: string;
+  };
+};
+
+function requireClaims(request: AuthenticatedRequestLike) {
+  if (!request.auth) throw new ApiException(10005);
+  return request.auth;
 }
 
 function readBearerToken(header: string | undefined) {

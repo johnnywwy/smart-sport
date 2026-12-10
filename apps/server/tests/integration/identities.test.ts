@@ -14,6 +14,7 @@ import {
   loginResponseSchema,
   selectIdentityResponseSchema,
   successResponseSchema,
+  userSessionsSchema,
 } from "@smart-sport/contracts";
 import {
   PostgreSqlContainer,
@@ -703,4 +704,211 @@ it("停用学校教师不再可选择，学校管理员仍可进入，原教师�
       expect(apiResponseSchema.parse(await denied.json()).code).toBe(13003);
     }
   }
+});
+
+describe("我的会话列表与下线（T-026）", () => {
+  it("列出本人在线会话并标注当前会话，下线其他会话后该会话失效", async () => {
+    const seeded = await seedAccount("session-owner", [
+      { type: "company", orgType: "company", orgName: "平台公司" },
+    ]);
+    const first = await login("session-owner");
+    const firstSid = (
+      await jwtVerify(first.body.data.accessToken, pair.publicKey)
+    ).payload.sid as string;
+    const second = await login("session-owner");
+    const secondSid = (
+      await jwtVerify(second.body.data.accessToken, pair.publicKey)
+    ).payload.sid as string;
+    expect(firstSid).not.toBe(secondSid);
+
+    const list = await authRequest("sessions", first.body.data.accessToken);
+    expect(list.status).toBe(200);
+    const items = successResponseSchema(userSessionsSchema).parse(
+      await list.json(),
+    ).data.items;
+    expect(items).toHaveLength(2);
+    expect(items.find((item) => item.id === firstSid)?.current).toBe(true);
+    expect(items.find((item) => item.id === firstSid)?.allowedActions).toEqual(
+      [],
+    );
+    expect(items.find((item) => item.id === secondSid)?.allowedActions).toEqual(
+      ["revoke"],
+    );
+    expect(items.find((item) => item.id === firstSid)?.identity?.orgName).toBe(
+      "平台公司",
+    );
+
+    // 下线当前会话被拒绝（须用退出登录），字段错误码 90001。
+    const selfRevoke = await authRequest(
+      `sessions/${firstSid}`,
+      first.body.data.accessToken,
+      {
+        method: "DELETE",
+      },
+    );
+    expect(selfRevoke.status).toBe(400);
+    expect(apiResponseSchema.parse(await selfRevoke.json()).code).toBe(90001);
+
+    const revoked = await authRequest(
+      `sessions/${secondSid}`,
+      first.body.data.accessToken,
+      {
+        method: "DELETE",
+      },
+    );
+    expect(revoked.status).toBe(200);
+    const row = await pool.query(
+      "SELECT revoked_at FROM public.user_sessions WHERE id=$1",
+      [secondSid],
+    );
+    expect(row.rows[0]?.revoked_at).not.toBeNull();
+    void seeded;
+  });
+
+  it("他人会话下线返回 404，不泄漏归属", async () => {
+    const owner = await seedAccount("session-owner-2", [
+      { type: "company", orgType: "company", orgName: "平台公司" },
+    ]);
+    const other = await seedAccount("session-other", [
+      { type: "company", orgType: "company", orgName: "平台公司" },
+    ]);
+    const ownerLogin = await login("session-owner-2");
+    const otherLogin = await login("session-other");
+    const otherSid = (
+      await jwtVerify(otherLogin.body.data.accessToken, pair.publicKey)
+    ).payload.sid as string;
+    const response = await authRequest(
+      `sessions/${otherSid}`,
+      ownerLogin.body.data.accessToken,
+      {
+        method: "DELETE",
+      },
+    );
+    expect(response.status).toBe(404);
+    expect(apiResponseSchema.parse(await response.json()).code).toBe(90004);
+    void owner;
+    void other;
+  });
+
+  it("管理员按用户强制下线同组织成员全部会话成功，跨组织返回 404", async () => {
+    // 两个账号同属一个公司组织：管理员和成员各有 company 身份。
+    const orgId = v7();
+    await drizzle(pool)
+      .insert(organizations)
+      .values({
+        id: orgId,
+        type: "company",
+        name: "强制下线测试公司",
+        code: `ORG_${v7().replaceAll("-", "")}`,
+        regionCode: null,
+      });
+    const adminId = v7();
+    const memberId = v7();
+    const adminUser = v7();
+    const memberUser = v7();
+    await drizzle(pool)
+      .insert(users)
+      .values([
+        {
+          id: adminUser,
+          username: "force-admin",
+          realName: "管理员",
+          passwordHash: await hasher.hash("123456"),
+          mustChangePassword: false,
+        },
+        {
+          id: memberUser,
+          username: "force-member",
+          realName: "成员",
+          passwordHash: await hasher.hash("123456"),
+          mustChangePassword: false,
+        },
+      ]);
+    await drizzle(pool)
+      .insert(identities)
+      .values([
+        { id: adminId, userId: adminUser, orgId, type: "company" },
+        { id: memberId, userId: memberUser, orgId, type: "company" },
+      ]);
+    const [role] = await drizzle(pool)
+      .select({ id: roles.id })
+      .from(roles)
+      .where(eq(roles.code, "company-super-admin"))
+      .limit(1);
+    const roleId = role?.id;
+    if (!roleId) throw new Error("缺少 company-super-admin 角色");
+    await drizzle(pool)
+      .insert(identityRoles)
+      .values([
+        { identityId: adminId, roleId },
+        { identityId: memberId, roleId },
+      ]);
+    const adminLogin = await login("force-admin");
+    const memberLogin = await login("force-member");
+    const memberSid = (
+      await jwtVerify(memberLogin.body.data.accessToken, pair.publicKey)
+    ).payload.sid as string;
+
+    // 管理员必须是身份级令牌才能走权限守卫；若登录未自动选择则显式选择一次。
+    const adminClaims = (
+      await jwtVerify(adminLogin.body.data.accessToken, pair.publicKey)
+    ).payload;
+    let adminToken = adminLogin.body.data.accessToken;
+    if (adminClaims.stage !== "identity") {
+      const selected = await authRequest("select-identity", adminToken, {
+        method: "POST",
+        body: JSON.stringify({ identityId: adminId }),
+      });
+      expect(selected.status).toBe(201);
+      adminToken = selectIdentityResponseSchema.parse(
+        apiResponseSchema.parse(await selected.json()).data,
+      ).accessToken;
+    }
+    const forced = await authRequest(
+      `users/${memberUser}/force-logout`,
+      adminToken,
+      {
+        method: "POST",
+        body: JSON.stringify({ orgId }),
+      },
+    );
+    expect(
+      forced.status,
+      JSON.stringify(
+        await forced
+          .clone()
+          .json()
+          .catch(() => null),
+      ),
+    ).toBe(200);
+    const row = await pool.query(
+      "SELECT revoked_at FROM public.user_sessions WHERE id=$1",
+      [memberSid],
+    );
+    expect(row.rows[0]?.revoked_at).not.toBeNull();
+    const audit = await pool.query(
+      "SELECT action FROM public.audit_logs WHERE action='auth.force-logout' ORDER BY created_at DESC LIMIT 1",
+    );
+    expect(audit.rows[0]?.action).toBe("auth.force-logout");
+
+    // 跨组织：用管理员令牌伪造另一个 orgId 时返回 404，不吊销会话。
+    const memberLogin2 = await login("force-member");
+    const memberSid2 = (
+      await jwtVerify(memberLogin2.body.data.accessToken, pair.publicKey)
+    ).payload.sid as string;
+    const cross = await authRequest(
+      `users/${memberUser}/force-logout`,
+      adminToken,
+      {
+        method: "POST",
+        body: JSON.stringify({ orgId: v7() }),
+      },
+    );
+    expect(cross.status).toBe(404);
+    const stillActive = await pool.query(
+      "SELECT revoked_at FROM public.user_sessions WHERE id=$1",
+      [memberSid2],
+    );
+    expect(stillActive.rows[0]?.revoked_at).toBeNull();
+  });
 });
