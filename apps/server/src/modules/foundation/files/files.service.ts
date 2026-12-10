@@ -99,7 +99,7 @@ export class FilesService {
       filename: string;
       contentType: string;
       buffer: Buffer;
-      purpose?: "import" | "export";
+      purpose?: "import" | "export" | "tenant-export";
     },
   ) {
     const { context, revision } = await this.access.snapshot(actor, schoolId);

@@ -232,6 +232,12 @@ import {
   SubscriptionsController,
   SubscriptionsService,
 } from "./modules/platform/subscription/index.js";
+import {
+  TenantsController,
+  TenantsExecutionService,
+  TenantsRepository,
+  TenantsService,
+} from "./modules/platform/tenants/index.js";
 import { SchoolAccessService } from "./modules/school/access/index.js";
 import {
   AgentGrantsController,
@@ -374,6 +380,7 @@ const databaseConfig = loadDatabaseConfig();
     MembersController,
     HealthController,
     SubscriptionsController,
+    TenantsController,
     AgentGrantOverviewController,
     AgentGrantOverviewExportController,
     SchoolAppsController,
@@ -408,6 +415,9 @@ const databaseConfig = loadDatabaseConfig();
     SubscriptionRequestsRepository,
     SubscriptionRequestsService,
     SubscriptionsService,
+    TenantsService,
+    TenantsExecutionService,
+    TenantsRepository,
     { provide: SCHOOL_SERVICE_POLICY, useExisting: SubscriptionStateService },
     TenantRepository,
     TenantService,

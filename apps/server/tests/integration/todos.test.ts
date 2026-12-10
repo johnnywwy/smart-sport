@@ -173,21 +173,29 @@ it("跨组织按 404、缺所需权限按 403、过期按 409 分流", async () 
   expect(await code(late)).toBe(20402);
 });
 
-it("驳回必须填写原因，处理结果通知发起人并写审计", async () => {
+it("驳回必须填写原因，交付确认待办由业务处理函数拦截自审并写审计", async () => {
   const initiator = await f.seed(
     "company",
     "company-super-admin",
     f.admin.orgId,
   );
-  // 用未注册业务处理函数的类型，验证通用待办分支直接通知发起人；
-  // subscription_review / transfer_confirm 的结果通知由各自业务模块负责。
+  // tenant_delivery_confirm 已注册业务处理函数：拒绝发起人自审，他人处理走业务分支不发通用通知。
   const id = await seed({
     type: "tenant_delivery_confirm",
     createdBy: initiator.identityId,
-    title: "转学确认",
+    title: "学校库导出交付确认",
   });
   const bad = await f.request(`/todos/${id}/reject`, "POST", { version: 0 });
   expect(bad.status).toBe(400);
+
+  const selfReject = await f.request(
+    `/todos/${id}/reject`,
+    "POST",
+    { version: 0, comment: "材料不全" },
+    initiator.token,
+  );
+  expect(selfReject.status).toBe(403);
+  expect(await code(selfReject)).toBe(13004);
 
   const rejected = await decide("reject", id, {
     version: 0,
@@ -201,10 +209,7 @@ it("驳回必须填写原因，处理结果通知发起人并写审计", async (
     "SELECT title,content,identity_id,category FROM public.notifications WHERE user_id=$1",
     [initiator.userId],
   );
-  expect(notice.rowCount).toBe(1);
-  expect(notice.rows[0].category).toBe("todo");
-  expect(notice.rows[0].identity_id).toBe(initiator.identityId);
-  expect(String(notice.rows[0].content)).toContain("材料不全");
+  expect(notice.rowCount).toBe(0);
 
   const audit = await f.pool.query(
     "SELECT action,target_id,org_id FROM public.audit_logs WHERE target_id=$1",

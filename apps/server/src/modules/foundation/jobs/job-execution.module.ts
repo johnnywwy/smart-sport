@@ -35,6 +35,10 @@ import {
   SubscriptionRepository,
   SubscriptionStateService,
 } from "../../platform/subscription/index.js";
+import {
+  TenantsExecutionService,
+  TenantsRepository,
+} from "../../platform/tenants/index.js";
 import { AgentGrantsRepository } from "../../school/agent-grants/index.js";
 import {
   ClassesRepository,
@@ -109,6 +113,7 @@ import {
   TasksRepository,
   TasksService,
 } from "../tasks/index.js";
+import { TodosRepository, TodosService } from "../todos/index.js";
 
 /** worker 端只补齐导入/导出执行所需的仓储与服务；不装配 HTTP guard 与拦截器。 */
 @Module({})
@@ -181,6 +186,10 @@ export async function createJobExecutions(input: {
         ExportsRepository,
         ExportsService,
         ExportsExecutionService,
+        TenantsRepository,
+        TenantsExecutionService,
+        TodosRepository,
+        TodosService,
         AgentGrantOverviewRepository,
         AgentGrantOverviewService,
         NumbersRepository,
@@ -235,6 +244,7 @@ export async function createJobExecutions(input: {
     imports: app.get(ImportsExecutionService),
     importsUndo: app.get(ImportsUndoExecutionService),
     exports: app.get(ExportsExecutionService),
+    tenantExports: app.get(TenantsExecutionService),
     rollover: app.get(RolloverExecutionService),
     close: async () => {
       await app.close();

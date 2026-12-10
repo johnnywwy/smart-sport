@@ -110,6 +110,7 @@ beforeAll(async () => {
       "0005_email_topic.sql",
       "0006_rollover_topics.sql",
       "0007_audit_topic.sql",
+      "0008_tenant_export_topic.sql",
     ]);
     await sources
       .get(source)
@@ -601,7 +602,7 @@ it("发布迁移命令向新增数据源部署投递表，不复制平台业务�
     env,
     timeout: 30000,
   });
-  expect(first.stdout).toContain("投递基础设施fresh：新增7个迁移");
+  expect(first.stdout).toContain("投递基础设施fresh：新增8个迁移");
   const again = await execute(process.execPath, [cli.pathname], {
     env,
     timeout: 30000,

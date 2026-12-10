@@ -554,6 +554,7 @@ export { importBatches } from "./import-batches.js";
 export { systemParams } from "./params.js";
 export { promotionTransfers } from "./promotion-transfers.js";
 export { tasks } from "./tasks.js";
+export { tenantExportRequests } from "./tenant-export-requests.js";
 export { todos } from "./todos.js";
 export { transferRequests } from "./transfer-requests.js";
 

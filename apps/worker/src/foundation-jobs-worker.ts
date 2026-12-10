@@ -60,6 +60,9 @@ export class FoundationJobsWorker {
       this.create("import.undo.requested", (reference) =>
         executions.importsUndo.execute(reference),
       ),
+      this.create("tenant.export.requested", (reference) =>
+        executions.tenantExports.execute(reference),
+      ),
     ];
     for (const worker of this.workers) {
       await worker.waitUntilReady();
@@ -76,6 +79,7 @@ export class FoundationJobsWorker {
           outboxQueue("import.confirm.requested"),
           outboxQueue("import.undo.requested"),
           outboxQueue("export.create.requested"),
+          outboxQueue("tenant.export.requested"),
         ],
       },
       "导入导出消费者已就绪",
@@ -86,7 +90,8 @@ export class FoundationJobsWorker {
     topic:
       | "import.confirm.requested"
       | "import.undo.requested"
-      | "export.create.requested",
+      | "export.create.requested"
+      | "tenant.export.requested",
     run: (reference: OutboxReference) => Promise<unknown>,
   ) {
     const worker = new Worker(

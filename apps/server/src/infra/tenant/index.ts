@@ -1,4 +1,8 @@
-export { schoolSchemaName } from "./schema-name.js";
+export { MigrationRegistry } from "./migration-registry.js";
+export {
+  assertSchoolSchemaName,
+  schoolSchemaName,
+} from "./schema-name.js";
 export {
   applySchoolMigrations,
   readSchoolMigrations,

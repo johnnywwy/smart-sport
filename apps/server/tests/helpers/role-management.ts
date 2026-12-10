@@ -25,6 +25,12 @@ import {
   SubscriptionsService,
 } from "../../src/modules/platform/subscription/index.js";
 import {
+  TenantsController,
+  TenantsExecutionService,
+  TenantsRepository,
+  TenantsService,
+} from "../../src/modules/platform/tenants/index.js";
+import {
   SchoolDataScopeRepository,
   SchoolDataScopeService,
 } from "../../src/modules/school/data-scope/index.js";
@@ -361,6 +367,7 @@ export async function roleManagementFixture(
       NotificationsController,
       TodosController,
       SubscriptionsController,
+      TenantsController,
       AgentGrantOverviewController,
       SchoolAppsController,
       ...(storage
@@ -415,6 +422,8 @@ export async function roleManagementFixture(
       SubscriptionRequestsRepository,
       SubscriptionRequestsService,
       SubscriptionsService,
+      TenantsService,
+      TenantsRepository,
       SubscriptionStateService,
       TasksService,
       NotificationsRepository,
@@ -439,6 +448,7 @@ export async function roleManagementFixture(
             ExportsService,
             ExportsExecutionService,
             ExportsRepository,
+            TenantsExecutionService,
           ]
         : []),
       RolloverExecutionService,
