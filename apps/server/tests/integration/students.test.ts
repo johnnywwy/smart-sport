@@ -329,6 +329,148 @@ it("学生建档加密存储、脱敏展示、索引查重与升学复用、敏�
   expect(afterDel.status).toBe(404);
 });
 
+it("学生回收站恢复主行与查重索引，撞名冲突与过期行被拒", async () => {
+  const year = await f.calendar(2023);
+  const school = await f.school({ "2": 3 });
+  const admin = await f.actor(school.schoolId);
+  await f.role(admin.identityId, school.schoolId, "all", "manage");
+  const cal = `academicYearId=${year.academicYearId}&semesterId=${year.semesterId}`;
+  const classId = (await f.classes(school, [2022]))[0] as string;
+  const idNo = "33010620130520234Y";
+  const create = (studentNo: string) =>
+    f.request(
+      `/schools/${school.schoolId}/students?${cal}`,
+      "POST",
+      {
+        studentNo,
+        name: "回收生",
+        gender: 2,
+        birthday: "2013-05-20T00:00:00.000Z",
+        idType: "resident_id",
+        idNo,
+        classId,
+      },
+      admin.token,
+      v7(),
+    );
+  const first = await create("R2023001");
+  expect(first.status).toBe(201);
+  const created = successResponseSchema(studentMutationResultSchema).parse(
+    await first.json(),
+  ).data;
+  const del1 = await f.request(
+    `/schools/${school.schoolId}/students/${created.id}?${cal}`,
+    "DELETE",
+    { version: 0 },
+    admin.token,
+  );
+  expect(del1.status).toBe(200);
+  const deleted = successResponseSchema(studentMutationResultSchema).parse(
+    await del1.json(),
+  ).data;
+  const bin = await f.request(
+    `/schools/${school.schoolId}/students?${cal}&deleted=true`,
+    "GET",
+    undefined,
+    admin.token,
+  );
+  expect(bin.status).toBe(200);
+  const binData = successResponseSchema(studentListSchema).parse(
+    await bin.json(),
+  ).data;
+  expect(binData.items[0]).toMatchObject({
+    id: created.id,
+    allowedActions: ["restore"],
+    deletedAt: expect.any(String),
+    version: deleted.version,
+  });
+  const conflict = await f.request(
+    `/schools/${school.schoolId}/students/${created.id}/restore?${cal}`,
+    "POST",
+    { version: deleted.version + 99 },
+    admin.token,
+  );
+  expect(conflict.status).toBe(409);
+  expect(await conflict.json()).toMatchObject({ code: 90002 });
+  const ok = await f.request(
+    `/schools/${school.schoolId}/students/${created.id}/restore?${cal}`,
+    "POST",
+    { version: deleted.version },
+    admin.token,
+  );
+  expect(ok.status).toBe(200);
+  const restored = successResponseSchema(studentMutationResultSchema).parse(
+    await ok.json(),
+  ).data;
+  expect(restored.version).toBe(deleted.version + 1);
+  const visible = await f.request(
+    `/schools/${school.schoolId}/students/${created.id}?${cal}`,
+    "GET",
+    undefined,
+    admin.token,
+  );
+  expect(visible.status).toBe(200);
+  const again = await f.request(
+    `/schools/${school.schoolId}/students/${created.id}/restore?${cal}`,
+    "POST",
+    { version: restored.version },
+    admin.token,
+  );
+  expect(again.status).toBe(404);
+  // 撞名：删后再建同证件学生，恢复旧行应冲突。
+  const del2 = await f.request(
+    `/schools/${school.schoolId}/students/${created.id}?${cal}`,
+    "DELETE",
+    { version: restored.version },
+    admin.token,
+  );
+  expect(del2.status).toBe(200);
+  const deleted2 = successResponseSchema(studentMutationResultSchema).parse(
+    await del2.json(),
+  ).data;
+  const second = await create("R2023001");
+  expect(second.status).toBe(201);
+  const clash = await f.request(
+    `/schools/${school.schoolId}/students/${created.id}/restore?${cal}`,
+    "POST",
+    { version: deleted2.version },
+    admin.token,
+  );
+  expect(clash.status).toBe(409);
+  expect(await clash.json()).toMatchObject({ code: 20103 });
+  const audits = (
+    await f.pool.query(
+      "SELECT action FROM public.audit_logs WHERE target_id=$1 ORDER BY created_at",
+      [created.id],
+    )
+  ).rows.map((row: { action: string }) => row.action);
+  expect(audits).toContain("student.restore");
+  // 超过保留期：列表不展示，直调恢复按不存在处理。
+  await f.pool.query(
+    `UPDATE school_${school.schoolId.toLowerCase().replaceAll("-", "")}.students SET deleted_at = now() - interval '400 days' WHERE id = $1`,
+    [created.id],
+  );
+  const staleBin = await f.request(
+    `/schools/${school.schoolId}/students?${cal}&deleted=true`,
+    "GET",
+    undefined,
+    admin.token,
+  );
+  expect(staleBin.status).toBe(200);
+  expect(
+    successResponseSchema(studentListSchema).parse(await staleBin.json()).data
+      .total,
+  ).toBe(0);
+  const stale = await f.request(
+    `/schools/${school.schoolId}/students/${created.id}/restore?${cal}`,
+    "POST",
+    { version: deleted2.version },
+    admin.token,
+  );
+  expect(stale.status).toBe(404);
+  expect(await stale.json()).toMatchObject({ code: 90004 });
+});
+
 it("年级组长与体育教师的学生列表与详情严格遵循数据范围隔离", async () => {
   const year = await f.calendar(2027);
   const school = await f.school({ "2": 3 });

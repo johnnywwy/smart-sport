@@ -12,6 +12,7 @@ import { MemberCredentials } from "../../../infra/crypto/member-credentials.js";
 import { TenantService } from "../../../infra/tenant/index.js";
 import type { StudentIndexStatus } from "../../../schema/student-index.js";
 import type { IdentityContext } from "../../platform/identity-context/index.js";
+import { ParamsService } from "../../platform/params/index.js";
 import { SchoolDataScopeService } from "../data-scope/index.js";
 import { StudentsRepository } from "./students.repository.js";
 
@@ -43,31 +44,43 @@ export class StudentMutationsService {
     @Inject(SchoolDataScopeService)
     private readonly scopes: SchoolDataScopeService,
     @Inject(MemberCredentials) private readonly credentials: MemberCredentials,
+    @Inject(ParamsService) private readonly params: ParamsService,
   ) {}
 
   async authorize(
-    action: "create" | "update" | "delete",
+    action: "create" | "update" | "delete" | "restore",
     schoolId: string,
     calendar: ClassCalendarQuery,
     actor: IdentityContext,
     id?: string,
   ) {
+    const permissionAction = action === "restore" ? "delete" : action;
     const scope = await this.scopes.resolve(
       actor.identityId,
-      `school:student:${action}`,
+      `school:student:${permissionAction}`,
       schoolId,
       calendar,
     );
     const school = await this.tenants.forSchool(scope.schoolId);
     if (!this.repository.isLocal(school)) throw new ApiException(13004);
     if (id) {
+      const deletedAfter =
+        action === "restore" ? await this.deletedBoundary() : undefined;
       const target = await this.repository.findScoped(
         school,
         scope,
         id.toLowerCase(),
+        deletedAfter,
       );
       if (!target) throw new ApiException(90004);
     }
+  }
+
+  /** 回收站保留期截止；恢复接口直调过期行按不存在处理。 */
+  private async deletedBoundary() {
+    return new Date(
+      Date.now() - (await this.params.get("recycle.retention_days")) * 86400000,
+    );
   }
 
   create(
@@ -513,5 +526,86 @@ export class StudentMutationsService {
         version: deleted.version,
       });
     });
+  }
+
+  restore(
+    schoolId: string,
+    id: string,
+    calendar: ClassCalendarQuery,
+    input: DeleteStudent,
+    actor: IdentityContext,
+    metadata: Metadata,
+  ) {
+    const targetId = id.toLowerCase();
+    return this.repository
+      .transaction(async (tx) => {
+        await this.repository.lock(tx, schoolId);
+        const scope = await this.scopes.resolve(
+          actor.identityId,
+          "school:student:delete",
+          schoolId,
+          calendar,
+        );
+        const school = await this.tenants.forSchoolTransaction(
+          tx,
+          scope.schoolId,
+        );
+        if (!this.repository.isLocal(school)) throw new ApiException(13004);
+        const deletedAfter = await this.deletedBoundary();
+        const target = await this.repository.lockTarget(
+          tx,
+          school,
+          scope,
+          targetId,
+          deletedAfter,
+        );
+        if (!target) throw new ApiException(90004);
+        if (target.version !== input.version) throw new ApiException(90002);
+        const restored = await this.repository.restoreStudent(
+          tx,
+          school,
+          scope,
+          targetId,
+          input.version,
+          actor.userId,
+          deletedAfter,
+        );
+        if (!restored) throw new ApiException(90002);
+        const indexRestored = await this.repository.restoreIndex(
+          tx,
+          target.studentIndexId,
+          scope.schoolId,
+          targetId,
+          actor.userId,
+        );
+        if (!indexRestored) throw new ApiException(90002);
+        await this.repository.audit(tx, {
+          orgId: scope.schoolId,
+          schoolId: scope.schoolId,
+          userId: actor.userId,
+          identityId: actor.identityId,
+          action: "student.restore",
+          targetType: "student",
+          targetId: restored.id,
+          changes: {
+            studentNo: target.studentNo,
+            name: target.name,
+            maskedIdNo: this.credentials.maskedIdCard(target.idCardEnc),
+          },
+          ...metadata,
+          createdAt: new Date(),
+        });
+        return studentMutationResultSchema.parse({
+          id: restored.id,
+          version: restored.version,
+        });
+      })
+      .catch((error) => {
+        if (isUniqueViolation(error, "students_student_no_active_unique"))
+          throw new ApiException(20103);
+        if (isUniqueViolation(error, "student_index_studying_hash_unique"))
+          throw new ApiException(20103);
+        throw error;
+      });
   }
 }

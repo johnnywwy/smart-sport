@@ -107,13 +107,37 @@ export function studentScopeFilter(
   school: SchoolDatabase,
   scope: SchoolRowScope,
 ): SQL {
+  return studentScopeWhere(school, scope, null) as SQL;
+}
+
+/** 已删学生按同一范围口径，只把删除状态换成保留期内已删。 */
+export function deletedStudentScopeFilter(
+  school: SchoolDatabase,
+  scope: SchoolRowScope,
+  deletedAfter: Date,
+): SQL {
+  return studentScopeWhere(school, scope, deletedAfter) as SQL;
+}
+
+function studentScopeWhere(
+  school: SchoolDatabase,
+  scope: SchoolRowScope,
+  deletedAfter: Date | null,
+): SQL {
   const { db, t } = school;
   if (
     scope.schoolId !== school.schoolId ||
     scope.schoolId !== scope.selection.schoolId
   )
     return sql`false`;
-  if (wholeSchool(scope.selection)) return isNull(t.students.deletedAt);
+  const deletedState = deletedAfter
+    ? and(
+        isNotNull(t.students.deletedAt),
+        gt(t.students.deletedAt, deletedAfter),
+      )
+    : isNull(t.students.deletedAt);
+  if (!deletedState) return sql`false`;
+  if (wholeSchool(scope.selection)) return deletedState;
   const enrolledClass = exists(
     db
       .select({ id: t.studentEnrollments.id })
@@ -124,7 +148,10 @@ export function studentScopeFilter(
           eq(t.studentEnrollments.studentId, t.students.id),
           eq(t.studentEnrollments.academicYearId, scope.academicYearId),
           isNull(t.studentEnrollments.deletedAt),
-          classScopeFilter(school, scope),
+          // 已删分支：行政班可存活可已删，只要求命中选择范围，不要求行政班已删。
+          deletedAfter
+            ? classRangeHit(school, scope)
+            : classScopeFilter(school, scope),
         ),
       ),
   );
@@ -149,10 +176,37 @@ export function studentScopeFilter(
           ),
       )
     : sql`false`;
-  return and(
-    isNull(t.students.deletedAt),
-    or(enrolledClass, teachingMember),
-  ) as SQL;
+  return and(deletedState, or(enrolledClass, teachingMember)) as SQL;
+}
+
+/** 已删学生恢复范围判断：行政班删除状态不参与，只看选择集命中。 */
+function classRangeHit(school: SchoolDatabase, scope: SchoolRowScope): SQL {
+  const { t } = school;
+  if (wholeSchool(scope.selection)) return sql`true`;
+  const grades = (scope.selection.grades ?? []).flatMap((code) => {
+    const stage = Math.floor(code / 10);
+    const ordinal = code % 10;
+    const years = scope.stageYears[String(stage)];
+    return Number.isInteger(code) && years && ordinal >= 1 && ordinal <= years
+      ? [
+          and(
+            eq(t.classes.stage, stage),
+            eq(t.classes.entryYear, scope.academicStartYear - ordinal + 1),
+          ),
+        ]
+      : [];
+  });
+  return (
+    or(
+      ...grades,
+      scope.selection.classIds?.length
+        ? inArray(t.classes.id, scope.selection.classIds)
+        : undefined,
+      scope.selection.collegeIds?.length
+        ? inArray(t.classes.collegeId, scope.selection.collegeIds)
+        : undefined,
+    ) ?? sql`false`
+  );
 }
 
 /** 教学班限所选学期；细分范围可见的学生名单仍须另用studentScopeFilter逐行过滤。 */
