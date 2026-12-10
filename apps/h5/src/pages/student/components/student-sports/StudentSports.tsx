@@ -1,23 +1,53 @@
+import { Button, Spinner } from "@heroui/react";
 import { Cell, CellGroup } from "../../../../shared/components/cell/Cell";
+import { useSportItems } from "../../../../shared/hooks/mobile/use-student-sports";
+import { SportRecords } from "../sport-records/SportRecords";
+import { TodayTasks } from "../today-tasks/TodayTasks";
 import "./StudentSports.css";
 
-const SPORTS = ["跳绳", "跑步", "仰卧起坐", "坐位体前屈"] as const;
-
 /**
- * 学生运动入口框架（T-214）：项目入口按学校开通应用显示（T-215 菜单联调
- * 后收敛），运动记录列表待运动模块接入后在此分页展示。
+ * 学生运动页（T-222）：运动项目取学校字典真实数据；今日任务可直接打卡；
+ * 下方为本人运动记录流水。字典失败时保留重试与空状态，不写死示例项目。
  */
 export function StudentSports() {
+  const items = useSportItems();
   return (
     <div className="student-sports">
-      <CellGroup>
-        {SPORTS.map((name) => (
-          <Cell key={name} title={name} value="查看" />
-        ))}
-      </CellGroup>
-      <p className="student-sports-empty">
-        我的运动记录待运动模块接入后显示，可在这里回看每次练习。
-      </p>
+      <section aria-label="今日任务">
+        <h2 className="student-sports-title">今日任务</h2>
+        <TodayTasks />
+      </section>
+      <section aria-label="运动项目">
+        <h2 className="student-sports-title">运动项目</h2>
+        {items.isLoading ? (
+          <p className="student-sports-state" role="status">
+            <Spinner size="sm" /> 正在加载运动项目…
+          </p>
+        ) : items.isError ? (
+          <div className="student-sports-state" role="alert">
+            <span>运动项目加载失败。</span>
+            <Button
+              variant="secondary"
+              size="sm"
+              onPress={() => void items.refetch()}
+            >
+              重试
+            </Button>
+          </div>
+        ) : (items.data?.length ?? 0) === 0 ? (
+          <p className="student-sports-empty">学校还没有启用的运动项目。</p>
+        ) : (
+          <CellGroup>
+            {(items.data ?? []).map((item) => (
+              <Cell key={item.code} title={item.name} value={item.unit} />
+            ))}
+          </CellGroup>
+        )}
+      </section>
+      <section aria-label="我的运动记录">
+        <h2 className="student-sports-title">我的运动记录</h2>
+        <SportRecords />
+      </section>
     </div>
   );
 }

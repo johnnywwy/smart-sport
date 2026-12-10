@@ -20,3 +20,13 @@
   font-size: 13px;
   line-height: 1.6;
 }
+
+.student-home-week {
+  margin: 0;
+  font-size: 20px;
+  line-height: 1.4;
+}
+
+.student-home-week strong {
+  font-size: 28px;
+}

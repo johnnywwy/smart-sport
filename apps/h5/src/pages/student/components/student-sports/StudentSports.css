@@ -1,7 +1,22 @@
 .student-sports {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 20px;
+}
+
+.student-sports-title {
+  margin: 0 0 10px;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.student-sports-state {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--muted, #667085);
+  font-size: 14px;
 }
 
 .student-sports-empty {

@@ -75,6 +75,22 @@ export class SportsRepository extends SchoolWriteRepository {
     }));
   }
 
+  /** 项目编码到显示名称的映射；名称来自全局字典，任务表本身只存编码。 */
+  async sportItemNames(codes: readonly string[]) {
+    const unique = [...new Set(codes)].filter(Boolean);
+    if (!unique.length) return new Map<string, string>();
+    const rows = await this.sources.get().db.execute(sql`
+        SELECT value, label FROM public.dict_items
+        WHERE type_code = 'sport_item' AND value IN (${sql.join(
+          unique.map((code) => sql`${code}`),
+          sql`, `,
+        )}) AND deleted_at IS NULL`);
+    const list =
+      (rows as unknown as { rows?: Array<{ value: string; label: string }> })
+        .rows ?? (rows as unknown as Array<{ value: string; label: string }>);
+    return new Map(list.map((r) => [r.value, r.label]));
+  }
+
   /** 教师本人任教班级（按任课关系实时查，不用数据范围代替任教关系）。 */
   async teachingClasses(
     school: SchoolDatabase,
@@ -364,12 +380,15 @@ export class SportsRepository extends SchoolWriteRepository {
         ),
       );
     const names = await this.classNames(school, rows);
+    const itemNames = await this.sportItemNames(
+      rows.map((r) => r.sportItemCode),
+    );
     return rows.map((r) => ({
       ...r,
       classKind: r.classKind as "admin" | "teaching",
       requirementType: r.requirementType as "count" | "duration",
       status: r.status as "active" | "closed",
-      sportItemName: r.sportItemCode,
+      sportItemName: itemNames.get(r.sportItemCode) ?? r.sportItemCode,
       className: names.get(`${r.classKind}:${r.classId}`) ?? r.classId,
     }));
   }
@@ -528,12 +547,15 @@ export class SportsRepository extends SchoolWriteRepository {
       )
       .orderBy(asc(t.sportTasks.deadline));
     const names = await this.classNames(school, deliveries);
+    const itemNames = await this.sportItemNames(
+      deliveries.map((r) => r.sportItemCode),
+    );
     return deliveries.map((r) => ({
       ...r,
       classKind: r.classKind as "admin" | "teaching",
       requirementType: r.requirementType as "count" | "duration",
       status: r.status as "active" | "closed",
-      sportItemName: r.sportItemCode,
+      sportItemName: itemNames.get(r.sportItemCode) ?? r.sportItemCode,
       className: names.get(`${r.classKind}:${r.classId}`) ?? r.classId,
     }));
   }
@@ -633,11 +655,14 @@ export class SportsRepository extends SchoolWriteRepository {
       .limit(pageSize)
       .offset((page - 1) * pageSize);
     const names = await this.classNames(school, rows);
+    const itemNames = await this.sportItemNames(
+      rows.map((r) => r.sportItemCode),
+    );
     return {
       total: Number(total),
       items: rows.map((r) => ({
         ...r,
-        sportItemName: r.sportItemCode,
+        sportItemName: itemNames.get(r.sportItemCode) ?? r.sportItemCode,
         className: names.get(`${r.classKind}:${r.classId}`) ?? r.classId,
       })),
     };

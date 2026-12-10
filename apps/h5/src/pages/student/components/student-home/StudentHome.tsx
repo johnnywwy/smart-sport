@@ -1,12 +1,17 @@
 import { Card } from "@heroui/react";
 import type { IdentitySummary } from "@smart-sport/contracts";
+import { useStudentToday } from "../../../../shared/hooks/mobile/use-student-sports";
+import { TodayTasks } from "../today-tasks/TodayTasks";
 import "./StudentHome.css";
 
 /**
- * 学生首页框架（T-214）：问候与班级来自登录身份；今日任务、本周运动天数、
- * 最近成绩与最新通知待运动与成绩模块接入后在此接真实数据，当前显示说明。
+ * 学生首页（T-214 框架，T-222 接入运动）：问候与班级来自登录身份；
+ * 今日任务与本周运动天数取真实运动接口，最近成绩待体测模块接入，
+ * 这里只显示空状态，不编造分数。
  */
 export function StudentHome({ identity }: { identity: IdentitySummary }) {
+  const today = useStudentToday();
+  const weekDays = today.data?.weekSportDays;
   return (
     <div className="student-home">
       <Card>
@@ -22,12 +27,9 @@ export function StudentHome({ identity }: { identity: IdentitySummary }) {
       <Card>
         <Card.Header>
           <Card.Title>今日任务</Card.Title>
-          <Card.Description>
-            运动任务模块接入后显示今日任务卡片。
-          </Card.Description>
         </Card.Header>
         <Card.Content>
-          <p className="student-home-empty">今天暂时没有运动任务。</p>
+          <TodayTasks />
         </Card.Content>
       </Card>
       <div className="student-home-row">
@@ -36,7 +38,17 @@ export function StudentHome({ identity }: { identity: IdentitySummary }) {
             <Card.Title>本周运动</Card.Title>
           </Card.Header>
           <Card.Content>
-            <p className="student-home-empty">待接入运动记录后显示天数。</p>
+            {today.isLoading ? (
+              <p className="student-home-empty">加载中…</p>
+            ) : today.isError ? (
+              <p className="student-home-empty">
+                本周天数加载失败，下拉刷新重试。
+              </p>
+            ) : (
+              <p className="student-home-week">
+                <strong>{weekDays ?? 0}</strong> 天
+              </p>
+            )}
           </Card.Content>
         </Card>
         <Card className="student-home-mini">

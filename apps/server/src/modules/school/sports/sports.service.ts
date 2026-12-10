@@ -10,7 +10,6 @@ import {
   sportTaskClassOptionsSchema,
   sportTaskDetailSchema,
   sportTaskListSchema,
-  sportTaskSchema,
   studentTodayTasksSchema,
   submitSportRecordResultSchema,
   type UpdateSportTask,
@@ -26,10 +25,7 @@ import {
   GuardianLinksRepository,
   MobileLoginRepository,
 } from "../../platform/mobile/index.js";
-import {
-  type SportDeliveryWithTask,
-  SportsRepository,
-} from "./sports.repository.js";
+import { SportsRepository } from "./sports.repository.js";
 
 type Metadata = { traceId: string; ip: string; userAgent: string };
 const BUSINESS_ERRORS = [90301];
@@ -227,6 +223,9 @@ export class SportsService {
       school,
       rows.map((r) => r.id),
     );
+    const itemNames = await this.repository.sportItemNames(
+      rows.map((r) => r.sportItemCode),
+    );
     const items = await Promise.all(
       rows.map(async (row) => {
         const mine = deliveries.filter((d) => d.taskId === row.id);
@@ -240,7 +239,7 @@ export class SportsService {
           academicYearId: row.academicYearId,
           semesterId: row.semesterId,
           sportItemCode: row.sportItemCode,
-          sportItemName: row.sportItemCode,
+          sportItemName: itemNames.get(row.sportItemCode) ?? row.sportItemCode,
           requirementType: row.requirementType,
           requirementValue: row.requirementValue,
           label: row.label,
@@ -298,7 +297,10 @@ export class SportsService {
       academicYearId: task.academicYearId,
       semesterId: task.semesterId,
       sportItemCode: task.sportItemCode,
-      sportItemName: task.sportItemCode,
+      sportItemName:
+        (await this.repository.sportItemNames([task.sportItemCode])).get(
+          task.sportItemCode,
+        ) ?? task.sportItemCode,
       requirementType: task.requirementType,
       requirementValue: task.requirementValue,
       label: task.label,
@@ -461,7 +463,7 @@ export class SportsService {
           deliveryId: d.deliveryId,
           taskId: d.taskId,
           sportItemCode: d.sportItemCode,
-          sportItemName: d.sportItemCode,
+          sportItemName: d.sportItemName,
           requirementType: d.requirementType,
           requirementValue: d.requirementValue,
           label: d.label,
@@ -669,7 +671,7 @@ export class SportsService {
           deliveryId: d.deliveryId,
           taskId: d.taskId,
           sportItemCode: d.sportItemCode,
-          sportItemName: d.sportItemCode,
+          sportItemName: d.sportItemName,
           requirementType: d.requirementType,
           requirementValue: d.requirementValue,
           label: d.label,

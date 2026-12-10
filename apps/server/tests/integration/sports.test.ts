@@ -238,6 +238,8 @@ it("教师按任教班级布置、非任教拦截、学生打卡幂等与截止�
     await todayRes.json(),
   ).data;
   expect(today.items).toHaveLength(1);
+  expect(today.items[0]!.sportItemName).toBe("跳绳");
+  expect(list.items[0]!.sportItemName).toBe("跳绳");
   expect(today.items[0]!.completed).toBe(false);
   expect(today.items[0]!.canSubmit).toBe(true);
 
