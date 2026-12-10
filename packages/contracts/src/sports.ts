@@ -76,7 +76,7 @@ export const sportTaskSchoolParamsSchema = z.strictObject({
 export const sportTaskParamsSchema = sportTaskSchoolParamsSchema.extend({
   id: idSchema,
 });
-export const sportDeliveryParamsSchema = sportTaskParamsSchema.extend({
+export const sportDeliveryParamsSchema = sportTaskSchoolParamsSchema.extend({
   deliveryId: idSchema,
 });
 
