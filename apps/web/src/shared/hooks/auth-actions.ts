@@ -43,11 +43,16 @@ export async function loginAccount(
       ? "/modules"
       : "/select-org";
 }
-export async function changeAccountPassword(input: ChangePasswordRequest) {
+export async function changeAccountPassword(
+  input: Omit<ChangePasswordRequest, "client"> & {
+    client?: ChangePasswordRequest["client"];
+  },
+) {
   const generation = useSession.getState().generation;
   await apiClient.request("/api/v1/auth/change-password", emptyResultSchema, {
     method: "POST",
-    body: changePasswordRequestSchema.parse(input),
+    // 后台改密固定声明 admin 端；移动端改密在 H5 内显式传 mobile。
+    body: changePasswordRequestSchema.parse({ client: "admin", ...input }),
   });
   await apiClient.refresh();
   if (useSession.getState().generation !== generation)

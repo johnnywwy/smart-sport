@@ -163,7 +163,7 @@ export class AuthController {
   ) {
     try {
       await this.auth.changePassword(
-        readRefreshCookie(request.headers.cookie),
+        readRefreshCookie(request.headers.cookie, input.client),
         readBearerToken(request.headers.authorization),
         input,
         {
@@ -180,6 +180,8 @@ export class AuthController {
           response,
           null,
           this.config.NODE_ENV === "production",
+          undefined,
+          input.client,
         );
       }
       throw error;
