@@ -55,6 +55,8 @@ export const captchaResponseSchema = z.object({
 export const changePasswordRequestSchema = z.object({
   oldPassword: z.string().min(1),
   newPassword: z.string().min(1),
+  /** 声明所属端以便读取对应端的 refresh Cookie；缺省 admin 兼容现有后台。 */
+  client: authClientSchema.default("admin"),
 });
 export const emptyResultSchema = z.null();
 export type LoginRequest = z.infer<typeof loginRequestSchema>;
