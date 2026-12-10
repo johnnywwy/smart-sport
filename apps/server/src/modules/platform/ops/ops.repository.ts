@@ -149,11 +149,7 @@ export class OpsRepository {
   }
 
   async counts() {
-    const [[queue], [tenantAttention], [failed]] = await Promise.all([
-      this.db
-        .select({ value: count() })
-        .from(schoolTenants)
-        .where(isNull(schoolTenants.deletedAt)),
+    const [[tenantAttention], [failed]] = await Promise.all([
       this.db
         .select({ value: count() })
         .from(schoolTenants)
@@ -186,7 +182,6 @@ export class OpsRepository {
         // 计数失败按 0 计，面板仍可加载其余区块。
       }
     }
-    void queue;
     return {
       queueFailedCount,
       tenantAttentionCount: tenantAttention?.value ?? 0,

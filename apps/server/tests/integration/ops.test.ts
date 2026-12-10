@@ -116,6 +116,8 @@ it("运维面板计数、死信与迁移状态可读，重试闭环且无权限�
   const failure = queue.items.find((item) => item.id === eventId);
   expect(failure?.topic).toBe("export.create.requested");
   expect(failure?.attempts).toBe(11);
+  // 只读角色行不带重试动作，页面据此不渲染按钮（与接口 403 双重收口）。
+  expect(failure?.allowedActions).toEqual([]);
   expect(queue.sources).toContain("default");
 
   // 只读角色重置死信被拒
@@ -169,6 +171,7 @@ it("运维面板计数、死信与迁移状态可读，重试闭环且无权限�
   const row = migrations.items.find((item) => item.schoolId === schoolId);
   expect(row?.status).toBe("failed");
   expect(row?.canRetry).toBe(true);
+  expect(row?.allowedActions).toEqual([]);
 
   // 版本冲突被拒
   const stale = await f.request(

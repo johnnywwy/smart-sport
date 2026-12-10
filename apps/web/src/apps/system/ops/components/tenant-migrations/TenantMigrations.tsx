@@ -20,7 +20,6 @@ export function TenantMigrations({
   data,
   loading,
   error,
-  canUpdate,
   onRetryItem,
   onRefresh,
 }: {
@@ -28,7 +27,6 @@ export function TenantMigrations({
   data: OpsTenantMigrations | undefined;
   loading: boolean;
   error: boolean;
-  canUpdate: boolean;
   onRetryItem: (
     schoolId: string,
     version: number,
@@ -81,7 +79,7 @@ export function TenantMigrations({
                   {item.lastError ? ` · ${item.lastError}` : ""}
                 </p>
               </div>
-              {canUpdate && item.canRetry && (
+              {item.allowedActions.includes("retry") && (
                 <Button
                   size="sm"
                   variant="secondary"

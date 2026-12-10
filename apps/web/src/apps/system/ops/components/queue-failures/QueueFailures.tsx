@@ -9,7 +9,6 @@ export function QueueFailures({
   data,
   loading,
   error,
-  canUpdate,
   onRetryItem,
   onRefresh,
 }: {
@@ -17,7 +16,6 @@ export function QueueFailures({
   data: OpsQueueFailures | undefined;
   loading: boolean;
   error: boolean;
-  canUpdate: boolean;
   onRetryItem: (
     datasource: string,
     id: string,
@@ -88,7 +86,7 @@ export function QueueFailures({
                   })}
                 </p>
               </div>
-              {canUpdate && (
+              {item.allowedActions.includes("retry") && (
                 <Button
                   size="sm"
                   variant="secondary"

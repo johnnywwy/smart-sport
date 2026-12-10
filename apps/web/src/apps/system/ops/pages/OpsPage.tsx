@@ -48,7 +48,6 @@ export function OpsPage({ identityId }: { identityId: string }) {
         data={queue.data}
         loading={queue.isPending}
         error={queue.isError}
-        canUpdate
         onRetryItem={(datasource, id, context) =>
           mutations.retryQueue(datasource, id, context)
         }
@@ -59,7 +58,6 @@ export function OpsPage({ identityId }: { identityId: string }) {
         data={tenants.data}
         loading={tenants.isPending}
         error={tenants.isError}
-        canUpdate
         onRetryItem={(schoolId, version, context) =>
           mutations.retryTenant(schoolId, version, context)
         }

@@ -47,10 +47,12 @@ export class OpsService {
     return this.stable(actor, async (fresh) => {
       this.platform(fresh, VIEW);
       const { items, sources } = await this.repository.queueFailures();
+      const canRetry = fresh.permissions.has(UPDATE);
       return opsQueueFailuresSchema.parse({
         items: items.map((item) => ({
           ...item,
           updatedAt: item.updatedAt.toISOString(),
+          allowedActions: canRetry ? (["retry"] as const) : [],
         })),
         sources,
       });
@@ -72,6 +74,10 @@ export class OpsService {
           lastError: row.tenant.lastError,
           version: row.tenant.version,
           canRetry: RETRYABLE.has(row.tenant.status),
+          allowedActions:
+            RETRYABLE.has(row.tenant.status) && fresh.permissions.has(UPDATE)
+              ? (["retry"] as const)
+              : [],
         })),
       });
     });
