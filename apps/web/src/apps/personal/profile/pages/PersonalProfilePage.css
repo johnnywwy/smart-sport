@@ -1,0 +1,19 @@
+.personal-profile-page {
+  display: grid;
+  gap: 16px;
+}
+.personal-profile-card {
+  background: #fff;
+  border-radius: 16px;
+  padding: 20px;
+}
+.personal-profile-card h2 {
+  font-size: 16px;
+  font-weight: 600;
+  margin-bottom: 6px;
+}
+.personal-profile-desc {
+  color: var(--muted, #667085);
+  font-size: 13px;
+  margin-bottom: 12px;
+}

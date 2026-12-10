@@ -77,6 +77,7 @@ export function ModuleLayout({
       }
       navbar={
         <ModuleHeader
+          moduleCode={module.code}
           moduleName={module.name}
           pageName={pageName}
           identity={identity}

@@ -9,6 +9,7 @@ import {
   ScopeVisibleCell,
   ScopeWorkspace,
 } from "../../apps/organization/scopes";
+import { PersonalProfilePage } from "../../apps/personal/profile/index";
 import { AgentGrantOverviewPage } from "../../apps/platform/agent-grants";
 import { OnboardingPage } from "../../apps/platform/onboarding";
 import { OrganizationsPage } from "../../apps/platform/organizations";
@@ -103,7 +104,13 @@ export function WorkbenchPage() {
       modules={modules.data}
       groups={menus.data ?? []}
       identity={identity}
-      pageName={home ? "工作台" : (selected?.name ?? "页面不存在")}
+      pageName={
+        page === "profile"
+          ? "个人中心"
+          : home
+            ? "工作台"
+            : (selected?.name ?? "页面不存在")
+      }
       contentPadding={
         selected?.key === "preset-roles" ||
         selected?.key === "academic" ||
@@ -122,7 +129,9 @@ export function WorkbenchPage() {
           : "default"
       }
     >
-      {home ? (
+      {page === "profile" ? (
+        <PersonalProfilePage key={identity.id} identityId={identity.id} />
+      ) : home ? (
         <main className="workbench-page">
           <WelcomePanel identity={identity} />
           <PortalKpiGroup type={identity.type} module={module.code} />
