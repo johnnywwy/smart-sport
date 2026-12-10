@@ -9,7 +9,7 @@
 
 ### 当前 Web 安装方式
 
-本项目按用户指定的 CollectUI 文档，使用 `hpsetup@4.7.4 react --auto` 下载 HeroUI React Pro。通过 `HEROUI_KEY` 环境变量注入密钥，不配置明文仓库凭据。安装步骤与当前交付边界见 `docs/DEVELOPMENT.md`。
+本项目按用户指定的 SupplyUI 安装说明，使用 `heroui-setup@1.0.4 react --auto` 下载 HeroUI React Pro。通过 `HEROUI_KEY` 环境变量注入密钥（`suweb_...`），不配置明文仓库凭据。安装步骤与当前交付边界见 `docs/DEVELOPMENT.md`。
 
 ## 2. 提交规范
 

@@ -97,7 +97,7 @@
 3. 不确定某个 API 是否存在时，查已安装包的类型定义或官方文档，不要猜。
 4. 需要引入文档里没有列出的新依赖时，先说明理由，得到同意后再加。
 
-**HeroUI Pro**：已授权（2026-11-18 用户确认），门户页和整体布局使用 HeroUI Pro，按 `docs/DEVELOPMENT.md` 用 `HEROUI_KEY` 安装；密钥只放环境变量和 CI secret，不写进仓库。移动端 H5 不使用 Pro。
+**HeroUI Pro**：已授权（2026-11-18 用户确认），门户页和整体布局使用 HeroUI Pro，按 `docs/DEVELOPMENT.md` 用 SupplyUI `heroui-setup@1.0.4` 和 `HEROUI_KEY` 安装；密钥只放环境变量和 CI secret，不写进仓库。移动端 H5 不使用 Pro。
 
 **开发机是 Windows 11**：`package.json` 里的脚本要跨平台，不要写只能在 bash 下运行的命令。
 

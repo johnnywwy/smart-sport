@@ -13,9 +13,9 @@ pnpm setup:hero
 pnpm dev
 ```
 
-HeroUI React Pro 按用户指定的 [CollectUI Web 文档](https://docs.collectui.pro/zh/web/quick-start) 和 [hpsetup 用法](https://docs.collectui.pro/zh/hpsetup/usage) 安装。使用 `hpsetup@4.7.4 react --auto`，仅安装 Web 产品。该安装器会下载并恢复 Pro 的组件代码；仅安装 npm 包不足以完成 Pro 接入。未使用 MCP / Skills 服务，因此不需要 personal token。
+HeroUI React Pro 按用户指定的 [SupplyUI 安装说明](https://heroui.supplyui.cc/b/ucrrjsf5) 安装。使用 `heroui-setup@1.0.4 react --auto`，仅安装 Web 产品（密钥为 `suweb_...`）。该安装器会下载并恢复 Pro 的组件代码；仅安装 npm 包不足以完成 Pro 接入。未使用 MCP / Skills 服务，因此不需要额外令牌。
 
-`hpsetup` 会读取 `HEROUI_KEY`，使用用户目录下的缓存，并可能自动更新 Pro 版本与 peer 依赖。重新运行后必须审查 package.json 和锁文件变更；本仓库锁定本次验收的精确版本。不要把更新命令放进普通 postinstall。
+`heroui-setup` 会读取 `HEROUI_KEY`，使用用户目录下的缓存，并可能自动更新 Pro 版本与 peer 依赖。重新运行后必须审查 package.json 和锁文件变更；本仓库锁定本次验收的精确版本（`heroui-setup@1.0.4`）。不要把更新命令放进普通 postinstall。
 
 ```sh
 pnpm lint
