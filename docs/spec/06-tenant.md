@@ -85,6 +85,42 @@ T-060只提供内部基础设施入口，没有新增HTTP接口。学校库尚�
 | POST | `/tenants/:schoolId/archive` | `platform:subscription:update`  | 归档                           |
 | POST | `/tenants/:schoolId/destroy` | `platform:subscription:approve` | 销毁（需已确认交付）           |
 
+### 4.3 学校库导出、归档与销毁执行（T-063）
+
+- 实际路径带 `/api/v1` 前缀：`GET /tenants`、`GET /tenants/:schoolId`、
+  `POST /tenants/:schoolId/export`、`POST /tenants/:schoolId/archive`、
+  `POST /tenants/:schoolId/destroy`。列表与详情用 `platform:onboarding:view`，
+  导出与归档用 `platform:subscription:update`，销毁用 `platform:subscription:approve`。
+  列表按当前身份的 `onboarding:view` 范围过滤（全量范围不过滤）；详情先核范围，
+  登记不存在返回 404。无功能权限 403，范围外 404，不从查看权限推断写权限。
+- 导出只登记任务（类型 `tenant_export`）与 `tenant_export_requests` 行并写
+  `tenant.export.requested` 事件（HTTP 201 立即返回任务）；同校已有
+  queued/running 时拒绝重复登记（90002）。worker 按固定白名单逐表只读导出
+  九张业务表与 `_migrations`（`to_jsonb` 按主键排序），生成 `manifest.json`
+  与 ZIP；ZIP 无新增依赖，由模块内最小写入器生成并有单元测试。
+  登记状态为 `provisioning` 或 `destroyed` 不可导出（13006），
+  `active/suspended/failed/archived` 可导出，归档后仍可先导出再销毁。
+- 导出文件以 `purpose='tenant-export'` 落 `files` 表（学校归属为空、归属导出人），
+  公开迁移 0058 仅对该用途放宽至 1GiB，普通导入/导出仍限 20MiB；
+  outbox 迁移 0008 放行 `tenant.export.requested` 主题。文件 24 小时过期。
+  敏感字段保留库内密文与哈希原样，压缩包、审计与日志均不解密、不记录明文内容。
+- worker 成功收敛事务创建一条 `tenant_delivery_confirm` 待办
+  （`assigneeOrgId`=公司组织、`requiredPermission=platform:subscription:approve`、
+  `refType=tenant_export_request`、请求行回写 `delivery_todo_id`）。
+  处理函数拒绝发起人自审（13004），整个处理事务回滚。
+- 归档只改登记状态为 `archived` 并递增版本，schema 保留；已归档或已销毁再归档
+  返回 13006。归档与销毁先取迁移会话锁，再在事务内重读身份、复核动作权限与范围、
+  校验版本（冲突 90002）后改状态，并写 `tenant.archive` 审计。
+- 销毁前置（同一事务、删除前复核）：存在一条 `done` 导出且文件未删未过期、
+  关联待办为 `approved`；导出发起人、待办创建人、待办处理人与销毁执行人互不相同。
+  完全缺失合格交付返回 13005，涉及执行人本人返回 13004，
+  已销毁返回 13006。默认数据源在公库事务内删 schema 并更新登记；
+  独立数据源先在目标库删除 schema 再更新公库登记，重跑幂等收尾。
+  销毁写 `tenant.destroy` 审计（`targetType=school_tenant`）。
+- 前端在服务与应用详情的“学校库”面板按服务端 `allowedActions`
+  显示全量导出、归档、销毁入口，销毁/归档经 HeroUI 确认弹窗带版本提交，
+  成功后刷新订阅与租户查询；导出成功提示去任务中心查看进度。
+
 ## 6. 验收标准
 
 - 新学校开通后自动具备最新版本的全部学校表。

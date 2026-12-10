@@ -1,5 +1,30 @@
 # 地基 M1 进度记录
 
+## 2026-12-10 · 学校库导出、归档与销毁（T-063）
+
+- 契约先行提交 `ad915af`：学校库状态、列表、导出登记、版本与动作契约，
+  错误码 13005/13006 与 outbox 主题 `tenant.export.requested`。
+- 后端新增租户生命周期模块：列表与详情（`platform:onboarding:view`）、
+  全量导出登记（`platform:subscription:update`，同校 queued/running 不重复）、
+  归档（`subscription:update`）、销毁（`subscription:approve`）。
+  导出在 worker 按白名单逐表导出九张业务表与 `_migrations` JSON 并打 ZIP
+  （模块内最小 ZIP 写入器，含 CRC 单测），生成 `manifest.json` 后在完成事务
+  创建 `tenant_delivery_confirm` 待办；文件以 `tenant-export` 用途落库
+  （迁移 0058 放宽该用途至 1GiB，普通导入/导出仍限 20MiB），outbox 新增
+  0008 主题迁移。敏感字段保留库内密文/哈希原样，不解密、不写日志明文。
+- 销毁前同事务复核：存在已批准交付待办、文件未过期，导出发起人、待办创建人、
+  待办处理人与执行人两两分离；缺失交付 13005，涉及本人 13004，状态不允许
+  13006，版本冲突 90002。默认库同事务删 schema，独立库先删目标 schema 再更新
+  登记，重跑幂等；归档与销毁共用迁移会话锁防与迁移并发。审计动作
+  `tenant.export`、`tenant.archive`、`tenant.destroy`。
+- 前端在服务与应用详情新增“学校库”面板：状态、schema 版本、数据源、
+  交付确认与按服务端 `allowedActions` 显示的导出/归档/销毁按钮，归档与销毁
+  走 HeroUI 确认弹窗并带版本，变更走统一右上角提示；CSS 归属面板组件目录。
+- 验证：contracts 148 项、server 单测 93 项、web 415 项、租户生命周期集成
+  1 项（导出 ZIP 与 manifest、交付自审拦截、归档后可再导出、销毁删 schema
+  与审计）、全量集成 557 项中 2 项受影响用例已修正并复跑通过；全仓类型、
+  依赖、lint 与 web/server 构建通过。生产环境未改动，本地 API 待重启后生效。
+
 ## 2026-12-10 · 回收站各模块恢复（T-120）
 
 - 在既有列表“回收站”页签基础上，为字典项、学院、专业、行政班、教学班、
