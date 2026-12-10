@@ -22,7 +22,7 @@ test("声明 M1 五个应用与全部功能模块", () => {
       (count, app) => count + Object.keys(app.features).length,
       0,
     ),
-    28,
+    29,
   );
 });
 

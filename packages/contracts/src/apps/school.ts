@@ -55,6 +55,7 @@ export const schoolApp = defineApp({
       name: "代理商授权",
       actions: ["view", "create", "update", "delete"],
     },
+    accessor: { name: "谁能访问本校数据", actions: ["view"] },
   },
   menus: [
     {
@@ -128,6 +129,14 @@ export const schoolApp = defineApp({
       icon: "handshake",
       feature: "agent-grant",
       sort: 90,
+    },
+    {
+      key: "accessor",
+      name: "谁能访问本校数据",
+      path: "/accessors",
+      icon: "eye",
+      feature: "accessor",
+      sort: 100,
     },
   ],
 });

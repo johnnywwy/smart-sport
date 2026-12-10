@@ -151,7 +151,7 @@ export const moduleDefinitions = [
             name: "谁能访问本校数据",
             path: "/accessors",
             icon: "eye",
-            features: [{ app: "school", feature: "agent-grant" }],
+            features: [{ app: "school", feature: "accessor" }],
           },
           {
             key: "audits",

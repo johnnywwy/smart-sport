@@ -66,7 +66,7 @@ test("谁能访问本校数据为授权记录分组内独立菜单，复用代�
   assert.equal(accessors.name, "谁能访问本校数据");
   assert.equal(accessors.path, "/accessors");
   assert.deepEqual(accessors.features, [
-    { app: "school", feature: "agent-grant" },
+    { app: "school", feature: "accessor" },
   ]);
 });
 
