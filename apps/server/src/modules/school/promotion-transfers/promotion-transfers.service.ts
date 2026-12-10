@@ -16,8 +16,10 @@ import {
 } from "../../../infra/tenant/index.js";
 import type { SchoolTransaction } from "../../../infra/tenant/school-write.repository.js";
 import { NotificationsService } from "../../foundation/notifications/index.js";
+import { OutboxService } from "../../foundation/outbox/index.js";
 import { TodosService } from "../../foundation/todos/index.js";
 import type { IdentityContext } from "../../platform/identity-context/index.js";
+import { syncStudentLoginInTransaction } from "../../platform/mobile/index.js";
 import { StudentsRepository } from "../students/index.js";
 import {
   type PromotionTransferRow,
@@ -46,6 +48,7 @@ export class PromotionTransfersService implements OnModuleInit {
     @Inject(NotificationsService)
     private readonly notifications: NotificationsService,
     @Inject(MemberCredentials) private readonly credentials: MemberCredentials,
+    @Inject(OutboxService) private readonly outbox: OutboxService,
   ) {}
 
   /** 待办中心“通过”即表示目标校已选班建档；待办里没有班次信息时钩子直接拒绝。 */
@@ -294,6 +297,23 @@ export class PromotionTransfersService implements OnModuleInit {
             ],
           });
         }
+        // 第二阶段迁索引后同事务同步登录映射并追加事件（幂等跳过分支同样保证映射已收敛）。
+        await syncStudentLoginInTransaction(tx, {
+          studentIndexId: index.id,
+          schoolId: row.toSchoolId,
+          studentNo: input.studentNo,
+          userId: index.userId,
+          actorId: actor.userId,
+        });
+        await this.outbox.append(
+          tx,
+          {
+            topic: "school.student.no_changed",
+            schoolId: row.toSchoolId,
+            payload: { recordId: index.id, version: index.version + 1 },
+          },
+          actor.userId,
+        );
         const updated = await this.repository.decide(
           tx,
           row,
@@ -360,7 +380,11 @@ export class PromotionTransfersService implements OnModuleInit {
       if (!targetClass) throw new ApiException(90004);
       // 已建档（上轮第一阶段成功、第二阶段未收敛）时复用同一学生行，不重复建档。
       const existing = await tx
-        .select({ id: toSchool.t.students.id })
+        .select({
+          id: toSchool.t.students.id,
+          version: toSchool.t.students.version,
+          studentNo: toSchool.t.students.studentNo,
+        })
         .from(toSchool.t.students)
         .where(
           and(
@@ -370,6 +394,7 @@ export class PromotionTransfersService implements OnModuleInit {
         )
         .limit(1);
       const createdStudentId = existing[0]?.id ?? v7();
+      let createdVersion = existing[0]?.version ?? 0;
       if (!existing[0]) {
         if (await this.students.findByStudentNo(tx, toSchool, input.studentNo))
           throw new ApiException(20103);
@@ -389,6 +414,7 @@ export class PromotionTransfersService implements OnModuleInit {
           updatedBy: actor.userId,
         });
         if (!created) throw new ApiException(90500);
+        createdVersion = created.version;
         await this.students.insertEnrollment(tx, toSchool, {
           id: v7(),
           studentId: created.id,
@@ -398,6 +424,17 @@ export class PromotionTransfersService implements OnModuleInit {
           updatedBy: actor.userId,
         });
       }
+      // 远程目标校第一阶段只能在本地事务发事件；平台消费者再按索引现查收敛映射。
+      // 复用已建档行时学号以库内真实值为准，事件不携带学号明文。
+      await this.outbox.append(
+        tx,
+        {
+          topic: "school.student.no_changed",
+          schoolId: row.toSchoolId,
+          payload: { recordId: indexId, version: createdVersion },
+        },
+        actor.userId,
+      );
       await this.repository.auditWrite(tx, datasourceKey, {
         userId: actor.userId,
         identityId: actor.identityId,
@@ -566,6 +603,23 @@ export class PromotionTransfersService implements OnModuleInit {
         },
       ],
     });
+    // 默认数据源升学确认：同事务迁移登录映射并追加引用事件兜底。
+    await syncStudentLoginInTransaction(tx, {
+      studentIndexId: index.id,
+      schoolId: row.toSchoolId,
+      studentNo: created.studentNo,
+      userId: index.userId,
+      actorId: actor.userId,
+    });
+    await this.outbox.append(
+      tx,
+      {
+        topic: "school.student.no_changed",
+        schoolId: row.toSchoolId,
+        payload: { recordId: index.id, version: created.version },
+      },
+      actor.userId,
+    );
     const updated = await this.repository.decide(tx, row, actor.identityId, {
       status: "approved",
       decidedBy: actor.identityId,

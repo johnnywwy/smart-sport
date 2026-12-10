@@ -11,7 +11,9 @@ import { ApiException } from "../../../api-response.js";
 import { MemberCredentials } from "../../../infra/crypto/member-credentials.js";
 import { TenantService } from "../../../infra/tenant/index.js";
 import type { StudentIndexStatus } from "../../../schema/student-index.js";
+import { OutboxService } from "../../foundation/outbox/index.js";
 import type { IdentityContext } from "../../platform/identity-context/index.js";
+import { syncStudentLoginInTransaction } from "../../platform/mobile/index.js";
 import { ParamsService } from "../../platform/params/index.js";
 import { SchoolDataScopeService } from "../data-scope/index.js";
 import { StudentsRepository } from "./students.repository.js";
@@ -45,6 +47,7 @@ export class StudentMutationsService {
     private readonly scopes: SchoolDataScopeService,
     @Inject(MemberCredentials) private readonly credentials: MemberCredentials,
     @Inject(ParamsService) private readonly params: ParamsService,
+    @Inject(OutboxService) private readonly outbox: OutboxService,
   ) {}
 
   async authorize(
@@ -190,6 +193,25 @@ export class StudentMutationsService {
           createdBy: actor.userId,
           updatedBy: actor.userId,
         });
+        // 复用已有索引（升学复学/转回）时学籍学校与学号可能变化：同事务同步登录映射并发事件。
+        if (existingIndex) {
+          await syncStudentLoginInTransaction(tx, {
+            studentIndexId,
+            schoolId: scope.schoolId,
+            studentNo: created.studentNo,
+            userId: existingIndex.userId,
+            actorId: actor.userId,
+          });
+          await this.outbox.append(
+            tx,
+            {
+              topic: "school.student.no_changed",
+              schoolId: scope.schoolId,
+              payload: { recordId: studentIndexId, version: created.version },
+            },
+            actor.userId,
+          );
+        }
         await this.repository.audit(tx, {
           orgId: scope.schoolId,
           schoolId: scope.schoolId,
@@ -447,6 +469,32 @@ export class StudentMutationsService {
           ...metadata,
           createdAt: new Date(),
         });
+        // 学号真正变化时：同事务更新登录映射，并追加引用事件供跨数据源消费者兜底。
+        // indexRow 可能是事务内刚更新过的索引，userId 以它为准；无索引行时用旧值兜底。
+        if (
+          input.studentNo !== undefined &&
+          input.studentNo !== target.studentNo
+        ) {
+          await syncStudentLoginInTransaction(tx, {
+            studentIndexId: target.studentIndexId,
+            schoolId: scope.schoolId,
+            studentNo: updated.studentNo,
+            userId: indexRow?.userId ?? null,
+            actorId: actor.userId,
+          });
+          await this.outbox.append(
+            tx,
+            {
+              topic: "school.student.no_changed",
+              schoolId: scope.schoolId,
+              payload: {
+                recordId: target.studentIndexId,
+                version: updated.version,
+              },
+            },
+            actor.userId,
+          );
+        }
         return studentMutationResultSchema.parse({
           id: updated.id,
           version: updated.version,

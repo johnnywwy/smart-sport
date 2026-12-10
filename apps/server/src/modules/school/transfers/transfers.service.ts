@@ -19,8 +19,10 @@ import {
 import type { SchoolTransaction } from "../../../infra/tenant/school-write.repository.js";
 import { NotificationsService } from "../../foundation/notifications/index.js";
 import { NumbersService } from "../../foundation/numbers/index.js";
+import { OutboxService } from "../../foundation/outbox/index.js";
 import { TodosService } from "../../foundation/todos/index.js";
 import type { IdentityContext } from "../../platform/identity-context/index.js";
+import { syncStudentLoginInTransaction } from "../../platform/mobile/index.js";
 import { StudentsRepository } from "../students/index.js";
 import {
   type TransferRow,
@@ -49,6 +51,7 @@ export class TransfersService implements OnModuleInit {
     @Inject(NotificationsService)
     private readonly notifications: NotificationsService,
     @Inject(MemberCredentials) private readonly credentials: MemberCredentials,
+    @Inject(OutboxService) private readonly outbox: OutboxService,
   ) {}
 
   /** 待办中心处理转学待办时回到同一套业务动作，避免两处状态不一致。 */
@@ -388,6 +391,23 @@ export class TransfersService implements OnModuleInit {
         },
       ],
     });
+    // 转学后登录映射归属新校同事务迁移；事件供跨数据源消费者兜底最终收敛。
+    await syncStudentLoginInTransaction(tx, {
+      studentIndexId: index.id,
+      schoolId: row.toSchoolId,
+      studentNo: created.studentNo,
+      userId: index.userId,
+      actorId: actor.userId,
+    });
+    await this.outbox.append(
+      tx,
+      {
+        topic: "school.student.no_changed",
+        schoolId: row.toSchoolId,
+        payload: { recordId: index.id, version: created.version },
+      },
+      actor.userId,
+    );
     const updated = await this.repository.decide(tx, row, actor.identityId, {
       status: "approved",
       decidedBy: actor.identityId,
