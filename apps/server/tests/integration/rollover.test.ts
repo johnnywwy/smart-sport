@@ -1,5 +1,7 @@
 import {
   apiResponseSchema,
+  promotionTransferListSchema,
+  promotionTransferSchema,
   rolloverPreviewSchema,
   rolloverSchema,
   rolloverViewSchema,
@@ -439,4 +441,125 @@ it("无权限身份返回 403，跨校访问返回 404", async () => {
     other.token,
   );
   expect(cross.status).toBe(404);
+});
+
+it("毕业送对口生成待确认转入，目标校确认后建档，撤回被拦截", async () => {
+  const ctx = await setup();
+  const targetSchool = await f.seed("school", "school-admin");
+  await provision(targetSchool.orgId);
+  // 目标校建一个起始年级班供确认时选班；对口关系写到原校档案。
+  const targetClass = await createClass(targetSchool.orgId, 2, 2027, 1);
+  await f.pool.query(
+    "UPDATE public.school_profiles SET counterpart_school_id=$2 WHERE school_id=$1",
+    [ctx.school.orgId, targetSchool.orgId],
+  );
+
+  const started = await run(ctx, { graduation: "transfer" });
+  expect(started.status, await started.clone().text()).toBe(202);
+  const row = successResponseSchema(rolloverSchema).parse(
+    await started.json(),
+  ).data;
+  const execution = f.app.get(RolloverExecutionService);
+  await execution.run(await reference(row.id ?? ""));
+
+  // 原校升级完成后，毕业生已毕业且生成一条待确认升学转入。
+  expect(await studentStatus(ctx.school.orgId, ctx.s4.id)).toBe("graduated");
+  const pendingRows = await f.pool.query(
+    "SELECT id FROM public.promotion_transfers WHERE rollover_id=$1 AND status='pending'",
+    [row.id ?? ""],
+  );
+  expect(pendingRows.rowCount).toBe(1);
+  const promotionId = String(pendingRows.rows[0].id);
+
+  // 目标校在转入列表里可见并可确认接收（确认时选班、填学号）。
+  const list = successResponseSchema(promotionTransferListSchema).parse(
+    await (
+      await f.request(
+        `/schools/${targetSchool.orgId}/promotion-transfers?direction=in`,
+        "GET",
+        undefined,
+        targetSchool.token,
+      )
+    ).json(),
+  ).data;
+  expect(list.total).toBe(1);
+  expect(list.items[0]?.allowedActions).toEqual(["confirm", "reject"]);
+
+  const confirmed = await f.request(
+    `/schools/${targetSchool.orgId}/promotion-transfers/${promotionId}/confirm`,
+    "POST",
+    {
+      version: list.items[0]?.version ?? 0,
+      classId: targetClass,
+      studentNo: "T2027001",
+    },
+    targetSchool.token,
+    v7(),
+  );
+  expect(confirmed.status, await confirmed.clone().text()).toBe(200);
+  const confirmedRow = successResponseSchema(promotionTransferSchema).parse(
+    await confirmed.json(),
+  ).data;
+  expect(confirmedRow.status).toBe("approved");
+
+  // 目标校已建档：新校有在读学生，学生索引迁移到目标校。
+  const tenants = f.app.get(TenantService);
+  const toDb = await tenants.forSchool(targetSchool.orgId);
+  const [newStudent] = await toDb.db
+    .select()
+    .from(toDb.t.students)
+    .where(
+      and(
+        eq(toDb.t.students.studentNo, "T2027001"),
+        isNull(toDb.t.students.deletedAt),
+      ),
+    );
+  expect(newStudent?.status).toBe("studying");
+  const indexResult = await f.pool.query(
+    "SELECT school_id, student_id, status FROM public.student_index WHERE student_id=$1 AND deleted_at IS NULL",
+    [newStudent?.id ?? ""],
+  );
+  expect((indexResult.rows[0] as { status: string } | undefined)?.status).toBe(
+    "studying",
+  );
+  expect(
+    (indexResult.rows[0] as { school_id: string } | undefined)?.school_id,
+  ).toBe(targetSchool.orgId);
+
+  // 已被目标校确认建档后，原校撤回升级返回 20005 并列明原因。
+  const done = await f.request(
+    `/schools/${ctx.school.orgId}/rollover`,
+    "GET",
+    undefined,
+    ctx.school.token,
+  );
+  const after = successResponseSchema(rolloverViewSchema).parse(
+    await done.json(),
+  ).data;
+  const undo = await f.request(
+    `/schools/${ctx.school.orgId}/rollover/undo`,
+    "POST",
+    { version: after.rollover?.version ?? 0 },
+    ctx.school.token,
+    v7(),
+  );
+  expect(undo.status).toBe(409);
+  const undoBody = apiResponseSchema.parse(await undo.json());
+  expect(undoBody.code).toBe(20005);
+});
+
+it("送对口但未维护对口学校时执行失败并给出字段提示，不生成转入", async () => {
+  const ctx = await setup();
+  const started = await run(ctx, { graduation: "transfer" });
+  expect(started.status, await started.clone().text()).toBe(202);
+  const row = successResponseSchema(rolloverSchema).parse(
+    await started.json(),
+  ).data;
+  const execution = f.app.get(RolloverExecutionService);
+  await expect(execution.run(await reference(row.id ?? ""))).rejects.toThrow();
+  const rows = await f.pool.query(
+    "SELECT id FROM public.promotion_transfers WHERE rollover_id=$1",
+    [row.id ?? ""],
+  );
+  expect(rows.rowCount).toBe(0);
 });

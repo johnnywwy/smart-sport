@@ -30,7 +30,16 @@ export type RolloverPlan = {
   checks: RolloverCheck;
   graduatingClassIds: string[];
   promotingStudents: { id: string; classId: string }[];
-  graduatingStudents: { id: string; indexId: string }[];
+  graduatingStudents: {
+    id: string;
+    indexId: string;
+    name: string;
+    idType: string;
+    idCardEnc: string;
+    idCardHash: string;
+    gender: number;
+    birthday: Date;
+  }[];
   repeatStudents: {
     id: string;
     indexId: string;
@@ -164,7 +173,16 @@ export class RolloverPlanner {
         if (retainedMap.has(student.id)) continue;
         if (ordinal >= years) {
           grade.graduating += 1;
-          graduatingStudents.push({ id: student.id, indexId: student.indexId });
+          graduatingStudents.push({
+            id: student.id,
+            indexId: student.indexId,
+            name: student.name,
+            idType: student.idType,
+            idCardEnc: student.idCardEnc,
+            idCardHash: student.idCardHash,
+            gender: student.gender,
+            birthday: student.birthday,
+          });
           graduatingClassIds.add(klass.id);
         } else {
           grade.promoting += 1;

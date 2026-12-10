@@ -22,6 +22,7 @@ import {
   academicYears,
   importBatches,
   organizations,
+  promotionTransfers,
   schoolProfiles,
   schoolRollovers,
   semesters,
@@ -40,6 +41,7 @@ export type RolloverCreatedIds = {
   graduatedStudents?: string[];
   suspendedStudents?: string[];
   archivedTeachingClasses?: string[];
+  promotionTransfers?: string[];
 };
 
 export type RolloverExecutionResult = {
@@ -431,6 +433,22 @@ export class RolloverRepository extends SchoolWriteRepository {
     return row?.value ?? 0;
   }
 
+  /** 本次升级生成的升学转入已有被目标校确认建档的，撤回升级必须拦截并列明。 */
+  async blockingPromotions(rolloverId: string) {
+    const [row] = await this.sources
+      .get()
+      .db.select({ value: count() })
+      .from(promotionTransfers)
+      .where(
+        and(
+          eq(promotionTransfers.rolloverId, rolloverId),
+          eq(promotionTransfers.status, "approved"),
+          isNull(promotionTransfers.deletedAt),
+        ),
+      );
+    return row?.value ?? 0;
+  }
+
   // ---- 学校库读取（预检查、预览、执行） ----
 
   async classesOf(school: SchoolDatabase, entryYears?: number[]) {
@@ -465,6 +483,11 @@ export class RolloverRepository extends SchoolWriteRepository {
         classId: s.classId,
         status: s.status,
         indexId: s.studentIndexId,
+        gender: s.gender,
+        birthday: s.birthday,
+        idType: s.idType,
+        idCardEnc: s.idCardEnc,
+        idCardHash: s.idCardHash,
       })
       .from(s)
       .where(isNull(s.deletedAt));

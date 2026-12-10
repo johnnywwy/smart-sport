@@ -521,6 +521,10 @@ export const schoolProfiles = pgTable(
     contactName: varchar("contact_name", { length: 64 }),
     contactPhone: text("contact_phone"),
     contactPhoneHash: varchar("contact_phone_hash", { length: 64 }),
+    /** 对口学校（小学→初中、初中→高中）；毕业送对口时据此生成升学转入记录。 */
+    counterpartSchoolId: uuid("counterpart_school_id").references(
+      () => organizations.id,
+    ),
   },
   (t) => [
     uniqueIndex("school_profiles_code_active_unique")
@@ -548,6 +552,7 @@ export { exportRequests } from "./export-requests.js";
 export { files } from "./files.js";
 export { importBatches } from "./import-batches.js";
 export { systemParams } from "./params.js";
+export { promotionTransfers } from "./promotion-transfers.js";
 export { tasks } from "./tasks.js";
 export { todos } from "./todos.js";
 export { transferRequests } from "./transfer-requests.js";

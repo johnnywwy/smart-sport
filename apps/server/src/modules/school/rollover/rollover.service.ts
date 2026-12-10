@@ -332,6 +332,11 @@ export class RolloverService {
       );
       if (transfers > 0) reasons.push("新学年已有被确认的转学");
     }
+    const promotions = await this.repository.blockingPromotions(rollover.id);
+    if (promotions > 0)
+      reasons.push(
+        `已有 ${promotions} 名毕业生被对口学校确认建档，无法撤回本次升级`,
+      );
     const school = await this.tenants.forSchool(schoolId);
     const createdIds = (rollover.createdIds ?? {}) as {
       enrollments?: string[];

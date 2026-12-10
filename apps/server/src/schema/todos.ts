@@ -36,7 +36,7 @@ export const todos = pgTable(
   (t) => [
     check(
       "todos_values_check",
-      sql`${t.type} IN ('transfer_confirm','subscription_review','tenant_delivery_confirm') AND ${t.status} IN ('pending','approved','rejected','cancelled','expired') AND length(btrim(${t.title})) > 0 AND length(btrim(${t.requiredPermission})) > 0 AND length(btrim(${t.refType})) > 0 AND jsonb_typeof(${t.payload}) = 'object' AND ${t.version} >= 0`,
+      sql`${t.type} IN ('transfer_confirm','promotion_confirm','subscription_review','tenant_delivery_confirm') AND ${t.status} IN ('pending','approved','rejected','cancelled','expired') AND length(btrim(${t.title})) > 0 AND length(btrim(${t.requiredPermission})) > 0 AND length(btrim(${t.refType})) > 0 AND jsonb_typeof(${t.payload}) = 'object' AND ${t.version} >= 0`,
     ),
     check(
       "todos_lifecycle_check",

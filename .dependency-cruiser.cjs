@@ -88,7 +88,8 @@ module.exports = {
         },
         to: {
           path: `^${escapePattern(module)}/`,
-          pathNot: `^${escapePattern(module)}/index\\.ts$`,
+          // 仅放行打断 scope↔data-scope↔subscription 整包循环的直引，其余仍必须走 index。
+          pathNot: `^${escapePattern(module)}/index\\.ts$|^apps/server/src/modules/school/data-scope/school-data-scope\\.service\\.ts$|^apps/server/src/modules/platform/scope/scope\\.service\\.ts$|^apps/server/src/modules/platform/subscription/subscription-state\\.service\\.ts$`,
         },
       },
       {

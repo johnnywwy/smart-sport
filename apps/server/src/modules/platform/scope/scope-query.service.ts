@@ -22,7 +22,8 @@ import {
 } from "@smart-sport/contracts";
 import { withinRoleCeiling } from "@smart-sport/domain";
 import { ApiException, invalidRequest } from "../../../api-response.js";
-import { SchoolDataScopeService } from "../../school/data-scope/index.js";
+// 直引服务文件打断与 data-scope 的整包循环：整包导入会让该类在部分加载顺序下未初始化。
+import { SchoolDataScopeService } from "../../school/data-scope/school-data-scope.service.js";
 import {
   type IdentityContext,
   IdentityContextService,

@@ -3,9 +3,12 @@ import { Inject, Injectable } from "@nestjs/common";
 import type { OutboxReference, RolloverTotals } from "@smart-sport/contracts";
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { v7 } from "uuid";
+import { ApiException } from "../../../api-response.js";
 import { TenantService } from "../../../infra/tenant/index.js";
 import type { SchoolTransaction } from "../../../infra/tenant/school-write.repository.js";
+import { promotionTransfers } from "../../../schema/public.js";
 import { studentIndex } from "../../../schema/student-index.js";
+import { NumbersService } from "../../foundation/numbers/index.js";
 import { OutboxConsumerService } from "../../foundation/outbox/index.js";
 import { TaskExecutionService } from "../../foundation/tasks/index.js";
 import {
@@ -13,6 +16,7 @@ import {
   IdentityContextService,
 } from "../../platform/identity-context/index.js";
 import { ParamsService } from "../../platform/params/index.js";
+import { PromotionTransfersService } from "../promotion-transfers/index.js";
 import {
   type RolloverCreatedIds,
   RolloverRepository,
@@ -23,6 +27,7 @@ import { RolloverPlanner, startYearOf } from "./rollover-planner.js";
 /**
  * 学年切换的 worker 执行器：请求线程只登记记录、任务与事件，这里在目标事务内
  * 生成新学年学籍、处理毕业与留级、复制任课与新起始年级空班，并按 id 幂等重跑。
+ * 毕业去向选“送对口”时，毕业生在本事务内生成待确认升学转入，撤回时一并取消。
  */
 @Injectable()
 export class RolloverExecutionService {
@@ -37,6 +42,9 @@ export class RolloverExecutionService {
     private readonly consumer: OutboxConsumerService,
     @Inject(TaskExecutionService)
     private readonly tasks: TaskExecutionService,
+    @Inject(PromotionTransfersService)
+    private readonly promotions: PromotionTransfersService,
+    @Inject(NumbersService) private readonly numbers: NumbersService,
   ) {}
 
   async run(reference: OutboxReference) {
@@ -211,6 +219,48 @@ export class RolloverExecutionService {
       created.graduatedStudents?.push(...graduatingIds);
     }
 
+    // 毕业送对口：毕业生在本事务内生成待确认升学转入，目标校确认后建档。
+    if (
+      (row.options as { graduation?: string })?.graduation === "transfer" &&
+      plan.graduatingStudents.length
+    ) {
+      const targetSchoolId = profile.counterpartSchoolId ?? null;
+      if (!targetSchoolId || targetSchoolId.toLowerCase() === schoolId)
+        throw new ApiException(90001, {
+          fields: {
+            graduation: [
+              "尚未设置有效的对口学校，请先到学校档案里维护后再送对口",
+            ],
+          },
+        });
+      const alreadySent = new Set(created.promotionTransfers ?? []);
+      const graduates = plan.graduatingStudents
+        .filter((student) => !alreadySent.has(student.id))
+        .map((student) => ({
+          studentId: student.id,
+          studentIndexId: student.indexId,
+          studentName: student.name,
+          idType: student.idType,
+          idCardEnc: student.idCardEnc,
+          idCardHash: student.idCardHash,
+          gender: student.gender,
+          birthday: student.birthday,
+        }));
+      const generated = await this.promotions.generateForGraduates(tx, {
+        rolloverId: row.id,
+        fromSchoolId: schoolId,
+        toSchoolId: targetSchoolId.toLowerCase(),
+        requesterIdentityId: actor.identityId,
+        actorUserId: actor.userId,
+        graduates,
+        nextNo: () => this.numbers.next("transfer", tx),
+      });
+      created.promotionTransfers = [
+        ...(created.promotionTransfers ?? []),
+        ...generated.map((item) => item.id),
+      ];
+    }
+
     // 升级：读写同一班级行，新学年生成一条学籍，按 (学生, 学年) 唯一索引幂等。
     const existing = await this.repository.enrollmentsOf(school, target.id);
     const enrolled = new Set(existing.map((item) => item.studentId));
@@ -341,6 +391,50 @@ export class RolloverExecutionService {
     const actorId = actor.identityId;
     const now = new Date();
     let undone = 0;
+
+    // 本次生成的升学转入：已确认建档的毕业生不能再撤回（20005），未确认的随撤回取消。
+    const promotionIds = createdIds.promotionTransfers ?? [];
+    if (promotionIds.length) {
+      const promotions = await tx
+        .select({
+          id: promotionTransfers.id,
+          status: promotionTransfers.status,
+          studentName: promotionTransfers.studentName,
+        })
+        .from(promotionTransfers)
+        .where(
+          and(
+            inArray(promotionTransfers.id, promotionIds),
+            isNull(promotionTransfers.deletedAt),
+          ),
+        )
+        .for("update");
+      const approved = promotions.filter((item) => item.status === "approved");
+      if (approved.length)
+        throw new ApiException(20005, {
+          fields: {
+            version: [
+              `已有 ${approved.length} 名毕业生被对口学校确认建档，无法撤回本次升级`,
+            ],
+          },
+        });
+      const pending = promotions.filter((item) => item.status === "pending");
+      for (const item of pending) {
+        await tx
+          .update(promotionTransfers)
+          .set({
+            status: "cancelled",
+            decidedAt: now,
+            decidedBy: actorId,
+            comment: "学年升级已撤回，升学转入同步取消",
+            version: sql`${promotionTransfers.version} + 1`,
+            updatedBy: actorId,
+            updatedAt: now,
+          })
+          .where(eq(promotionTransfers.id, item.id));
+        undone += 1;
+      }
+    }
 
     if (createdIds.enrollments?.length) {
       await tx

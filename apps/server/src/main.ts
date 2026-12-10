@@ -259,6 +259,11 @@ import {
   SchoolDataScopeService,
 } from "./modules/school/data-scope/index.js";
 import {
+  PromotionTransfersController,
+  PromotionTransfersRepository,
+  PromotionTransfersService,
+} from "./modules/school/promotion-transfers/index.js";
+import {
   RolloverAdminController,
   RolloverController,
   RolloverPlanner,
@@ -344,6 +349,7 @@ const databaseConfig = loadDatabaseConfig();
     TeachingClassesController,
     StudentIndexController,
     TransfersController,
+    PromotionTransfersController,
     RolloverAdminController,
     RolloverController,
     StudentsController,
@@ -506,6 +512,8 @@ const databaseConfig = loadDatabaseConfig();
     StudentsService,
     TransfersRepository,
     TransfersService,
+    PromotionTransfersRepository,
+    PromotionTransfersService,
     RolloverRepository,
     RolloverPlanner,
     RolloverService,

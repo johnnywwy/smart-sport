@@ -6,6 +6,7 @@ import { loadConfig, loadDatabaseConfig } from "@smart-sport/config/env";
 import { EmailDeliveryWorker } from "./email-delivery-worker.js";
 import { FoundationJobsWorker } from "./foundation-jobs-worker.js";
 import { OutboxPublisherWorker } from "./outbox-publisher-worker.js";
+import { PromotionTimeoutWorker } from "./promotion-timeout-worker.js";
 import { QueueWorker, WORKER_CONFIG } from "./queue-worker.js";
 import { RolloverWorker } from "./rollover-worker.js";
 import { SchoolProvisionWorker } from "./school-provision-worker.js";
@@ -29,6 +30,10 @@ const database = loadDatabaseConfig();
     {
       provide: TransferTimeoutWorker,
       useFactory: () => new TransferTimeoutWorker(config, database),
+    },
+    {
+      provide: PromotionTimeoutWorker,
+      useFactory: () => new PromotionTimeoutWorker(config, database),
     },
     {
       provide: OutboxPublisherWorker,
@@ -68,6 +73,7 @@ try {
   await app.get(EmailDeliveryWorker).start();
   await app.get(SubscriptionStatusWorker).start();
   await app.get(TransferTimeoutWorker).start();
+  await app.get(PromotionTimeoutWorker).start();
 } catch {
   console.error("worker 启动失败，请检查 Redis 与 BullMQ 配置");
   process.exitCode = 1;

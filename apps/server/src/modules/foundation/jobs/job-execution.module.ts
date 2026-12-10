@@ -53,6 +53,10 @@ import {
   SchoolDataScopeService,
 } from "../../school/data-scope/index.js";
 import {
+  PromotionTransfersRepository,
+  PromotionTransfersService,
+} from "../../school/promotion-transfers/index.js";
+import {
   RolloverExecutionService,
   RolloverPlanner,
   RolloverRepository,
@@ -221,6 +225,8 @@ export async function createJobExecutions(input: {
         RolloverRepository,
         RolloverPlanner,
         RolloverExecutionService,
+        PromotionTransfersRepository,
+        PromotionTransfersService,
       ],
     },
     { logger: false },

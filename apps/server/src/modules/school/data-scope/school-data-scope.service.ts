@@ -21,7 +21,8 @@ import {
   type IdentityContext,
   IdentityContextService,
 } from "../../platform/identity-context/index.js";
-import { ScopeService } from "../../platform/scope/index.js";
+// 直引打断与 scope-query 的整包循环（见 scope-query.service.ts 同处说明）。
+import { ScopeService } from "../../platform/scope/scope.service.js";
 import { SubscriptionStateService } from "../../platform/subscription/subscription-state.service.js";
 import { AgentGrantsRepository } from "../agent-grants/index.js";
 import { SchoolDataScopeRepository } from "./school-data-scope.repository.js";

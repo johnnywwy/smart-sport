@@ -1,6 +1,9 @@
 import type { IncomingMessage } from "node:http";
 import { Controller, Get, Inject, Patch, Req, UseGuards } from "@nestjs/common";
 import {
+  type CounterpartSchoolOptionsQuery,
+  counterpartSchoolOptionsQuerySchema,
+  counterpartSchoolOptionsSchema,
   schoolProfileParamsSchema,
   schoolProfileSchema,
   successResponseSchema,
@@ -53,6 +56,26 @@ export class SchoolProfilesController {
       params.schoolId,
       this.actor(),
       this.metadata(request),
+    );
+  }
+  @Get("counterpart-options")
+  @RequirePermissions("school:profile:update")
+  @ApiZodResponse(
+    200,
+    successResponseSchema(counterpartSchoolOptionsSchema),
+    "对口学校候选（启用中、排除本校）",
+  )
+  counterpartOptions(
+    @ZodRequest("params", schoolProfileParamsSchema) params: {
+      schoolId: string;
+    },
+    @ZodRequest("query", counterpartSchoolOptionsQuerySchema)
+    query: CounterpartSchoolOptionsQuery,
+  ) {
+    return this.service.counterpartOptions(
+      params.schoolId,
+      query,
+      this.actor(),
     );
   }
   @Patch()

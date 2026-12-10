@@ -112,6 +112,7 @@ export class OnboardingSubmissionService {
             schoolCode: school.data.schoolCode,
             address: null,
             contactName: null,
+            counterpartSchoolId: null,
             contactPhone: null,
           },
           actor.identityId,

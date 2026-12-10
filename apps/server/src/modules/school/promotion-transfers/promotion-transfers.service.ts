@@ -1,0 +1,505 @@
+import { Inject, Injectable, type OnModuleInit } from "@nestjs/common";
+import {
+  type PromotionTransferCancel,
+  type PromotionTransferConfirm,
+  type PromotionTransferListQuery,
+  type PromotionTransferReject,
+  promotionTransferSchema,
+} from "@smart-sport/contracts";
+import { and, eq, isNull } from "drizzle-orm";
+import { v7 } from "uuid";
+import { ApiException } from "../../../api-response.js";
+import { MemberCredentials } from "../../../infra/crypto/member-credentials.js";
+import {
+  type SchoolDatabase,
+  TenantService,
+} from "../../../infra/tenant/index.js";
+import type { SchoolTransaction } from "../../../infra/tenant/school-write.repository.js";
+import { NotificationsService } from "../../foundation/notifications/index.js";
+import { TodosService } from "../../foundation/todos/index.js";
+import type { IdentityContext } from "../../platform/identity-context/index.js";
+import { StudentsRepository } from "../students/index.js";
+import {
+  type PromotionTransferRow,
+  PromotionTransfersRepository,
+} from "./promotion-transfers.repository.js";
+
+type Metadata = { traceId: string; ip: string; userAgent: string };
+const APPROVE = "school:transfer:approve";
+const UPDATE = "school:transfer:update";
+
+/**
+ * 毕业升学转入双方确认：原学校升级生成待确认记录，目标学校确认时选班级、
+ * 填学号后在目标校建档，并把 student_index 从“已毕业”改为目标校在读。
+ * 与普通转学共用 school:transfer 特征权限：目标校用 approve 确认接收，
+ * 原校用 update 撤回未确认的记录，不新增一套平行权限。
+ */
+@Injectable()
+export class PromotionTransfersService implements OnModuleInit {
+  constructor(
+    @Inject(PromotionTransfersRepository)
+    private readonly repository: PromotionTransfersRepository,
+    @Inject(StudentsRepository)
+    private readonly students: StudentsRepository,
+    @Inject(TenantService) private readonly tenants: TenantService,
+    @Inject(TodosService) private readonly todos: TodosService,
+    @Inject(NotificationsService)
+    private readonly notifications: NotificationsService,
+    @Inject(MemberCredentials) private readonly credentials: MemberCredentials,
+  ) {}
+
+  /** 待办中心“通过”即表示目标校已选班建档；待办里没有班次信息时钩子直接拒绝。 */
+  onModuleInit() {
+    this.todos.registerHandler("promotion_confirm", async () => {
+      throw new ApiException(90001, {
+        fields: {
+          classId: ["请在转学管理中选择目标班级并填写学号后确认接收"],
+        },
+      });
+    });
+  }
+
+  /** 升级执行时批量生成：同一毕业生对同一目标校已有 pending 时跳过，不重复送。 */
+  async generateForGraduates(
+    tx: SchoolTransaction,
+    input: {
+      rolloverId: string;
+      fromSchoolId: string;
+      toSchoolId: string;
+      requesterIdentityId: string;
+      actorUserId: string;
+      graduates: {
+        studentId: string;
+        studentIndexId: string;
+        studentName: string;
+        idType: string;
+        idCardEnc: string;
+        idCardHash: string;
+        gender: number;
+        birthday: Date;
+      }[];
+      nextNo: () => Promise<string>;
+    },
+  ) {
+    const created: PromotionTransferRow[] = [];
+    for (const graduate of input.graduates) {
+      if (
+        await this.repository.pendingByHash(
+          tx,
+          graduate.idCardHash,
+          input.toSchoolId,
+        )
+      )
+        continue;
+      const no = await input.nextNo();
+      const row = await this.repository.create(tx, {
+        id: v7(),
+        no,
+        idHash: graduate.idCardHash,
+        fromSchoolId: input.fromSchoolId,
+        toSchoolId: input.toSchoolId,
+        rolloverId: input.rolloverId,
+        studentId: graduate.studentId,
+        studentIndexId: graduate.studentIndexId,
+        studentName: graduate.studentName,
+        idType: graduate.idType,
+        idCardEnc: graduate.idCardEnc,
+        gender: graduate.gender,
+        birthday: graduate.birthday,
+        status: "pending",
+        requesterIdentityId: input.requesterIdentityId,
+        createdBy: input.actorUserId,
+        updatedBy: input.actorUserId,
+      });
+      const todo = await this.todos.create(
+        {
+          identityId: input.requesterIdentityId,
+          userId: input.actorUserId,
+        } as IdentityContext,
+        tx,
+        {
+          type: "promotion_confirm",
+          title: `升学转入：${graduate.studentName}`,
+          assigneeOrgId: input.toSchoolId,
+          requiredPermission: APPROVE,
+          refType: "promotion_transfer",
+          refId: row.id,
+          payload: {
+            studentName: graduate.studentName,
+            fromSchoolId: input.fromSchoolId,
+            toSchoolId: input.toSchoolId,
+          },
+        },
+      );
+      const attached = await this.repository.attachTodo(
+        tx,
+        row,
+        todo.id,
+        input.actorUserId,
+      );
+      created.push(attached ?? row);
+    }
+    return created;
+  }
+
+  async list(
+    schoolId: string,
+    query: PromotionTransferListQuery,
+    actor: IdentityContext,
+  ) {
+    const school = schoolId.toLowerCase();
+    const result = await this.repository.list(school, query);
+    const canReceive = actor.permissions.has(APPROVE);
+    const canCancel = actor.permissions.has(UPDATE);
+    return {
+      items: result.items.map(({ row, fromSchoolName, toSchoolName }) => ({
+        ...this.toResponse(row, {
+          direction: row.toSchoolId.toLowerCase() === school ? "in" : "out",
+          fromSchoolName,
+          toSchoolName,
+        }),
+        allowedActions:
+          row.status !== "pending"
+            ? []
+            : row.toSchoolId.toLowerCase() === school && canReceive
+              ? (["confirm", "reject"] as const)
+              : row.fromSchoolId.toLowerCase() === school && canCancel
+                ? (["cancel"] as const)
+                : [],
+      })),
+      total: result.total,
+      page: query.page,
+      pageSize: query.pageSize,
+    };
+  }
+
+  confirm(
+    schoolId: string,
+    id: string,
+    input: PromotionTransferConfirm,
+    actor: IdentityContext,
+    metadata: Metadata,
+  ) {
+    return this.repository.transaction(async (tx) => {
+      await this.repository.lock(tx, schoolId.toLowerCase());
+      const row = await this.repository.lockById(tx, id.toLowerCase());
+      if (!row || row.toSchoolId.toLowerCase() !== schoolId.toLowerCase())
+        throw new ApiException(90004);
+      if (row.version !== input.version) throw new ApiException(90002);
+      if (row.status !== "pending") throw new ApiException(20203);
+      const updated = await this.executeConfirm(
+        tx,
+        row,
+        input,
+        actor,
+        metadata,
+      );
+      await this.notifyRequester(tx, row, "已确认接收", input.comment ?? null);
+      const names = await this.repository.names([
+        row.fromSchoolId,
+        row.toSchoolId,
+      ]);
+      return this.toResponse(updated, {
+        direction: "in",
+        fromSchoolName:
+          names.get(row.fromSchoolId.toLowerCase()) ?? row.fromSchoolId,
+        toSchoolName: names.get(row.toSchoolId.toLowerCase()) ?? row.toSchoolId,
+      });
+    });
+  }
+
+  reject(
+    schoolId: string,
+    id: string,
+    input: PromotionTransferReject,
+    actor: IdentityContext,
+    metadata: Metadata,
+  ) {
+    return this.repository.transaction(async (tx) => {
+      await this.repository.lock(tx, schoolId.toLowerCase());
+      const row = await this.repository.lockById(tx, id.toLowerCase());
+      if (!row || row.toSchoolId.toLowerCase() !== schoolId.toLowerCase())
+        throw new ApiException(90004);
+      if (row.version !== input.version) throw new ApiException(90002);
+      if (row.status !== "pending") throw new ApiException(20203);
+      const updated = await this.executeReject(
+        tx,
+        row,
+        input.comment,
+        actor,
+        metadata,
+      );
+      await this.notifyRequester(tx, row, "已拒绝接收", input.comment);
+      const names = await this.repository.names([
+        row.fromSchoolId,
+        row.toSchoolId,
+      ]);
+      return this.toResponse(updated, {
+        direction: "in",
+        fromSchoolName:
+          names.get(row.fromSchoolId.toLowerCase()) ?? row.fromSchoolId,
+        toSchoolName: names.get(row.toSchoolId.toLowerCase()) ?? row.toSchoolId,
+      });
+    });
+  }
+
+  cancel(
+    schoolId: string,
+    id: string,
+    input: PromotionTransferCancel,
+    actor: IdentityContext,
+    metadata: Metadata,
+  ) {
+    return this.repository.transaction(async (tx) => {
+      await this.repository.lock(tx, schoolId.toLowerCase());
+      const row = await this.repository.lockById(tx, id.toLowerCase());
+      if (!row || row.fromSchoolId.toLowerCase() !== schoolId.toLowerCase())
+        throw new ApiException(90004);
+      if (row.version !== input.version) throw new ApiException(90002);
+      if (row.status !== "pending") throw new ApiException(20203);
+      const updated = await this.repository.decide(tx, row, actor.identityId, {
+        status: "cancelled",
+        decidedBy: actor.identityId,
+        decidedAt: new Date(),
+        comment: null,
+      });
+      if (row.todoId)
+        await this.todos.complete(tx, row.todoId, {
+          status: "cancelled",
+          comment: null,
+          actor,
+        });
+      await this.auditDecision(
+        tx,
+        updated ?? row,
+        actor,
+        "promotion.cancel",
+        metadata,
+      );
+      const names = await this.repository.names([
+        row.fromSchoolId,
+        row.toSchoolId,
+      ]);
+      return this.toResponse(updated ?? row, {
+        direction: "out",
+        fromSchoolName:
+          names.get(row.fromSchoolId.toLowerCase()) ?? row.fromSchoolId,
+        toSchoolName: names.get(row.toSchoolId.toLowerCase()) ?? row.toSchoolId,
+      });
+    });
+  }
+
+  /**
+   * 目标校确认：索引必须仍是原校已毕业，班级须在目标校存在且在读，
+   * 学号在目标校唯一；新校建档、写当前学年学籍、索引迁到目标校在读。
+   */
+  private async executeConfirm(
+    tx: SchoolTransaction,
+    row: PromotionTransferRow,
+    input: PromotionTransferConfirm,
+    actor: IdentityContext,
+    metadata: Metadata | null,
+  ) {
+    const toSchool = await this.tenants.forSchoolTransaction(
+      tx,
+      row.toSchoolId,
+    );
+    const index = await this.students.lockIndexByHash(tx, row.idHash);
+    if (
+      !index ||
+      index.status !== "graduated" ||
+      index.schoolId.toLowerCase() !== row.fromSchoolId.toLowerCase() ||
+      index.id.toLowerCase() !== row.studentIndexId.toLowerCase()
+    )
+      throw new ApiException(20203);
+    const academicYear = await this.repository.currentAcademicYear(tx);
+    if (!academicYear)
+      throw new ApiException(90001, {
+        fields: { academicYear: ["请先设置当前学年后再确认接收"] },
+      });
+    const targetClass = await this.findClass(tx, toSchool, input.classId);
+    if (!targetClass) throw new ApiException(90004);
+    if (await this.students.findByStudentNo(tx, toSchool, input.studentNo))
+      throw new ApiException(20103);
+
+    const created = await this.students.insertStudent(tx, toSchool, {
+      id: v7(),
+      studentNo: input.studentNo,
+      name: row.studentName,
+      gender: row.gender,
+      birthday: row.birthday,
+      idType: row.idType,
+      idCardEnc: row.idCardEnc,
+      idCardHash: row.idHash,
+      classId: targetClass.id,
+      status: "studying",
+      studentIndexId: index.id,
+      createdBy: actor.userId,
+      updatedBy: actor.userId,
+    });
+    if (!created) throw new ApiException(90500);
+    await this.students.insertEnrollment(tx, toSchool, {
+      id: v7(),
+      studentId: created.id,
+      academicYearId: academicYear.id,
+      classId: targetClass.id,
+      createdBy: actor.userId,
+      updatedBy: actor.userId,
+    });
+    await this.students.updateIndex(tx, index.id, actor.userId, {
+      schoolId: row.toSchoolId,
+      studentId: created.id,
+      status: "studying",
+      history: [
+        ...index.history,
+        {
+          schoolId: row.toSchoolId,
+          studentId: created.id,
+          status: "studying",
+          at: new Date().toISOString(),
+        },
+      ],
+    });
+    const updated = await this.repository.decide(tx, row, actor.identityId, {
+      status: "approved",
+      decidedBy: actor.identityId,
+      decidedAt: new Date(),
+      comment: input.comment ?? null,
+      classId: targetClass.id,
+      studentNo: input.studentNo,
+    });
+    if (row.todoId)
+      await this.todos.complete(tx, row.todoId, {
+        status: "approved",
+        comment: input.comment ?? null,
+        actor,
+      });
+    await this.auditDecision(
+      tx,
+      updated ?? row,
+      actor,
+      "promotion.confirm",
+      metadata,
+    );
+    return updated ?? row;
+  }
+
+  private async executeReject(
+    tx: SchoolTransaction,
+    row: PromotionTransferRow,
+    comment: string,
+    actor: IdentityContext,
+    metadata: Metadata | null,
+  ) {
+    const updated = await this.repository.decide(tx, row, actor.identityId, {
+      status: "rejected",
+      decidedBy: actor.identityId,
+      decidedAt: new Date(),
+      comment,
+    });
+    if (row.todoId)
+      await this.todos.complete(tx, row.todoId, {
+        status: "rejected",
+        comment,
+        actor,
+      });
+    await this.auditDecision(
+      tx,
+      updated ?? row,
+      actor,
+      "promotion.reject",
+      metadata,
+    );
+    return updated ?? row;
+  }
+
+  private async auditDecision(
+    tx: SchoolTransaction,
+    row: PromotionTransferRow,
+    actor: IdentityContext,
+    action: string,
+    metadata: Metadata | null,
+  ) {
+    await this.repository.audit(tx, {
+      userId: actor.userId,
+      identityId: actor.identityId,
+      orgId: row.toSchoolId,
+      schoolId: row.toSchoolId,
+      action,
+      targetType: "promotion_transfer",
+      targetId: row.id,
+      changes: { status: [null, row.status], comment: row.comment },
+      ...(metadata ?? {}),
+      createdAt: new Date(),
+    });
+  }
+
+  private async notifyRequester(
+    tx: SchoolTransaction,
+    row: PromotionTransferRow,
+    verb: string,
+    comment: string | null,
+  ) {
+    const userId = await this.repository.ownerUserId(
+      tx,
+      row.requesterIdentityId,
+    );
+    if (!userId) return;
+    await this.notifications.emit(tx, null, {
+      userId,
+      identityId: row.requesterIdentityId,
+      client: "admin",
+      category: "system",
+      title: `升学转入${verb}：${row.studentName}`,
+      content: comment ? `${verb}，处理意见：${comment}` : `${verb}`,
+      link: null,
+    });
+  }
+
+  private async findClass(
+    tx: SchoolTransaction,
+    school: SchoolDatabase,
+    classId: string,
+  ) {
+    return (
+      (
+        await tx
+          .select({ id: school.t.classes.id })
+          .from(school.t.classes)
+          .where(
+            and(
+              eq(school.t.classes.id, classId),
+              eq(school.t.classes.status, 1),
+              isNull(school.t.classes.deletedAt),
+            ),
+          )
+          .limit(1)
+      )[0] ?? null
+    );
+  }
+
+  private toResponse(
+    row: PromotionTransferRow,
+    context: {
+      direction: "in" | "out";
+      fromSchoolName: string;
+      toSchoolName: string;
+    },
+  ) {
+    return promotionTransferSchema.parse({
+      id: row.id,
+      no: row.no,
+      status: row.status,
+      direction: context.direction,
+      studentName: row.studentName,
+      maskedIdNo: this.credentials.maskedIdCard(row.idCardEnc),
+      fromSchoolName: context.fromSchoolName,
+      toSchoolName: context.toSchoolName,
+      createdAt: row.createdAt.toISOString(),
+      decidedAt: row.decidedAt ? row.decidedAt.toISOString() : null,
+      comment: row.comment,
+      version: row.version,
+      allowedActions: [] as const,
+    });
+  }
+}

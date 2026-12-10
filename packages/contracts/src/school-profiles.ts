@@ -1,5 +1,10 @@
 import { z } from "zod";
-import { idSchema, versionSchema } from "./common.js";
+import {
+  idSchema,
+  paginatedSchema,
+  paginationQuerySchema,
+  versionSchema,
+} from "./common.js";
 
 export const schoolStageSchema = z.union([
   z.literal(1),
@@ -102,6 +107,26 @@ export const schoolProfileSchema = z.strictObject({
   version: versionSchema,
   allowedActions: z.array(z.literal("update")),
 });
+/** 档案页选对口学校只能选启用中的学校；按名称搜索分页，排除本校。 */
+export const counterpartSchoolOptionSchema = z.strictObject({
+  id: idSchema,
+  name: z.string().min(1),
+  regionName: z.string().min(1),
+});
+export const counterpartSchoolOptionsQuerySchema = paginationQuerySchema
+  .extend({
+    keyword: z.string().trim().max(100).optional(),
+  })
+  .strict();
+export const counterpartSchoolOptionsSchema = paginatedSchema(
+  counterpartSchoolOptionSchema,
+);
+export type CounterpartSchoolOption = z.infer<
+  typeof counterpartSchoolOptionSchema
+>;
+export type CounterpartSchoolOptionsQuery = z.infer<
+  typeof counterpartSchoolOptionsQuerySchema
+>;
 export type CreateSchoolProfile = z.infer<typeof createSchoolProfileSchema>;
 export type UpdateSchoolProfile = z.infer<typeof updateSchoolProfileSchema>;
 export type SchoolProfile = z.infer<typeof schoolProfileSchema>;

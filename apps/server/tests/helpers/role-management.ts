@@ -18,12 +18,16 @@ import {
 import {
   SchoolAppsController,
   SubscriptionLifecycleService,
-  SubscriptionRepository,
   SubscriptionRequestsRepository,
   SubscriptionRequestsService,
+  SubscriptionStateService,
   SubscriptionsController,
   SubscriptionsService,
 } from "../../src/modules/platform/subscription/index.js";
+import {
+  SchoolDataScopeRepository,
+  SchoolDataScopeService,
+} from "../../src/modules/school/data-scope/index.js";
 import { POSTGRES_IMAGE } from "./postgres-image.js";
 import { seedSchoolService } from "./school-service.js";
 import "reflect-metadata";
@@ -244,9 +248,10 @@ import {
   MajorsController,
 } from "../../src/modules/school/colleges/index.js";
 import {
-  SchoolDataScopeRepository,
-  SchoolDataScopeService,
-} from "../../src/modules/school/data-scope/index.js";
+  PromotionTransfersController,
+  PromotionTransfersRepository,
+  PromotionTransfersService,
+} from "../../src/modules/school/promotion-transfers/index.js";
 import {
   RolloverAdminController,
   RolloverController,
@@ -334,6 +339,7 @@ export async function roleManagementFixture(
       TeachersController,
       TeachingClassesController,
       TransfersController,
+      PromotionTransfersController,
       RolloverAdminController,
       RolloverController,
       StudentIndexController,
@@ -397,6 +403,7 @@ export async function roleManagementFixture(
       SubscriptionRequestsRepository,
       SubscriptionRequestsService,
       SubscriptionsService,
+      SubscriptionStateService,
       TasksService,
       NotificationsRepository,
       NotificationsService,
@@ -484,6 +491,8 @@ export async function roleManagementFixture(
       TeachingClassWriteGuard,
       TransfersRepository,
       TransfersService,
+      PromotionTransfersRepository,
+      PromotionTransfersService,
       RolloverRepository,
       RolloverPlanner,
       RolloverService,

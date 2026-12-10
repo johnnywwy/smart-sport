@@ -20,6 +20,7 @@ export async function schoolProfileFixture() {
       nature: "公办",
       address: "测试路1号",
       contactName: "测试联系人",
+      counterpartSchoolId: null,
       contactPhone: "13812345678",
     });
   const initialize = (schoolId: string, data = input()) =>
