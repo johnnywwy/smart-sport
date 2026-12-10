@@ -51,3 +51,32 @@ export type SaveRoleGrants = z.infer<typeof saveRoleGrantsSchema>;
 export type ResetRole = z.infer<typeof resetRoleSchema>;
 export type RoleSummary = z.infer<typeof roleSummarySchema>;
 export type RoleDetail = z.infer<typeof roleDetailSchema>;
+
+/** 角色预览：按该角色最终档位计算可见导航，与真实登录的过滤同源（模块声明 + 菜单显示覆盖）。 */
+export const rolePreviewSchema = z.strictObject({
+  roleId: idSchema,
+  identityType: identityTypeSchema,
+  /** 该角色可进入的导航模块及每模块的分组菜单；模块按声明顺序，无菜单的模块不出现。 */
+  modules: z.array(
+    z.strictObject({
+      code: z.string().min(1),
+      name: z.string().min(1),
+      groups: z.array(
+        z.strictObject({
+          key: z.string().min(1),
+          name: z.string().min(1),
+          menus: z.array(
+            z.strictObject({
+              key: z.string().min(1),
+              name: z.string().min(1),
+              path: z.string().startsWith("/"),
+            }),
+          ),
+        }),
+      ),
+    }),
+  ),
+  /** 按当前组织边界与该角色数据范围估算的可见学校数；学校组织固定为本校 1 或 0。 */
+  estimatedSchoolCount: z.int().nonnegative(),
+});
+export type RolePreview = z.infer<typeof rolePreviewSchema>;
