@@ -44,6 +44,7 @@ const actionNames = {
   sensitive: "查看敏感信息",
   "reset-password": "重置密码",
   submit: "提交打卡",
+  publish: "发布成绩",
 };
 export const scopePermissionOptions = scopePermissionSchema.options.map(
   (permission) => {
