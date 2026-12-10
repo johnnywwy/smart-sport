@@ -53,7 +53,8 @@ it("无学年学期时不发请求并返回空列表", async () => {
   const client = new QueryClient();
   const options = rolloverStudentOptions(scope, null);
   expect(options.enabled).toBe(false);
-  const queryFn = options.queryFn!;
+  if (!options.queryFn) throw new Error("缺少查询函数");
+  const queryFn = options.queryFn;
   await expect(
     queryFn({
       client,
