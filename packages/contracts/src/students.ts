@@ -35,6 +35,8 @@ export const studentCapabilitiesSchema = z.strictObject({
   canCreate: z.boolean(),
   canImport: z.boolean(),
   canViewSensitive: z.boolean(),
+  /** 是否可批量生成学生登录账号或重置学生密码（school:student:reset-password）。 */
+  canResetPassword: z.boolean(),
   documentTypes: z.array(studentDocumentTypeOptionSchema),
 });
 export const studentListQuerySchema = classCalendarQuerySchema.extend({
@@ -116,6 +118,51 @@ export const deleteStudentSchema = z.strictObject({
 export const restoreStudentSchema = z.strictObject({
   version: versionSchema,
 });
+/**
+ * 学生登录账号批量生成与单人重置（T-207）。
+ * 批量生成只处理当前学年范围内在读且尚无账号的学生：系统生成账号名
+ * （stu_ 前缀，不拿学号当用户名），写入 users、student 身份、登录映射并
+ * 回填学生索引，初始密码生产随机、非生产 123456 且强制首次改密；
+ * 明文初始密码按学生逐人返回供学校线下发放，不写入审计。
+ */
+export const generateStudentAccountsSchema = z.strictObject({
+  classId: idSchema.optional(),
+});
+export type GenerateStudentAccountsRequest = z.infer<
+  typeof generateStudentAccountsSchema
+>;
+export const generatedStudentAccountSchema = z.strictObject({
+  studentId: idSchema,
+  studentNo: studentNoSchema,
+  name: studentNameSchema,
+  username: z.string().min(1).max(64),
+  initialPassword: z.string().min(1),
+});
+export const generateStudentAccountsResultSchema = z.strictObject({
+  generated: z.array(generatedStudentAccountSchema),
+  /** 本校范围内存量未生成数（含范围外不可见学生仅为总数提示，不含明文）。 */
+  pendingCount: z.int().nonnegative(),
+});
+export type GeneratedStudentAccount = z.infer<
+  typeof generatedStudentAccountSchema
+>;
+export type GenerateStudentAccountsResult = z.infer<
+  typeof generateStudentAccountsResultSchema
+>;
+export const resetStudentPasswordSchema = z.strictObject({
+  version: versionSchema,
+});
+export type ResetStudentPasswordRequest = z.infer<
+  typeof resetStudentPasswordSchema
+>;
+export const resetStudentPasswordResultSchema = z.strictObject({
+  studentId: idSchema,
+  username: z.string().min(1).max(64),
+  initialPassword: z.string().min(1),
+});
+export type ResetStudentPasswordResult = z.infer<
+  typeof resetStudentPasswordResultSchema
+>;
 export const studentMutationResultSchema = z.strictObject({
   id: idSchema,
   version: versionSchema,

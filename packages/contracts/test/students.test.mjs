@@ -3,6 +3,7 @@ import test from "node:test";
 import {
   createStudentSchema,
   deleteStudentSchema,
+  generateStudentAccountsResultSchema,
   studentCapabilitiesSchema,
   studentListQuerySchema,
   studentSchema,
@@ -90,6 +91,7 @@ test("学生能力与敏感信息响应结构合法", () => {
     canCreate: true,
     canImport: false,
     canViewSensitive: false,
+    canResetPassword: true,
     documentTypes: [{ value: "resident_id", label: "居民身份证" }],
   });
   assert.equal(cap.documentTypes.length, 1);
@@ -99,4 +101,17 @@ test("学生能力与敏感信息响应结构合法", () => {
     idNo: "33010620120510123X",
   });
   assert.equal(sensitive.idNo, "33010620120510123X");
+  const generated = generateStudentAccountsResultSchema.parse({
+    generated: [
+      {
+        studentId: "01900000-0000-7000-8000-000000000001",
+        studentNo: "20260101",
+        name: "张小明",
+        username: "stu_xxx",
+        initialPassword: "123456",
+      },
+    ],
+    pendingCount: 0,
+  });
+  assert.equal(generated.generated[0].username.startsWith("stu_"), true);
 });

@@ -32,6 +32,7 @@ export const schoolApp = defineApp({
         "import",
         "export",
         "sensitive",
+        "reset-password",
       ],
     },
     teacher: {
