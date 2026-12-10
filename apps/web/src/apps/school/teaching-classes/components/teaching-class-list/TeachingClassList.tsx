@@ -13,6 +13,7 @@ export function TeachingClassList({
   canExport,
   onOpen,
   onManageStudents,
+  onRestore,
   onImport,
   onExport,
   ...table
@@ -22,6 +23,7 @@ export function TeachingClassList({
   canExport: boolean;
   onOpen: (target: TeachingClassTarget) => void;
   onManageStudents: (row: TeachingClass) => void;
+  onRestore?: (id: string, version: number) => void;
   onImport: () => void;
   onExport: () => void;
 }) {
@@ -34,6 +36,7 @@ export function TeachingClassList({
           description: "管理当前学年学期的选修教学班与学生名单",
           searchPlaceholder: "教学班名称",
           searchMaxLength: 100,
+          recycleBin: true,
           permissions: [
             ...(canCreate ? ["school:teaching-class:create" as const] : []),
             ...(canImport ? ["school:teaching-class:import" as const] : []),
@@ -107,9 +110,30 @@ export function TeachingClassList({
               label: "状态",
               render: (row) => teachingClassStatusLabel(row.status),
             },
+            ...(table.query.deleted
+              ? [
+                  {
+                    id: "deletedAt",
+                    label: "删除时间",
+                    render: (row: TeachingClass) =>
+                      row.deletedAt
+                        ? new Date(row.deletedAt).toLocaleString("zh-CN", {
+                            hour12: false,
+                          })
+                        : "—",
+                  },
+                ]
+              : []),
           ],
           rowLabel: (row) => row.name,
           rowActions: [
+            {
+              action: "restore",
+              label: "恢复",
+              confirmation:
+                "恢复后将重新出现在列表中。如存在同名教学班将提示冲突。",
+              onPress: (row) => onRestore?.(row.id, row.version),
+            },
             {
               action: "update",
               label: "学生名单",

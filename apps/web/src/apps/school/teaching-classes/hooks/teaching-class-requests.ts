@@ -6,6 +6,8 @@ import {
   type DeleteTeachingClass,
   deleteTeachingClassSchema,
   type ExportRequest,
+  type RestoreTeachingClass,
+  restoreTeachingClassSchema,
   type SetTeachingClassStudents,
   setTeachingClassStudentsResultSchema,
   setTeachingClassStudentsSchema,
@@ -71,6 +73,7 @@ function teachingClassListInput(scope: TeachingClassScope, query: TableQuery) {
     page: query.page,
     pageSize: query.pageSize,
     keyword: query.keyword || undefined,
+    deleted: query.deleted ? "true" : "false",
     ...(query.filters.status !== undefined && query.filters.status !== ""
       ? { status: query.filters.status }
       : {}),
@@ -209,6 +212,25 @@ export function deleteTeachingClass(
     {
       method: "DELETE",
       body: deleteTeachingClassSchema.parse(input),
+      signal: context.signal,
+    },
+  );
+}
+
+export function restoreTeachingClass(
+  scope: TeachingClassScope,
+  id: string,
+  input: RestoreTeachingClass,
+  context: FormSubmissionContext,
+) {
+  const calendar = classCalendarQuerySchema.parse(scope.period);
+  return apiClient.request(
+    `${basePath(scope, id)}/restore?${queryString(calendar)}`,
+    teachingClassMutationResultSchema,
+    {
+      method: "POST",
+      body: restoreTeachingClassSchema.parse(input),
+      idempotencyKey: context.idempotencyKey,
       signal: context.signal,
     },
   );

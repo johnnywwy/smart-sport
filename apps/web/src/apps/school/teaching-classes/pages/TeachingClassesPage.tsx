@@ -163,6 +163,16 @@ function TeachingClassWorkspace({
         canExport={exportCaps.canExport}
         onOpen={setTarget}
         onManageStudents={setRosterTarget}
+        onRestore={(id, version) => {
+          void mutations.restore(
+            id,
+            { version },
+            {
+              idempotencyKey: crypto.randomUUID(),
+              signal: new AbortController().signal,
+            },
+          );
+        }}
         onImport={() => setImporting(true)}
         onExport={() => exporter.setOpen(true)}
       />

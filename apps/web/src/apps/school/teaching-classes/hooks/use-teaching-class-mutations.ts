@@ -1,6 +1,7 @@
 import type {
   CreateTeachingClass,
   DeleteTeachingClass,
+  RestoreTeachingClass,
   SetTeachingClassStudents,
   UpdateTeachingClass,
 } from "@smart-sport/contracts";
@@ -11,6 +12,7 @@ import {
   createTeachingClass,
   deleteTeachingClass,
   refreshTeachingClasses,
+  restoreTeachingClass,
   setTeachingClassStudents,
   type TeachingClassScope,
   updateTeachingClass,
@@ -58,6 +60,16 @@ export function useTeachingClassMutations(scope: TeachingClassScope) {
       mutate(
         () => deleteTeachingClass(scope, id, input, context),
         "教学班已删除。",
+        context,
+      ),
+    restore: (
+      id: string,
+      input: RestoreTeachingClass,
+      context: FormSubmissionContext,
+    ) =>
+      mutate(
+        () => restoreTeachingClass(scope, id, input, context),
+        "教学班已恢复。",
         context,
       ),
     setStudents: (

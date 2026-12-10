@@ -8,6 +8,7 @@ vi.mock("../../../../shared/api/client", () => ({ apiClient: { request } }));
 import {
   initialTeachingClassQuery,
   refreshTeachingClasses,
+  restoreTeachingClass,
   setTeachingClassStudents,
   teachingClassesOptions,
   teachingClassKey,
@@ -44,6 +45,39 @@ it("教学班列表按身份学校日历隔离缓存并传递状态筛选", asyn
   expect(
     teachingClassesOptions({ ...scope, identityId: "other" }, query).queryKey,
   ).not.toEqual(teachingClassesOptions(scope, query).queryKey);
+  client.clear();
+});
+
+it("回收站查询带 deleted 参数；恢复走恢复路径、只发版本并带幂等键", async () => {
+  const query = { ...initialTeachingClassQuery(), deleted: true };
+  request.mockResolvedValue({ items: [], total: 0, page: 1, pageSize: 20 });
+  const client = new QueryClient();
+  await client.fetchQuery(teachingClassesOptions(scope, query));
+  expect(request.mock.calls[0]?.[0]).toContain("deleted=true");
+  request.mockResolvedValue({ id: teachingClassExample.id, version: 3 });
+  await restoreTeachingClass(
+    scope,
+    teachingClassExample.id,
+    { version: 2 },
+    {
+      idempotencyKey: "restore-key",
+      signal: new AbortController().signal,
+    },
+  );
+  const [url, , options] = request.mock.calls[1] as [
+    string,
+    unknown,
+    Record<string, unknown>,
+  ];
+  expect(url).toContain(
+    `/teaching-classes/${teachingClassExample.id}/restore?`,
+  );
+  expect(url).toContain(`academicYearId=${scope.period.academicYearId}`);
+  expect(options).toMatchObject({
+    method: "POST",
+    body: { version: 2 },
+    idempotencyKey: "restore-key",
+  });
   client.clear();
 });
 
