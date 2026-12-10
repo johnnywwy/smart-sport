@@ -175,7 +175,7 @@
 
 - 业务写库时在同一事务写入事件；worker 轮询投递到 BullMQ，消费者需幂等。
 - 失败指数退避重试，超过 10 次进入运维面板告警。
-- M1 使用的事件：`school.student.created`、`school.student.status_changed`、`subscription.changed`、`scope.changed`（触发缓存失效），以及导入导出的任务事件 `import.confirm.requested`、`export.create.requested`（worker 回源执行，事件载荷只带记录 `recordId` 与 `version`）。
+- M1 使用的事件：`school.student.created`、`school.student.status_changed`、`subscription.changed`、`scope.changed`（触发缓存失效），、独立数据源审计事件 `audit.recorded`，以及导入导出的任务事件 `import.confirm.requested`、`export.create.requested`（worker 回源执行，事件载荷只带记录 `recordId` 与 `version`）。
 
 ### T-117 实施约定（用户确认）
 
