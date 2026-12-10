@@ -5,6 +5,7 @@ import { NestFactory } from "@nestjs/core";
 import { loadConfig, loadDatabaseConfig } from "@smart-sport/config/env";
 import { AuditOutboxWorker } from "./audit-outbox-worker.js";
 import { EmailDeliveryWorker } from "./email-delivery-worker.js";
+import { FieldEncryptionWorker } from "./field-encryption-worker.js";
 import { FoundationJobsWorker } from "./foundation-jobs-worker.js";
 import { OutboxPublisherWorker } from "./outbox-publisher-worker.js";
 import { PromotionTimeoutWorker } from "./promotion-timeout-worker.js";
@@ -66,6 +67,10 @@ const database = loadDatabaseConfig();
       provide: SchoolProvisionWorker,
       useFactory: () => new SchoolProvisionWorker(config, database),
     },
+    {
+      provide: FieldEncryptionWorker,
+      useFactory: () => new FieldEncryptionWorker(config, database),
+    },
   ],
 })
 class WorkerModule {}
@@ -86,6 +91,7 @@ try {
   await app.get(TransferTimeoutWorker).start();
   await app.get(PromotionTimeoutWorker).start();
   await app.get(RetentionWorker).start();
+  await app.get(FieldEncryptionWorker).start();
 } catch {
   console.error("worker 启动失败，请检查 Redis 与 BullMQ 配置");
   process.exitCode = 1;
