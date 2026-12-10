@@ -11,6 +11,7 @@ import {
   majorExample,
   majorListQuerySchema,
   majorSchema,
+  restoreCollegeResourceSchema,
   updateCollegeSchema,
   updateMajorSchema,
 } from "../dist/index.js";
@@ -23,6 +24,15 @@ test("院系专业契约示例与分页搜索，学院筛选必须是技术标�
     pageSize: 20,
     keyword: "学院",
   });
+  assert.equal(collegeListQuerySchema.parse({ deleted: "true" }).deleted, true);
+  assert.equal(
+    collegeListQuerySchema.parse({ deleted: "false" }).deleted,
+    false,
+  );
+  assert.equal(
+    collegeListQuerySchema.safeParse({ deleted: "1" }).success,
+    false,
+  );
   assert.ok(
     majorListQuerySchema.safeParse({ collegeId: collegeExample.id }).success,
   );
@@ -67,4 +77,6 @@ test("写入不接受空名、非法排序、缺失版本和客户端越界字�
     false,
   );
   assert.equal(apiErrors[20106].status, 409);
+  assert.ok(restoreCollegeResourceSchema.safeParse({ version: 2 }).success);
+  assert.equal(restoreCollegeResourceSchema.safeParse({}).success, false);
 });

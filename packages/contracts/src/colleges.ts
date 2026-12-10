@@ -3,6 +3,7 @@ import {
   idSchema,
   paginatedSchema,
   paginationQuerySchema,
+  timestampSchema,
   versionSchema,
 } from "./common.js";
 
@@ -13,6 +14,10 @@ export const collegeParamsSchema = collegeSchoolParamsSchema.extend({
 export const collegeListQuerySchema = z.strictObject({
   ...paginationQuerySchema.shape,
   keyword: z.string().trim().max(100).optional(),
+  deleted: z
+    .enum(["true", "false"])
+    .transform((v) => v === "true")
+    .optional(),
 });
 export const majorListQuerySchema = collegeListQuerySchema.extend({
   collegeId: idSchema.optional(),
@@ -35,16 +40,20 @@ export const updateMajorSchema = createMajorSchema.extend({
 export const deleteCollegeResourceSchema = z.strictObject({
   version: versionSchema,
 });
+export const restoreCollegeResourceSchema = z.strictObject({
+  version: versionSchema,
+});
 export const collegeMutationResultSchema = z.strictObject({
   id: idSchema,
   version: versionSchema,
 });
-const allowedActions = z.array(z.enum(["update", "delete"]));
+const allowedActions = z.array(z.enum(["update", "delete", "restore"]));
 export const collegeSchema = z.strictObject({
   id: idSchema,
   name,
   sort,
   version: versionSchema,
+  deletedAt: timestampSchema.nullable().optional(),
   allowedActions,
 });
 export const majorSchema = z.strictObject({
@@ -53,6 +62,7 @@ export const majorSchema = z.strictObject({
   collegeId: idSchema,
   collegeName: name,
   version: versionSchema,
+  deletedAt: timestampSchema.nullable().optional(),
   allowedActions,
 });
 export const collegeListSchema = paginatedSchema(collegeSchema);
@@ -64,6 +74,9 @@ export type UpdateCollege = z.infer<typeof updateCollegeSchema>;
 export type CreateMajor = z.infer<typeof createMajorSchema>;
 export type UpdateMajor = z.infer<typeof updateMajorSchema>;
 export type DeleteCollegeResource = z.infer<typeof deleteCollegeResourceSchema>;
+export type RestoreCollegeResource = z.infer<
+  typeof restoreCollegeResourceSchema
+>;
 export type College = z.infer<typeof collegeSchema>;
 export type Major = z.infer<typeof majorSchema>;
 export const collegeExample: College = {
