@@ -14,6 +14,8 @@ import type { ServerConfig } from "@smart-sport/config/env";
 import {
   type ChangePasswordRequest,
   changePasswordRequestSchema,
+  type EmailCodeRequest,
+  emailCodeRequestSchema,
   emptyResultSchema,
   type ForceLogoutRequest,
   forceLogoutParamsSchema,
@@ -21,7 +23,9 @@ import {
   type LoginRequest,
   loginRequestSchema,
   loginResponseSchema,
+  type ResetPasswordRequest,
   refreshAccessTokenSchema,
+  resetPasswordRequestSchema,
   successResponseSchema,
   userSessionParamsSchema,
   userSessionsSchema,
@@ -219,6 +223,37 @@ export class AuthController {
       input.orgId,
       this.metadata(request),
     );
+    return null;
+  }
+
+  @PublicRoute()
+  @Post("email-code")
+  @HttpCode(200)
+  @ApiZodResponse(
+    200,
+    successResponseSchema(emptyResultSchema),
+    "发送邮箱验证码",
+  )
+  async emailCode(
+    @ZodRequest("body", emailCodeRequestSchema) input: EmailCodeRequest,
+  ) {
+    await this.auth.sendEmailCode(input);
+    return null;
+  }
+
+  @PublicRoute()
+  @Post("reset-password")
+  @HttpCode(200)
+  @ApiZodResponse(
+    200,
+    successResponseSchema(emptyResultSchema),
+    "邮箱验证码重置密码",
+  )
+  async resetPassword(
+    @ZodRequest("body", resetPasswordRequestSchema) input: ResetPasswordRequest,
+    @Req() request: IncomingMessage,
+  ) {
+    await this.auth.resetPassword(input, this.metadata(request));
     return null;
   }
 

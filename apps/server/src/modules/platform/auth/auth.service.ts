@@ -3,11 +3,13 @@ import { Inject, Injectable } from "@nestjs/common";
 import type { ServerConfig } from "@smart-sport/config/env";
 import {
   type ChangePasswordRequest,
+  type EmailCodeRequest,
   identitySummarySchema,
   identityTypeNames,
   type LoginRequest,
   type LoginResponse,
   loginResponseSchema,
+  type ResetPasswordRequest,
   type UserSessionItem,
   userSessionsSchema,
 } from "@smart-sport/contracts";
@@ -16,10 +18,12 @@ import { ApiException } from "../../../api-response.js";
 import { AccessTokenSigner } from "../../../infra/auth/access-token-signer.js";
 import { PasswordHasher } from "../../../infra/crypto/password-hasher.js";
 import { SERVER_CONFIG } from "../../../server-config.js";
+import { NotificationsService } from "../../foundation/notifications/index.js";
 import { IdentitiesService } from "../identities/index.js";
 import type { IdentityContext } from "../identity-context/index.js";
 import { ParamsService } from "../params/index.js";
 import { AuthRepository, type LoginMetadata } from "./auth.repository.js";
+import { EmailCodeStore } from "./email-code.store.js";
 import { passwordExpired } from "./password-expiry.js";
 import { validateNewPassword } from "./password-policy.js";
 
@@ -33,6 +37,9 @@ export class AuthService {
     @Inject(AccessTokenSigner) private readonly signer: AccessTokenSigner,
     @Inject(SERVER_CONFIG) private readonly config: ServerConfig,
     @Inject(IdentitiesService) private readonly identities: IdentitiesService,
+    @Inject(EmailCodeStore) private readonly emailCodes: EmailCodeStore,
+    @Inject(NotificationsService)
+    private readonly notifications: NotificationsService,
   ) {
     this.dummyHash = this.hasher.hash(randomBytes(32).toString("hex"));
   }
@@ -442,5 +449,87 @@ export class AuthService {
       );
     }
     return result;
+  }
+
+  /** 发送邮箱验证码：账号不存在也按同样流程生成并登记待发件，不泄漏是否存在。 */
+  async sendEmailCode(input: EmailCodeRequest) {
+    if (input.purpose !== "reset_password") throw new ApiException(90001);
+    const email = input.email.trim().toLowerCase();
+    const issue = await this.emailCodes.prepare(email, input.purpose);
+    if (issue.recent)
+      throw new ApiException(10008, {
+        fields: { email: ["验证码刚发送，请 60 秒后再试"] },
+      });
+    if (!issue.code) throw new ApiException(10008);
+    const queued = await this.repository.transaction(async (tx) => {
+      const found = await this.repository.findByEmail(tx, email);
+      if (!found) return false;
+      const row = await this.notifications.email(tx, {
+        userId: found.id,
+        identityId: null,
+        schoolId: null,
+        toEmail: email,
+        subject: "智慧体育云找回密码验证码",
+        body: `您的找回密码验证码为 ${issue.code}，5 分钟内有效，请勿转发给他人。`,
+        dedupeKey: `email-code-reset:${found.id}:${Date.now()}`,
+        actorId: found.id,
+      });
+      return Boolean(row);
+    });
+    // 事务提交成功后才让验证码在 Redis 生效，避免回滚留下可用的假验证码。
+    if (queued) await this.emailCodes.commit(email, input.purpose, issue.code);
+  }
+
+  /** 邮箱验证码重置密码:验证码一次有效、五次失败作废;成功后全部会话失效。 */
+  async resetPassword(input: ResetPasswordRequest, metadata: LoginMetadata) {
+    const email = input.email.trim().toLowerCase();
+    const ok = await this.emailCodes.verify(
+      email,
+      "reset_password",
+      input.code,
+    );
+    if (!ok) throw new ApiException(10007);
+    const result = await this.repository.transaction(async (tx) => {
+      const user = await this.repository.findByEmail(tx, email);
+      if (!user) return { error: 10007 } as const;
+      const fields = validateNewPassword(
+        this.config,
+        user.username,
+        input.newPassword,
+        await this.params.get("password.min_length", tx),
+      );
+      const previous = await this.repository.recentPasswordHashes(
+        tx,
+        user.id,
+        2,
+      );
+      const reused = await Promise.all(
+        [user.passwordHash, ...previous.map((row) => row.passwordHash)].map(
+          (passwordHash) => this.hasher.verify(passwordHash, input.newPassword),
+        ),
+      );
+      if (reused.some(Boolean)) fields.push("不能与最近 3 次密码相同");
+      if (fields.length)
+        return {
+          error: 10006,
+          data: { fields: { newPassword: fields } },
+        } as const;
+      const passwordHash = await this.hasher.hash(input.newPassword);
+      const date = new Date();
+      await this.repository.resetPassword(tx, {
+        userId: user.id,
+        previousHash: user.passwordHash,
+        passwordHash,
+        tokenVersion: user.tokenVersion + 1,
+        date,
+        metadata,
+      });
+      return { ok: true as const };
+    });
+    if ("error" in result)
+      throw new ApiException(
+        result.error,
+        "data" in result ? result.data : null,
+      );
   }
 }

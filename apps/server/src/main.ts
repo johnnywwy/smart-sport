@@ -114,6 +114,7 @@ import {
 import { AuthController } from "./modules/platform/auth/auth.controller.js";
 import { AuthRepository } from "./modules/platform/auth/auth.repository.js";
 import { AuthService } from "./modules/platform/auth/auth.service.js";
+import { EmailCodeStore } from "./modules/platform/auth/email-code.store.js";
 import {
   DepartmentOrganizationGuard,
   DepartmentPresetsService,
@@ -472,6 +473,7 @@ const databaseConfig = loadDatabaseConfig();
     MemberAccountService,
     MemberCredentials,
     AuthRepository,
+    EmailCodeStore,
     AuthService,
     IdentitiesRepository,
     NavigationRepository,

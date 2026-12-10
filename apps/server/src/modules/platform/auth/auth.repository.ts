@@ -492,6 +492,80 @@ export class AuthRepository {
       createdAt: data.date,
     });
   }
+  /** 找回密码按已绑邮箱定位账号；邮箱唯一索引保证最多一行，停用账号不返回。 */
+  async findByEmail(tx: AuthTransaction, email: string) {
+    const [row] = await tx
+      .select({
+        id: users.id,
+        username: users.username,
+        passwordHash: users.passwordHash,
+        tokenVersion: users.tokenVersion,
+      })
+      .from(users)
+      .where(and(eq(users.email, email.toLowerCase()), isNull(users.deletedAt)))
+      .for("update");
+    return row ?? null;
+  }
+
+  /** 重置密码：与改密同口径，但吊销该账号全部会话（含所有端），审计只记“已通过邮箱重置”。 */
+  async resetPassword(
+    tx: AuthTransaction,
+    data: {
+      userId: string;
+      previousHash: string;
+      passwordHash: string;
+      tokenVersion: number;
+      date: Date;
+      metadata: LoginMetadata;
+    },
+  ) {
+    await tx.insert(passwordHistory).values({
+      userId: data.userId,
+      passwordHash: data.previousHash,
+      createdAt: data.date,
+    });
+    await tx
+      .update(users)
+      .set({
+        passwordHash: data.passwordHash,
+        mustChangePassword: false,
+        passwordChangedAt: data.date,
+        tokenVersion: data.tokenVersion,
+        failedAttempts: 0,
+        lockedUntil: null,
+        updatedAt: data.date,
+        version: sql`${users.version} + 1`,
+      })
+      .where(eq(users.id, data.userId));
+    const revoked = await tx
+      .update(userSessions)
+      .set({
+        revokedAt: data.date,
+        updatedAt: data.date,
+        version: sql`${userSessions.version} + 1`,
+      })
+      .where(
+        and(
+          eq(userSessions.userId, data.userId),
+          isNull(userSessions.revokedAt),
+          isNull(userSessions.deletedAt),
+        ),
+      )
+      .returning({ id: userSessions.id });
+    await auditWriter.write(tx, {
+      userId: data.userId,
+      action: "auth.password.reset",
+      targetType: "user",
+      targetId: data.userId,
+      changes: { method: "email_code", revokedSessions: revoked.length },
+      ip: data.metadata.ip,
+      userAgent: data.metadata.userAgent,
+      traceId: data.metadata.traceId,
+      createdAt: data.date,
+    });
+    return revoked.length;
+  }
+
   private async sessionActor(
     tx: AuthTransaction,
     userId: string,

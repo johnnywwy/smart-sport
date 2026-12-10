@@ -129,6 +129,7 @@ import {
 } from "../../src/modules/platform/audit/index.js";
 import { AuthController } from "../../src/modules/platform/auth/auth.controller.js";
 import { AuthRepository } from "../../src/modules/platform/auth/auth.repository.js";
+import { EmailCodeStore } from "../../src/modules/platform/auth/email-code.store.js";
 import { AuthService } from "../../src/modules/platform/auth/index.js";
 import { syncCatalog } from "../../src/modules/platform/catalog/catalog-sync.js";
 import {
@@ -514,7 +515,13 @@ export async function roleManagementFixture(
       StudentMutationsService,
       StudentWriteGuard,
       ...(withAuth
-        ? [AuthRepository, AuthService, IdentitiesRepository, IdentitiesService]
+        ? [
+            AuthRepository,
+            EmailCodeStore,
+            AuthService,
+            IdentitiesRepository,
+            IdentitiesService,
+          ]
         : []),
       MembersRepository,
       MembersService,
