@@ -3,6 +3,7 @@ import {
   idSchema,
   paginatedSchema,
   paginationQuerySchema,
+  timestampSchema,
   versionSchema,
 } from "./common.js";
 
@@ -23,6 +24,10 @@ export const classListQuerySchema = classCalendarQuerySchema
   .extend({
     ...paginationQuerySchema.shape,
     stage: queryInteger.pipe(z.int().min(1).max(4)).optional(),
+    deleted: z
+      .enum(["true", "false"])
+      .transform((v) => v === "true")
+      .optional(),
     grade: queryInteger
       .pipe(
         z
@@ -69,7 +74,8 @@ export const administrativeClassSchema = z.strictObject({
     }),
   ),
   version: versionSchema,
-  allowedActions: z.array(z.enum(["update", "delete"])),
+  deletedAt: timestampSchema.nullable().optional(),
+  allowedActions: z.array(z.enum(["update", "delete", "restore"])),
 });
 export const administrativeClassListSchema = paginatedSchema(
   administrativeClassSchema,

@@ -30,6 +30,7 @@ export const updateClassSchema = z
     message: "大学班级须选择学院与专业，其他学段不能填写",
   });
 export const deleteClassSchema = z.strictObject({ version: versionSchema });
+export const restoreClassSchema = z.strictObject({ version: versionSchema });
 export const classMutationResultSchema = z.strictObject({
   id: idSchema,
   version: versionSchema,
@@ -37,6 +38,7 @@ export const classMutationResultSchema = z.strictObject({
 export type CreateClass = z.infer<typeof createClassSchema>;
 export type UpdateClass = z.infer<typeof updateClassSchema>;
 export type DeleteClass = z.infer<typeof deleteClassSchema>;
+export type RestoreClass = z.infer<typeof restoreClassSchema>;
 export const createClassExample: CreateClass = {
   stage: 2,
   entryYear: 2026,
