@@ -30,6 +30,8 @@ import {
 import {
   dictItems,
   identities,
+  identityRoles,
+  roles,
   studentLogins,
   users,
 } from "../../../schema/public.js";
@@ -753,6 +755,34 @@ export class StudentsRepository extends SchoolWriteRepository {
         .onConflictDoNothing()
         .returning()
     )[0];
+  }
+
+  /** 按内置角色编码查预置角色 ID（学生/家长默认角色分配）。 */
+  async findPresetRoleId(tx: SchoolTransaction, code: string) {
+    const [row] = await tx
+      .select({ id: roles.id })
+      .from(roles)
+      .where(
+        and(
+          eq(roles.code, code),
+          eq(roles.kind, "preset"),
+          isNull(roles.deletedAt),
+        ),
+      )
+      .limit(1);
+    return row?.id ?? null;
+  }
+
+  /** 给身份追加预置角色；已存在时幂等忽略。 */
+  async assignPresetRole(
+    tx: SchoolTransaction,
+    identityId: string,
+    roleId: string,
+  ) {
+    await tx
+      .insert(identityRoles)
+      .values({ identityId, roleId })
+      .onConflictDoNothing();
   }
 
   /** 回填索引账号并递增版本。 */

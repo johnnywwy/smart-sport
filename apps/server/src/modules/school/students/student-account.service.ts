@@ -121,14 +121,25 @@ export class StudentAccountService {
           });
           if (!created) throw new ApiException(90500);
         }
+        const studentIdentityId = v7();
         await this.repository.insertStudentIdentity(tx, {
-          id: v7(),
+          id: studentIdentityId,
           userId,
           orgId: scope.schoolId,
           type: "student",
           createdBy: actor.userId,
           updatedBy: actor.userId,
         });
+        const studentRoleId = await this.repository.findPresetRoleId(
+          tx,
+          "student",
+        );
+        if (studentRoleId)
+          await this.repository.assignPresetRole(
+            tx as never,
+            studentIdentityId,
+            studentRoleId,
+          );
         await this.repository.backfillIndexUser(
           tx,
           candidate.studentIndexId,

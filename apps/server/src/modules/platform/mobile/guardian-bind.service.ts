@@ -8,7 +8,12 @@ import { ApiException } from "../../../api-response.js";
 import { DRIZZLE } from "../../../database/registry.js";
 import { auditWriter } from "../../../infra/audit/audit-writer.js";
 import { TenantService } from "../../../infra/tenant/index.js";
-import { identities, organizations } from "../../../schema/public.js";
+import {
+  identities,
+  identityRoles,
+  organizations,
+  roles,
+} from "../../../schema/public.js";
 import { studentIndex } from "../../../schema/student-index.js";
 import { BindCodesRepository } from "./bind-codes.repository.js";
 import { GuardianBindFailureStore } from "./guardian-bind-failure.store.js";
@@ -187,14 +192,31 @@ export class GuardianBindService {
         .limit(1)
         .for("update");
       if (!ownIdentity) {
+        const parentIdentityId = v7();
         await tx.insert(identities).values({
-          id: v7(),
+          id: parentIdentityId,
           userId: parentUserId,
           orgId: schoolId,
           type: "parent",
           createdBy: parentUserId,
           updatedBy: parentUserId,
         });
+        const [preset] = await tx
+          .select({ id: roles.id })
+          .from(roles)
+          .where(
+            and(
+              eq(roles.code, "parent"),
+              eq(roles.kind, "preset"),
+              isNull(roles.deletedAt),
+            ),
+          )
+          .limit(1);
+        if (preset)
+          await tx
+            .insert(identityRoles)
+            .values({ identityId: parentIdentityId, roleId: preset.id })
+            .onConflictDoNothing();
       }
       await auditWriter.write(tx, {
         userId: parentUserId,

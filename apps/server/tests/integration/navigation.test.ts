@@ -484,7 +484,7 @@ describe("新版模块导航", () => {
     expect(mobileKeys).toContain("m-scores");
     expect(mobileKeys).not.toContain("teacher");
     await pool.query(
-      "UPDATE public.features SET status=0 WHERE app_code='school' AND code='student'",
+      "UPDATE public.features SET status=0 WHERE app_code='school' AND code='sport-task'",
     );
     try {
       const after = await menusOf(teacherMobileToken);

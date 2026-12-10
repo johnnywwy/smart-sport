@@ -36,6 +36,9 @@ const names = [
   "student_enrollments",
   "teacher_profiles",
   "teacher_assignments",
+  "sport_tasks",
+  "sport_task_deliveries",
+  "sport_submissions",
 ].sort();
 async function school() {
   const id = v7();
@@ -51,7 +54,7 @@ async function context() {
   const id = await school();
   expect(await migrator.provisionSchool(id)).toMatchObject({
     status: "active",
-    schemaVersion: 1,
+    schemaVersion: 2,
   });
   return service.forSchool(id);
 }
@@ -95,7 +98,7 @@ beforeAll(async () => {
     schools.push(id);
     expect(await migrator.provisionSchool(id)).toMatchObject({
       status: "active",
-      schemaVersion: 1,
+      schemaVersion: 2,
     });
   }
 }, 120000);
@@ -107,7 +110,7 @@ afterAll(async () => {
   );
 }, 30000);
 
-it("两校九表齐全、元数据最新，公共列一致，所有外键均留在本校", async () => {
+it("两校业务表齐全、元数据最新，公共列一致，所有外键均留在本校", async () => {
   for (const id of schools.slice(0, 2)) {
     const { db, t } = await service.forSchool(id);
     const schema = schoolSchemaName(id);
@@ -153,11 +156,12 @@ it("两校九表齐全、元数据最新，公共列一致，所有外键均留�
     expect(foreign.rows.every((r) => r.target_schema === schema)).toBe(true);
     expect(await db.select().from(t.migrations)).toMatchObject([
       { version: 1, filename: "0001_create_school_base.sql" },
+      { version: 2, filename: "0002_create_sport_tasks.sql" },
     ]);
     expect(await migrator.provisionSchool(id)).toMatchObject({
       status: "active",
       applied: [],
-      schemaVersion: 1,
+      schemaVersion: 2,
     });
   }
 });
@@ -372,7 +376,7 @@ it("教师身份唯一，密文哈希配套；两类任课按学年学期去重�
     .values({ ...teaching, semesterId: v7() });
 });
 
-it("真实九表迁移后遇故障全部回滚，修复可重试；非默认数据源也具备九表", async () => {
+it("真实学校表迁移后遇故障全部回滚，修复可重试；非默认数据源也具备全部表", async () => {
   const path = await mkdtemp(`${tmpdir()}/school-base-`);
   directories.push(path);
   const dir = pathToFileURL(`${path}/`);
@@ -406,12 +410,12 @@ it("真实九表迁移后遇故障全部回滚，修复可重试；非默认数�
   const remote = await school();
   expect(
     await migrator.provisionSchool(remote, { datasource: "remote" }),
-  ).toMatchObject({ status: "active", schemaVersion: 1 });
+  ).toMatchObject({ status: "active", schemaVersion: 2 });
   const { db, t } = await service.forSchool(remote);
   expect(db).toBe(sources.get("remote").db);
   for (const table of Object.values(t))
     expect(await db.select().from(table)).toHaveLength(
-      getTableConfig(table).name === "_migrations" ? 1 : 0,
+      getTableConfig(table).name === "_migrations" ? 2 : 0,
     );
   expect(
     (
