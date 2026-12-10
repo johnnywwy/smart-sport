@@ -107,18 +107,20 @@ type VisibleScope =
 
 ## 6. 接口
 
-| 方法   | 路径                                                 | 权限                        | 说明                                                                                                                          |
-| ------ | ---------------------------------------------------- | --------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| GET    | `/scope/schools?keyword&page`                        | 登录                        | 当前身份可见学校（ops 列表、选择学校）                                                                                        |
-| GET    | `/identities/:id/visible`                            | `org:member:view`           | “实际可见”：数量、明细、计算过程（角色范围 → 部门范围 → 本人额外 → 外边界）                                                   |
-| PUT    | `/identities/:id/scopes`                             | `org:member:update`         | 设置本人额外负责                                                                                                              |
-| POST   | `/scope/preview`                                     | `org:role:view`             | 给定角色、部门、本人范围，返回预计可见数量（配置页实时显示）                                                                  |
-| GET    | `/schools/:schoolId/agent-grants`                    | `school:agent-grant:view`   |                                                                                                                               |
-| POST   | `/schools/:schoolId/agent-grants`                    | `school:agent-grant:create` | `{ agentId, permissions, validTo }`                                                                                           |
-| PATCH  | `/schools/:schoolId/agent-grants/:id`                | `school:agent-grant:update` | 调整权限或有效期                                                                                                              |
-| DELETE | `/schools/:schoolId/agent-grants/:id`                | `school:agent-grant:delete` | 收回，`{ reason }`（记录 revoked_at、revoke_reason）                                                                          |
-| GET    | `/schools/:schoolId/agent-grants/candidates?keyword` | `school:agent-grant:create` | 代理商候选（只返回名称）                                                                                                      |
-| GET    | `/schools/:schoolId/accessors`                       | `school:agent-grant:view`   | **P1** 谁能访问本校数据：当前可访问本校的代理商员工与公司员工（姓名、所属组织与部门、能做什么）；最近 30 天外部人员的访问记录 |
+| 方法   | 路径                                                 | 权限                        | 说明                                                                                                                                     |
+| ------ | ---------------------------------------------------- | --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| GET    | `/scope/schools?keyword&page`                        | 登录                        | 当前身份可见学校（ops 列表、选择学校）                                                                                                   |
+| GET    | `/identities/:id/visible`                            | `org:member:view`           | “实际可见”：数量、明细、计算过程（角色范围 → 部门范围 → 本人额外 → 外边界）                                                              |
+| PUT    | `/identities/:id/scopes`                             | `org:member:update`         | 设置本人额外负责                                                                                                                         |
+| POST   | `/scope/preview`                                     | `org:role:view`             | 给定角色、部门、本人范围，返回预计可见数量（配置页实时显示）                                                                             |
+| GET    | `/schools/:schoolId/agent-grants`                    | `school:agent-grant:view`   |                                                                                                                                          |
+| POST   | `/schools/:schoolId/agent-grants`                    | `school:agent-grant:create` | `{ agentId, permissions, validTo }`                                                                                                      |
+| PATCH  | `/schools/:schoolId/agent-grants/:id`                | `school:agent-grant:update` | 调整权限或有效期                                                                                                                         |
+| DELETE | `/schools/:schoolId/agent-grants/:id`                | `school:agent-grant:delete` | 收回，`{ reason }`（记录 revoked_at、revoke_reason）                                                                                     |
+| GET    | `/schools/:schoolId/agent-grants/candidates?keyword` | `school:agent-grant:create` | 代理商候选（只返回名称）                                                                                                                 |
+| GET    | `/platform/agent-grants`                             | `platform:grant:view`       | 平台代理商授权总览（只读）。公司身份按该权限真实范围过滤，不返回范围外学校；keyword 匹配学校或代理商名称，status/agentId/schoolId 可筛选 |
+| GET    | `/platform/agent-grants/options`                     | `platform:grant:view`       | 返回 `canExport`，由 `platform:grant:export` 单独判断，不从查看权限推断；平台级导出任务接入前前端不渲染导出按钮                          |
+| GET    | `/schools/:schoolId/accessors`                       | `school:agent-grant:view`   | **P1** 谁能访问本校数据：当前可访问本校的代理商员工与公司员工（姓名、所属组织与部门、能做什么）；最近 30 天外部人员的访问记录            |
 
 公司员工按自身数据范围直接访问学校明细，无需学校授权（决策 Q2），但所有访问与修改都写审计，并出现在上面的“谁能访问本校数据”页面中。
 
@@ -131,6 +133,7 @@ type VisibleScope =
    3b. 到期前 7 天给本校有 `school:agent-grant:update` 权限的人发一条续期待办。授权、调整、收回、到期都通知代理商的管理员，并写入本校操作记录。
 4. 角色是“本部门 / 本部门及以下”但身份没有部门时，结果为空，界面标红提示。
 5. 教师“本人负责”按当前所选学年学期的任课关系计算；切换学年查看历史时按该学年的任课关系。
+6. 平台代理商授权总览是跨校只读视图：只能查看授权事实，不能新建、调整或收回；状态按当前时间计算，与学校侧状态口径一致。`platform:grant:view` 与 `platform:grant:export` 独立判断，现有单校导出白名单不得直接冒充平台导出。
 
 ## 8. 验收标准
 
@@ -141,6 +144,7 @@ type VisibleScope =
 - 年级组长（本部门，负责 23）只能看到初三班级与学生；直接请求其他年级班级返回 404。
 - “实际可见”接口返回的数量与列表接口返回的总数一致。
 - 缓存命中时，数据范围判断耗时 < 5ms。
+- 公司全量范围可跨校查看授权总览，有限范围只返回负责学校；无 `platform:grant:view` 返回 403，非公司身份不可调用；过期与收回状态如实展示。
 
 ### T-055 第一阶段查询契约（2026-11-16）
 
