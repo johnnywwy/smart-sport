@@ -41,6 +41,7 @@ export * from "./organizations.js";
 export * from "./outbox.js";
 export * from "./params.js";
 export * from "./permissions.js";
+export * from "./portal-kpis.js";
 export * from "./preset-role-management.js";
 export * from "./promotion-transfers.js";
 export * from "./region-management.js";
