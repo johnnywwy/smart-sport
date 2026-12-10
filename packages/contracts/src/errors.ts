@@ -17,6 +17,8 @@ export const authErrors = {
   10004: { status: 401, message: "账号已停用" },
   10005: { status: 401, message: "登录已过期，请重新登录" },
   10006: { status: 400, message: "新密码不符合要求" },
+  10007: { status: 400, message: "邮箱验证码错误或已过期" },
+  10008: { status: 429, message: "验证码发送过于频繁" },
 } as const;
 
 export const identityErrors = {

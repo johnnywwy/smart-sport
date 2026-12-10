@@ -69,3 +69,22 @@ export const forceLogoutRequestSchema = z.strictObject({
 export type UserSessionItem = z.infer<typeof userSessionItemSchema>;
 export type UserSessions = z.infer<typeof userSessionsSchema>;
 export type ForceLogoutRequest = z.infer<typeof forceLogoutRequestSchema>;
+
+/** 邮箱验证码用途；本轮只开放找回密码，其余用途保留契约待后续入口接入。 */
+export const emailCodePurposeSchema = z.enum([
+  "reset_password",
+  "bind_email",
+  "confirm",
+]);
+export type EmailCodePurpose = z.infer<typeof emailCodePurposeSchema>;
+export const emailCodeRequestSchema = z.strictObject({
+  email: z.email().max(128),
+  purpose: emailCodePurposeSchema,
+});
+export type EmailCodeRequest = z.infer<typeof emailCodeRequestSchema>;
+export const resetPasswordRequestSchema = z.strictObject({
+  email: z.email().max(128),
+  code: z.string().regex(/^\d{6}$/),
+  newPassword: z.string().min(1),
+});
+export type ResetPasswordRequest = z.infer<typeof resetPasswordRequestSchema>;
