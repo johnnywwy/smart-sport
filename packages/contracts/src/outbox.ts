@@ -11,6 +11,7 @@ export const outboxTopicSchema = z.enum([
   "import.confirm.requested",
   "import.undo.requested",
   "export.create.requested",
+  "tenant.export.requested",
   "message.email.requested",
   "rollover.run.requested",
   "rollover.undo.requested",
