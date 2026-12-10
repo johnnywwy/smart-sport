@@ -8,7 +8,7 @@ import {
 } from "../dist/index.js";
 
 test("菜单管理目录与聚合功能声明一致，不包含固定工作台", () => {
-  assert.equal(menuOverrideDefinitions.length, 23);
+  assert.equal(menuOverrideDefinitions.length, 24);
   assert.ok(
     menuOverrideDefinitions.every(
       (row) => row.key !== "workbench" && row.sources.length > 0,

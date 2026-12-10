@@ -190,6 +190,13 @@ export const moduleDefinitions = [
             icon: "package",
             features: [{ app: "platform", feature: "subscription" }],
           },
+          {
+            key: "grant",
+            name: "代理商授权总览",
+            path: "/agent-grants",
+            icon: "handshake",
+            features: [{ app: "platform", feature: "grant" }],
+          },
         ],
       },
       {

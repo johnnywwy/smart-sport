@@ -22,7 +22,7 @@ test("两个模块使用现有权限功能，菜单名、路径和分组符合�
   );
   assert.equal(
     moduleDefinitions[1].groups.flatMap(({ menus }) => menus).length,
-    11,
+    12,
   );
   for (const module of moduleDefinitions) {
     for (const group of module.groups) {
@@ -103,4 +103,15 @@ test("迁移期菜单查询接受单一 app 或 module，拒绝混用", () => {
       .success,
     false,
   );
+});
+
+test("代理商授权总览是平台模块独立菜单，引用 grant 功能", () => {
+  const platform = moduleDefinitions[1];
+  const menu = platform.groups
+    .flatMap(({ menus }) => menus)
+    .find(({ key }) => key === "grant");
+  assert.ok(menu);
+  assert.equal(menu.name, "代理商授权总览");
+  assert.equal(menu.path, "/agent-grants");
+  assert.deepEqual(menu.features, [{ app: "platform", feature: "grant" }]);
 });
