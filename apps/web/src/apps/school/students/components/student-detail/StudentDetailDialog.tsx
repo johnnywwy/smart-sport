@@ -1,6 +1,7 @@
 import { Button, Modal } from "@heroui/react";
 import type { Student } from "@smart-sport/contracts";
 import { useState } from "react";
+import { MaskedField } from "../../../../../shared/components/masked-field/MaskedField";
 import {
   revealStudentSensitive,
   type StudentScope,
@@ -95,17 +96,28 @@ export function StudentDetailDialog({
                 <div className="student-detail-item">
                   <dt>证件号</dt>
                   <dd className="student-detail-sensitive">
-                    <span>{plainIdNo ?? student.maskedIdNo}</span>
-                    {canViewSensitive && (
-                      <Button
-                        size="sm"
-                        variant="secondary"
-                        isPending={loading}
-                        onPress={() => void handleReveal()}
-                      >
-                        {plainIdNo ? "隐藏明文" : "查看明文"}
-                      </Button>
-                    )}
+                    <MaskedField
+                      masked={student.maskedIdNo}
+                      plain={plainIdNo}
+                      canReveal={canViewSensitive}
+                      revealed={plainIdNo !== null}
+                      onRevealedChange={(next) => {
+                        if (next) void handleReveal();
+                        else setPlainIdNo(null);
+                      }}
+                      revealAction={
+                        canViewSensitive ? (
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            isPending={loading}
+                            onPress={() => void handleReveal()}
+                          >
+                            {plainIdNo ? "隐藏明文" : "查看明文"}
+                          </Button>
+                        ) : null
+                      }
+                    />
                   </dd>
                 </div>
               </dl>

@@ -1,6 +1,7 @@
 import type { Teacher } from "@smart-sport/contracts";
 import { DataTable } from "../../../../../shared/components/data-table/DataTable";
 import type { DataTableProps } from "../../../../../shared/components/data-table/types";
+import { MaskedField } from "../../../../../shared/components/masked-field/MaskedField";
 import "./TeacherList.css";
 export function TeacherList(
   props: Omit<DataTableProps<Teacher>, "config"> & {
@@ -91,7 +92,11 @@ export function TeacherList(
             label: "性别",
             render: (row) => (row.gender === 1 ? "男" : "女"),
           },
-          { id: "phone", label: "手机号", render: (row) => row.phone ?? "—" },
+          {
+            id: "phone",
+            label: "手机号",
+            render: (row) => <MaskedField masked={row.phone} />,
+          },
           ...(table.query.deleted
             ? [
                 {
