@@ -9,6 +9,8 @@ export const opsQueueFailureSchema = z.strictObject({
   schoolId: idSchema.nullable(),
   attempts: z.int().nonnegative(),
   updatedAt: timestampSchema,
+  /** 是否允许重新投递：持 system:ops:update 时为 retry，否则空。 */
+  allowedActions: z.array(z.literal("retry")),
 });
 
 export const opsQueueFailuresSchema = z.strictObject({
@@ -27,6 +29,8 @@ export const opsTenantMigrationSchema = z.strictObject({
   version: versionSchema,
   /** 是否允许重试开通/迁移：provisioning、failed 或可补开通的登记状态。 */
   canRetry: z.boolean(),
+  /** 是否允许重试：canRetry 且持 system:ops:update 时为 retry，否则空。 */
+  allowedActions: z.array(z.literal("retry")),
 });
 
 export const opsTenantMigrationsSchema = z.strictObject({

@@ -22,6 +22,7 @@ test("队列失败列表拒绝无数据源与非法主题", () => {
         schoolId: null,
         attempts: 11,
         updatedAt: ts,
+        allowedActions: ["retry"],
       },
     ],
     sources: ["default"],
@@ -49,6 +50,7 @@ test("学校库迁移状态带重试资格且校验 schema 名", () => {
         lastError: "学校迁移失败，请检查数据源、连接及登记权限",
         version: 2,
         canRetry: true,
+        allowedActions: ["retry"],
       },
     ],
   });
