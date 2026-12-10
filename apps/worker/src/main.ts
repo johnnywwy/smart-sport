@@ -3,6 +3,7 @@ import "reflect-metadata";
 import { Module } from "@nestjs/common";
 import { NestFactory } from "@nestjs/core";
 import { loadConfig, loadDatabaseConfig } from "@smart-sport/config/env";
+import { AuditOutboxWorker } from "./audit-outbox-worker.js";
 import { EmailDeliveryWorker } from "./email-delivery-worker.js";
 import { FoundationJobsWorker } from "./foundation-jobs-worker.js";
 import { OutboxPublisherWorker } from "./outbox-publisher-worker.js";
@@ -48,6 +49,10 @@ const database = loadDatabaseConfig();
       useFactory: () => new RolloverWorker(config, database),
     },
     {
+      provide: AuditOutboxWorker,
+      useFactory: () => new AuditOutboxWorker(config, database),
+    },
+    {
       provide: EmailDeliveryWorker,
       useFactory: () => new EmailDeliveryWorker(config, database),
     },
@@ -71,6 +76,7 @@ try {
   await app.get(FoundationJobsWorker).start();
   await app.get(RolloverWorker).start();
   await app.get(EmailDeliveryWorker).start();
+  await app.get(AuditOutboxWorker).start();
   await app.get(SubscriptionStatusWorker).start();
   await app.get(TransferTimeoutWorker).start();
   await app.get(PromotionTimeoutWorker).start();
