@@ -167,6 +167,11 @@ import {
   NavigationService,
 } from "./modules/platform/navigation/index.js";
 import {
+  OpsController,
+  OpsRepository,
+  OpsService,
+} from "./modules/platform/ops/index.js";
+import {
   CompanyOrganizationGuard,
   OrganizationsController,
   OrganizationsRepository,
@@ -381,6 +386,7 @@ const databaseConfig = loadDatabaseConfig();
     HealthController,
     SubscriptionsController,
     TenantsController,
+    OpsController,
     AgentGrantOverviewController,
     AgentGrantOverviewExportController,
     SchoolAppsController,
@@ -416,6 +422,8 @@ const databaseConfig = loadDatabaseConfig();
     SubscriptionRequestsService,
     SubscriptionsService,
     TenantsService,
+    OpsService,
+    OpsRepository,
     TenantsExecutionService,
     TenantsRepository,
     { provide: SCHOOL_SERVICE_POLICY, useExisting: SubscriptionStateService },

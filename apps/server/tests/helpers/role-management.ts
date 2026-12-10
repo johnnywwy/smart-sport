@@ -16,6 +16,11 @@ import {
   OnboardingSubmissionService,
 } from "../../src/modules/platform/onboarding/index.js";
 import {
+  OpsController,
+  OpsRepository,
+  OpsService,
+} from "../../src/modules/platform/ops/index.js";
+import {
   SchoolAppsController,
   SubscriptionLifecycleService,
   SubscriptionRequestsRepository,
@@ -368,6 +373,7 @@ export async function roleManagementFixture(
       TodosController,
       SubscriptionsController,
       TenantsController,
+      OpsController,
       AgentGrantOverviewController,
       SchoolAppsController,
       ...(storage
@@ -423,6 +429,8 @@ export async function roleManagementFixture(
       SubscriptionRequestsService,
       SubscriptionsService,
       TenantsService,
+      OpsService,
+      OpsRepository,
       TenantsRepository,
       SubscriptionStateService,
       TasksService,

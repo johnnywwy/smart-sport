@@ -70,3 +70,12 @@ export type OpsFailedTask = z.infer<typeof opsFailedTaskSchema>;
 export type OpsFailedTasks = z.infer<typeof opsFailedTasksSchema>;
 export type OpsOverview = z.infer<typeof opsOverviewSchema>;
 export type OpsRetryBody = z.infer<typeof opsRetryBodySchema>;
+
+export const opsQueueRetryResultSchema = z.strictObject({ id: idSchema });
+export type OpsQueueRetryResult = z.infer<typeof opsQueueRetryResultSchema>;
+
+export const opsTenantRetryResultSchema = z.strictObject({
+  status: z.enum(["active", "failed"]),
+  schoolId: idSchema,
+});
+export type OpsTenantRetryResult = z.infer<typeof opsTenantRetryResultSchema>;
