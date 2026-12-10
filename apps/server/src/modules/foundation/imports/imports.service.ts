@@ -122,7 +122,11 @@ export class ImportsService {
       throw new ApiException(90001, {
         fields: { rows: ["预览中存在错误或重复行，请修正后重新上传"] },
       });
-    if (feature !== "teacher" && (!input.academicYearId || !input.semesterId))
+    const requiresCalendar =
+      feature === "class" ||
+      feature === "student" ||
+      feature === "teaching-class";
+    if (requiresCalendar && (!input.academicYearId || !input.semesterId))
       throw new ApiException(90001, {
         fields: { academicYearId: ["导入必须指定学年和学期"] },
       });
@@ -141,9 +145,10 @@ export class ImportsService {
           orgId: context.orgId,
           taskId: task.id,
           schoolId: schoolId.toLowerCase(),
-          academicYearId:
-            feature === "teacher" ? null : (input.academicYearId ?? null),
-          semesterId: feature === "teacher" ? null : (input.semesterId ?? null),
+          academicYearId: requiresCalendar
+            ? (input.academicYearId ?? null)
+            : null,
+          semesterId: requiresCalendar ? (input.semesterId ?? null) : null,
           feature,
           fileId: file.id,
           status: "importing",

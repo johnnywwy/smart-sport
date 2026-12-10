@@ -2,10 +2,12 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { CreateBucketCommand, S3Client } from "@aws-sdk/client-s3";
 import {
   apiResponseSchema,
+  collegeListSchema,
   importBatchSchema,
   importCapabilitiesSchema,
   importMutationResultSchema,
   importPreviewSchema,
+  majorListSchema,
   storedFileSchema,
   successResponseSchema,
   taskListSchema,
@@ -148,14 +150,20 @@ function teachingClassWorkbook() {
   return XLSX.write(book, { type: "buffer", bookType: "xlsx" }) as Buffer;
 }
 
-async function provisionSchool(fixture: typeof f, schoolId: string) {
+async function provisionSchool(
+  fixture: typeof f,
+  schoolId: string,
+  stages: number[] = [2],
+) {
+  const stageYears: Record<string, number> = {};
+  for (const stage of stages) stageYears[String(stage)] = stage === 4 ? 4 : 3;
   await fixture.pool.query(
     "INSERT INTO public.school_profiles(school_id,school_code,stages,stage_years,nature) VALUES($1,$2,$3,$4,'公办')",
     [
       schoolId,
       String(7100000000 + Math.floor(Math.random() * 100000000)),
-      [2],
-      { "2": 3 },
+      stages,
+      stageYears,
     ],
   );
   const migrator = fixture.app.get(TenantMigrator);
@@ -601,4 +609,159 @@ it("批次撤销超过24小时或重复撤销返回业务错误码", async () =>
   );
   expect(repeat.status).toBe(409);
   expect(apiResponseSchema.parse(await repeat.json()).code).toBe(20302);
+});
+
+function collegeWorkbook() {
+  const sheet = XLSX.utils.json_to_sheet([{ 学院名称: "体育学院", 排序: 1 }]);
+  const book = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(book, sheet, "学院");
+  return XLSX.write(book, { type: "buffer", bookType: "xlsx" }) as Buffer;
+}
+
+function majorWorkbook(collegeName: string) {
+  const sheet = XLSX.utils.json_to_sheet([
+    { 专业名称: "体育教育", 所属学院: collegeName },
+    { 专业名称: "新专业", 所属学院: "不存在的学院" },
+  ]);
+  const book = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(book, sheet, "专业");
+  return XLSX.write(book, { type: "buffer", bookType: "xlsx" }) as Buffer;
+}
+
+it("学院导入确认写入真实数据并可撤销，仍有专业时撤销跳过", async () => {
+  const school = await f.seed("school", "school-admin");
+  await provisionSchool(f, school.orgId, [4]);
+  const file = await uploadBuffer(
+    school.token,
+    school.orgId,
+    collegeWorkbook(),
+    "学院.xlsx",
+  );
+  const confirm = await f.request(
+    `/schools/${school.orgId}/imports/confirm`,
+    "POST",
+    { feature: "college", fileId: file.id, version: 0 },
+    school.token,
+  );
+  const confirmBody = await confirm.json();
+  expect(confirm.status, JSON.stringify(confirmBody)).toBe(201);
+  const batch = successResponseSchema(importMutationResultSchema).parse(
+    confirmBody,
+  ).data;
+  const detail = await runImport(school.token, school.orgId, batch.id);
+  expect(detail.status).toBe("done");
+  expect(detail.createdCount).toBe(1);
+  const listed = await f.request(
+    `/schools/${school.orgId}/colleges?page=1&pageSize=20`,
+    "GET",
+    undefined,
+    school.token,
+  );
+  expect(listed.status).toBe(200);
+  const colleges = successResponseSchema(collegeListSchema).parse(
+    await listed.json(),
+  ).data;
+  expect(colleges.items.map((item) => item.name)).toContain("体育学院");
+  const collegeId = colleges.items[0].id;
+
+  // 学院下已有专业时，撤销应跳过该学院而不是误删。
+  await f.request(
+    `/schools/${school.orgId}/majors`,
+    "POST",
+    { name: "体育教育", collegeId },
+    school.token,
+  );
+  const undo = await f.request(
+    `/schools/${school.orgId}/imports/${batch.id}/undo`,
+    "POST",
+    { version: detail.version },
+    school.token,
+  );
+  expect(undo.status).toBe(201);
+  const undone = await runUndo(school.token, school.orgId, batch.id);
+  expect(undone.status).toBe("undone");
+  expect(undone.undoneCount).toBe(0);
+  expect(undone.undoSkipped).toHaveLength(1);
+  const stillListed = await f.request(
+    `/schools/${school.orgId}/colleges?page=1&pageSize=20`,
+    "GET",
+    undefined,
+    school.token,
+  );
+  expect(
+    successResponseSchema(collegeListSchema)
+      .parse(await stillListed.json())
+      .data.items.map((item) => item.name),
+  ).toContain("体育学院");
+});
+
+it("专业导入按学院名称匹配，学院不存在时该行失败", async () => {
+  const school = await f.seed("school", "school-admin");
+  await provisionSchool(f, school.orgId, [4]);
+  const collegeFile = await uploadBuffer(
+    school.token,
+    school.orgId,
+    collegeWorkbook(),
+    "学院.xlsx",
+  );
+  const collegeConfirm = await f.request(
+    `/schools/${school.orgId}/imports/confirm`,
+    "POST",
+    { feature: "college", fileId: collegeFile.id, version: 0 },
+    school.token,
+  );
+  const collegeConfirmBody = await collegeConfirm.json();
+  expect(collegeConfirm.status, JSON.stringify(collegeConfirmBody)).toBe(201);
+  const collegeBatch = successResponseSchema(importMutationResultSchema).parse(
+    collegeConfirmBody,
+  ).data;
+  await runImport(school.token, school.orgId, collegeBatch.id);
+
+  const file = await uploadBuffer(
+    school.token,
+    school.orgId,
+    majorWorkbook("体育学院"),
+    "专业.xlsx",
+  );
+  const preview = await f.request(
+    `/schools/${school.orgId}/imports/preview?feature=major&fileId=${file.id}`,
+    "GET",
+    undefined,
+    school.token,
+  );
+  expect(preview.status).toBe(200);
+  const previewData = successResponseSchema(importPreviewSchema).parse(
+    await preview.json(),
+  ).data;
+  expect(previewData.total).toBe(2);
+
+  const confirm = await f.request(
+    `/schools/${school.orgId}/imports/confirm`,
+    "POST",
+    { feature: "major", fileId: file.id, version: 0 },
+    school.token,
+  );
+  const confirmBody = await confirm.json();
+  expect(confirm.status, JSON.stringify(confirmBody)).toBe(201);
+  const batch = successResponseSchema(importMutationResultSchema).parse(
+    confirmBody,
+  ).data;
+  const detail = await runImport(school.token, school.orgId, batch.id);
+  expect(detail.status).toBe("done");
+  expect(detail.createdCount).toBe(1);
+  expect(detail.skippedCount).toBe(1);
+  expect(detail.resultFileId).not.toBeNull();
+
+  const listed = await f.request(
+    `/schools/${school.orgId}/majors?page=1&pageSize=20`,
+    "GET",
+    undefined,
+    school.token,
+  );
+  expect(listed.status).toBe(200);
+  const majors = successResponseSchema(majorListSchema).parse(
+    await listed.json(),
+  ).data;
+  expect(majors.items.map((item) => item.name)).toContain("体育教育");
+  expect(majors.items.map((item) => item.name)).not.toContain("新专业");
 });

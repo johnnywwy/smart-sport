@@ -12,4 +12,6 @@ export const importPermissionFor: Record<
   student: "school:student:import",
   teacher: "school:teacher:import",
   "teaching-class": "school:teaching-class:import",
+  college: "school:college:import",
+  major: "school:college:import",
 };

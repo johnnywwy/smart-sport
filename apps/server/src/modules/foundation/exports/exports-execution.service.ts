@@ -12,6 +12,7 @@ import {
 } from "../../platform/identity-context/index.js";
 import { SubscriptionStateService } from "../../platform/subscription/index.js";
 import { ClassesService } from "../../school/classes/index.js";
+import { CollegesService } from "../../school/colleges/index.js";
 import { StudentsService } from "../../school/students/index.js";
 import { TeachersService } from "../../school/teachers/index.js";
 import { TeachingClassesService } from "../../school/teaching-classes/index.js";
@@ -99,6 +100,7 @@ export class ExportsExecutionService {
     @Inject(TeachersService) private readonly teachers: TeachersService,
     @Inject(TeachingClassesService)
     private readonly teachingClasses: TeachingClassesService,
+    @Inject(CollegesService) private readonly colleges: CollegesService,
     @Inject(AgentGrantOverviewService)
     private readonly overview: AgentGrantOverviewService,
     @Inject(OutboxConsumerService)
@@ -404,6 +406,64 @@ export class ExportsExecutionService {
             genderLabel(row.gender),
             row.phone ?? "",
           ]),
+        };
+      }
+      case "college": {
+        const source = await this.collectPages<{
+          id: string;
+          name: string;
+          sort: number;
+        }>(
+          (page) =>
+            this.colleges.list(
+              "college",
+              schoolId as string,
+              {
+                ...input.query,
+                page,
+                pageSize: 100,
+              },
+              actor,
+            ) as Promise<{
+              items: { id: string; name: string; sort: number }[];
+              total: number;
+              page: number;
+              pageSize: number;
+            }>,
+        );
+        return {
+          sheetName: "学院",
+          headers: ["学院名称", "排序", "状态"],
+          rows: source.map((row) => [row.name, row.sort, activeLabel(1)]),
+        };
+      }
+      case "major": {
+        const source = await this.collectPages<{
+          id: string;
+          name: string;
+          collegeName: string;
+        }>(
+          (page) =>
+            this.colleges.list(
+              "major",
+              schoolId as string,
+              {
+                ...input.query,
+                page,
+                pageSize: 100,
+              },
+              actor,
+            ) as Promise<{
+              items: { id: string; name: string; collegeName: string }[];
+              total: number;
+              page: number;
+              pageSize: number;
+            }>,
+        );
+        return {
+          sheetName: "专业",
+          headers: ["专业名称", "所属学院"],
+          rows: source.map((row) => [row.name, row.collegeName]),
         };
       }
       case "teaching-class": {

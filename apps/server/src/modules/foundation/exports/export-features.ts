@@ -5,6 +5,8 @@ export type ExportFeatureCode =
   | "class"
   | "teacher"
   | "teaching-class"
+  | "college"
+  | "major"
   | "agent-grant-overview";
 
 export type ExportFeatureDefinition = {
@@ -37,6 +39,16 @@ export const exportFeatureDefinitions: Record<
   "teaching-class": {
     label: "教学班",
     permission: "school:teaching-class:export",
+    sensitivePermission: null,
+  },
+  college: {
+    label: "学院",
+    permission: "school:college:export",
+    sensitivePermission: null,
+  },
+  major: {
+    label: "专业",
+    permission: "school:college:export",
     sensitivePermission: null,
   },
   "agent-grant-overview": {

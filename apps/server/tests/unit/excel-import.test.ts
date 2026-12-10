@@ -43,6 +43,38 @@ describe("excel import preview", () => {
     expect(result.rows[1]?.errors).toContain("学号在文件内重复");
   });
 
+  it("解析学院与专业模板表头并识别重复", () => {
+    const colleges = parseImportWorkbook(
+      workbook([
+        ["学院名称", "排序"],
+        ["体育学院", "1"],
+        ["体育学院", "2"],
+      ]),
+      "学院.xlsx",
+      "college",
+    );
+    expect(colleges.valid).toBe(1);
+    expect(colleges.duplicate).toBe(1);
+    const majors = parseImportWorkbook(
+      workbook([
+        ["专业名称", "所属学院"],
+        ["体育教育", "体育学院"],
+        ["", ""],
+      ]),
+      "专业.xlsx",
+      "major",
+    );
+    expect(majors.valid).toBe(1);
+    expect(majors.invalid).toBe(1);
+    expect(() =>
+      parseImportWorkbook(
+        workbook([["专业名称"], ["体育教育"]]),
+        "专业.xlsx",
+        "major",
+      ),
+    ).toThrow("缺少必填列");
+  });
+
   it("同时支持 xls 并拒绝缺少必填列", () => {
     expect(
       parseImportWorkbook(

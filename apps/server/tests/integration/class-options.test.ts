@@ -140,7 +140,7 @@ it("教师任教只补查看年级，不能凭某个班级新增整个年级；�
     [],
   );
 });
-it("宽限只读可查候选但不可新增，大学新增和独立数据源当前不开放", async () => {
+it("宽限只读可查候选但不可新增，大学无院系专业时不可新增", async () => {
   const s = await f.school({ "4": 4 }),
     term = await f.calendar(2021);
   expect((await options(s.schoolId, term)).grades.map((g) => g.code)).toEqual([
@@ -150,16 +150,7 @@ it("宽限只读可查候选但不可新增，大学新增和独立数据源当�
     grades: [],
     canCreate: false,
   });
-  const unavailable = await f.school({ "1": 5 });
-  const supports = vi
-    .spyOn(f.app.get(ClassMutationsService), "supports")
-    .mockReturnValue(false);
-  expect((await options(unavailable.schoolId, term)).canCreate).toBe(false);
-  expect(await options(unavailable.schoolId, term, "create")).toEqual({
-    grades: [],
-    canCreate: false,
-  });
-  supports.mockRestore();
+  // 独立数据源写入已接通，普通小学可正常新增。
   const primary = await f.school({ "1": 5 });
   await f.pool.query(
     "UPDATE public.school_subscriptions SET service_end=now()-interval '1 day',grace_days=30 WHERE school_id=$1",

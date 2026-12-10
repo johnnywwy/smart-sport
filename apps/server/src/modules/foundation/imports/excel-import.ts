@@ -11,6 +11,8 @@ const requiredHeaders: Record<ImportFeature, readonly string[]> = {
   student: ["学号", "姓名", "性别", "出生日期", "证件类型", "证件号"],
   teacher: ["姓名", "性别", "手机号", "任教班级"],
   "teaching-class": ["教学班名称"],
+  college: ["学院名称"],
+  major: ["专业名称", "所属学院"],
 };
 
 const duplicateHeader: Partial<Record<ImportFeature, string>> = {
@@ -18,6 +20,8 @@ const duplicateHeader: Partial<Record<ImportFeature, string>> = {
   student: "学号",
   teacher: "姓名",
   "teaching-class": "教学班名称",
+  college: "学院名称",
+  major: "专业名称",
 };
 
 function text(value: unknown) {

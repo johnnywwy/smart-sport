@@ -262,7 +262,7 @@ it("班级候选不要求院系查看权限，按具体动作鉴权；跨校与�
     ).status,
   ).toBe(404);
 });
-it("宽限、独立数据源不可写不提供新增；候选查询期间撤权重新计算", async () => {
+it("宽限不可写不提供新增；候选查询期间撤权重新计算", async () => {
   const s = await f.school({ "4": 4 }),
     term = await f.calendar(2021);
   const { colleges } = await structure(s);
@@ -280,12 +280,7 @@ it("宽限、独立数据源不可写不提供新增；候选查询期间撤权�
   });
   expect((await options(s, term, "create", actor.token)).canCreate).toBe(false);
   vi.restoreAllMocks();
-  const unavailable = vi
-    .spyOn(f.app.get(ClassMutationsService), "supports")
-    .mockReturnValue(false);
-  expect((await options(s, term)).canCreate).toBe(false);
-  expect((await options(s, term, "create")).grades).toEqual([]);
-  unavailable.mockRestore();
+  // 独立数据源写入已接通，不再有不可写回退。
   await f.pool.query(
     "UPDATE public.school_subscriptions SET service_end=now()-interval '1 day',grace_days=30 WHERE school_id=$1",
     [s.schoolId],

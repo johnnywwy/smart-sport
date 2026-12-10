@@ -71,6 +71,24 @@ export class ImportUndoApplier {
           skipped,
         );
         break;
+      case "college":
+        undoneCount += await this.undoColleges(
+          tx,
+          school,
+          created.colleges ?? [],
+          actor,
+          skipped,
+        );
+        break;
+      case "major":
+        undoneCount += await this.undoMajors(
+          tx,
+          school,
+          created.majors ?? [],
+          actor,
+          skipped,
+        );
+        break;
       case "teacher":
         undoneCount += await this.undoTeachers(
           tx,
@@ -273,6 +291,95 @@ export class ImportUndoApplier {
         actor.userId,
       );
       if (removed) await this.members.revokeSessions(tx, identityId);
+    }
+    return undone;
+  }
+  /** 撤销本批新增学院：仍有未删除专业时跳过，不强删引用数据。 */
+  private async undoColleges(
+    tx: ImportTransaction,
+    school: Awaited<ReturnType<TenantService["forSchool"]>>,
+    ids: string[],
+    actor: IdentityContext,
+    skipped: ImportSkippedRow[],
+  ) {
+    const wanted = unique(ids);
+    if (wanted.length === 0) return 0;
+    const c = school.t.colleges;
+    const majors = school.t.majors;
+    const rows = await tx
+      .select({ id: c.id })
+      .from(c)
+      .where(and(inArray(c.id, wanted), isNull(c.deletedAt)))
+      .for("update");
+    const found = new Set(rows.map((row) => row.id));
+    for (const id of wanted)
+      if (!found.has(id)) skipped.push({ id, reason: "记录不存在或已删除" });
+    let undone = 0;
+    for (const row of rows) {
+      const children = await tx
+        .select({ id: majors.id })
+        .from(majors)
+        .where(and(eq(majors.collegeId, row.id), isNull(majors.deletedAt)))
+        .limit(1);
+      if (children.length > 0) {
+        skipped.push({ id: row.id, reason: "学院下仍有专业" });
+        continue;
+      }
+      await tx
+        .update(c)
+        .set({
+          deletedAt: new Date(),
+          version: sql`${c.version} + 1`,
+          updatedAt: new Date(),
+          updatedBy: actor.userId,
+        })
+        .where(and(eq(c.id, row.id), isNull(c.deletedAt)));
+      undone += 1;
+    }
+    return undone;
+  }
+
+  /** 撤销本批新增专业：仍有未删除行政班时跳过。 */
+  private async undoMajors(
+    tx: ImportTransaction,
+    school: Awaited<ReturnType<TenantService["forSchool"]>>,
+    ids: string[],
+    actor: IdentityContext,
+    skipped: ImportSkippedRow[],
+  ) {
+    const wanted = unique(ids);
+    if (wanted.length === 0) return 0;
+    const m = school.t.majors;
+    const classes = school.t.classes;
+    const rows = await tx
+      .select({ id: m.id })
+      .from(m)
+      .where(and(inArray(m.id, wanted), isNull(m.deletedAt)))
+      .for("update");
+    const found = new Set(rows.map((row) => row.id));
+    for (const id of wanted)
+      if (!found.has(id)) skipped.push({ id, reason: "记录不存在或已删除" });
+    let undone = 0;
+    for (const row of rows) {
+      const children = await tx
+        .select({ id: classes.id })
+        .from(classes)
+        .where(and(eq(classes.majorId, row.id), isNull(classes.deletedAt)))
+        .limit(1);
+      if (children.length > 0) {
+        skipped.push({ id: row.id, reason: "专业下仍有行政班" });
+        continue;
+      }
+      await tx
+        .update(m)
+        .set({
+          deletedAt: new Date(),
+          version: sql`${m.version} + 1`,
+          updatedAt: new Date(),
+          updatedBy: actor.userId,
+        })
+        .where(and(eq(m.id, row.id), isNull(m.deletedAt)));
+      undone += 1;
     }
     return undone;
   }

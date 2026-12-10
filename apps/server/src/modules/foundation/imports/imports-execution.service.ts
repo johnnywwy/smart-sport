@@ -11,6 +11,10 @@ import {
   ClassesService,
   ClassMutationsService,
 } from "../../school/classes/index.js";
+import {
+  CollegeMutationsService,
+  CollegesService,
+} from "../../school/colleges/index.js";
 import { StudentMutationsService } from "../../school/students/index.js";
 import { TeacherMutationsService } from "../../school/teachers/index.js";
 import { TeachingClassMutationsService } from "../../school/teaching-classes/index.js";
@@ -51,6 +55,9 @@ export class ImportsExecutionService {
     private readonly teacherMutations: TeacherMutationsService,
     @Inject(TeachingClassMutationsService)
     private readonly teachingClassMutations: TeachingClassMutationsService,
+    @Inject(CollegeMutationsService)
+    private readonly collegeMutations: CollegeMutationsService,
+    @Inject(CollegesService) private readonly colleges: CollegesService,
     @Inject(OutboxConsumerService)
     private readonly consumer: OutboxConsumerService,
   ) {}
@@ -115,6 +122,16 @@ export class ImportsExecutionService {
     const failures: ImportFailure[] = [];
     let skippedCount = preview.invalid + preview.duplicate;
     const classByName = new Map<string, string>();
+    const collegeByName = new Map<string, string>();
+    if (batch.feature === "major") {
+      const list = await this.colleges.list(
+        "college",
+        schoolId,
+        { page: 1, pageSize: 100 },
+        actor,
+      );
+      for (const item of list.items) collegeByName.set(item.name, item.id);
+    }
     if (batch.feature === "student") {
       const classes = await this.classes.list(
         schoolId,
@@ -173,6 +190,41 @@ export class ImportsExecutionService {
             actor,
             metadata,
           );
+          resultId = result.id;
+        } else if (batch.feature === "college") {
+          const sort = Number(values.排序 ?? "");
+          const result = await this.collegeMutations.write(
+            {
+              kind: "college",
+              action: "create",
+              schoolId,
+              input: {
+                name: values.学院名称 ?? "",
+                sort: Number.isFinite(sort) ? sort : 0,
+              },
+            },
+            actor,
+            metadata,
+          );
+          if (!result) throw new ApiException(90500);
+          resultId = result.id;
+        } else if (batch.feature === "major") {
+          const collegeId = collegeByName.get(values.所属学院 ?? "");
+          if (!collegeId) throw new ApiException(90004);
+          const result = await this.collegeMutations.write(
+            {
+              kind: "major",
+              action: "create",
+              schoolId,
+              input: {
+                name: values.专业名称 ?? "",
+                collegeId,
+              },
+            },
+            actor,
+            metadata,
+          );
+          if (!result) throw new ApiException(90500);
           resultId = result.id;
         } else if (batch.feature === "teaching-class") {
           const result = await this.teachingClassMutations.create(
@@ -240,10 +292,14 @@ export class ImportsExecutionService {
             ? { classes: createdIds }
             : batch.feature === "teaching-class"
               ? { teachingClasses: createdIds }
-              : {
-                  teacherProfiles: createdIds,
-                  teacherIdentities: createdIdentities,
-                },
+              : batch.feature === "college"
+                ? { colleges: createdIds }
+                : batch.feature === "major"
+                  ? { majors: createdIds }
+                  : {
+                      teacherProfiles: createdIds,
+                      teacherIdentities: createdIdentities,
+                    },
       createdCount: createdIds.length,
       skippedCount,
       resultFileId,

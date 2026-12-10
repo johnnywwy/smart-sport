@@ -3,6 +3,7 @@ import { CreateBucketCommand, S3Client } from "@aws-sdk/client-s3";
 import {
   apiResponseSchema,
   classMutationResultSchema,
+  collegeMutationResultSchema,
   exportOptionsSchema,
   exportResultSchema,
   fileDownloadSchema,
@@ -59,14 +60,20 @@ afterAll(async () => {
   await minio?.stop();
 }, 30000);
 
-async function provisionSchool(fixture: typeof f, schoolId: string) {
+async function provisionSchool(
+  fixture: typeof f,
+  schoolId: string,
+  stages: number[] = [2],
+) {
+  const stageYears: Record<string, number> = {};
+  for (const stage of stages) stageYears[String(stage)] = stage === 4 ? 4 : 3;
   await fixture.pool.query(
     "INSERT INTO public.school_profiles(school_id,school_code,stages,stage_years,nature) VALUES($1,$2,$3,$4,'公办')",
     [
       schoolId,
       String(7100000000 + Math.floor(Math.random() * 100000000)),
-      [2],
-      { "2": 3 },
+      stages,
+      stageYears,
     ],
   );
   const migrator = fixture.app.get(TenantMigrator);
@@ -618,4 +625,65 @@ it("单校导出接口拒绝平台功能码，平台入口拒绝单校功能码"
     company.token,
   );
   expect(viaPlatform.status).toBe(400);
+});
+
+it("学院与专业导出生成带水印文件且仅含各自字段", async () => {
+  const school = await f.seed("school", "school-admin");
+  await provisionSchool(f, school.orgId, [4]);
+  const collegeResponse = await f.request(
+    `/schools/${school.orgId}/colleges`,
+    "POST",
+    { name: "体育学院", sort: 1 },
+    school.token,
+  );
+  expect(collegeResponse.status).toBe(201);
+  const college = successResponseSchema(collegeMutationResultSchema).parse(
+    await collegeResponse.json(),
+  ).data;
+  const majorResponse = await f.request(
+    `/schools/${school.orgId}/majors`,
+    "POST",
+    { name: "体育教育", collegeId: college.id },
+    school.token,
+  );
+  expect(majorResponse.status).toBe(201);
+
+  for (const feature of ["college", "major"] as const) {
+    const options = await f.request(
+      `/schools/${school.orgId}/exports/options?feature=${feature}`,
+      "GET",
+      undefined,
+      school.token,
+    );
+    expect(options.status).toBe(200);
+    expect(
+      successResponseSchema(exportOptionsSchema).parse(await options.json())
+        .data,
+    ).toEqual({ canExport: true, canViewSensitive: false });
+
+    const response = await f.request(
+      `/schools/${school.orgId}/exports`,
+      "POST",
+      { feature, query: { page: 1, pageSize: 20 } },
+      school.token,
+    );
+    const body = await response.json();
+    expect(response.status, JSON.stringify(body)).toBe(201);
+    const result = successResponseSchema(exportResultSchema).parse(body).data;
+    const finished = await runExport(school.token, result.task.id);
+    expect(finished.rowCount).toBe(1);
+
+    const aoa = await downloadWorkbook(
+      school.token,
+      school.orgId,
+      finished.fileId,
+    );
+    if (feature === "college") {
+      expect(aoa[3]).toEqual(["学院名称", "排序", "状态"]);
+      expect(aoa[4]?.[0]).toBe("体育学院");
+    } else {
+      expect(aoa[3]).toEqual(["专业名称", "所属学院"]);
+      expect(aoa[4]).toEqual(["体育教育", "体育学院"]);
+    }
+  }
 });

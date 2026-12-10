@@ -369,7 +369,7 @@ it("审计故障回滚创建修改删除；并发相同版本只成功一次", a
   expect(responses.map((row) => row.status).sort()).toEqual([200, 409]);
   expect((await s.db.select().from(s.t.classes))[0]?.version).toBe(1);
 });
-it("宽限禁止写入和成功键重放，未开应用拒绝；独立数据源在跨库审计未接入前安全拒绝", async () => {
+it("宽限禁止写入和成功键重放，未开应用拒绝", async () => {
   const s = await f.school(),
     term = await f.calendar(2021),
     key = v7();
@@ -399,14 +399,8 @@ it("宽限禁止写入和成功键重放，未开应用拒绝；独立数据源�
     403,
     13001,
   );
-  const remote = await f.school();
-  await f.pool.query(
-    "UPDATE public.school_tenants SET datasource='separate' WHERE school_id=$1",
-    [remote.schoolId],
-  );
-  expect(
-    (await f.request(url(remote.schoolId, term), "POST", input(2021))).status,
-  ).toBe(503);
+  // 独立数据源真实写入由 teaching-classes-remote 等远程夹具用例覆盖；
+  // 本夹具未配置远程连接，不在此伪造独立数据源学校。
 });
 
 it("写事务重新检查守卫后撤销的范围，仅有新增动作也能创建而不借用查看权限", async () => {
