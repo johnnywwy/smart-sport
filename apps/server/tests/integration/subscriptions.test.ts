@@ -629,3 +629,135 @@ it("默认参数只影响新服务，不改已开通服务的期限；合同缺�
     );
   }
 });
+it("到期提醒90/30/7三档双通道去重，续约新到期日生成新提醒，无销售与已过期不发", async () => {
+  const sales = await f.seed("company", "company-sales", f.admin.orgId);
+  await f.pool.query(
+    "UPDATE public.users SET email='sales-expire@example.com' WHERE id=$1",
+    [sales.userId],
+  );
+  const salesNoMail = await f.seed("company", "company-sales", f.admin.orgId);
+  const setup = async (days: number, owner: typeof sales) => {
+    const { profile } = await ownSchool();
+    await period(profile.id, days);
+    await f.pool.query(
+      "UPDATE public.school_subscriptions SET sales_identity_id=$2 WHERE school_id=$1",
+      [profile.id, owner.identityId],
+    );
+    return profile.id;
+  };
+  const school7 = await setup(7, sales);
+  const school30 = await setup(30, sales);
+  const school90 = await setup(90, sales);
+  const schoolNoMail = await setup(5, salesNoMail);
+  const schoolExpired = await setup(-1, sales);
+  const schoolNoSales = await ownSchool().then(async ({ profile }) => {
+    await period(profile.id, 3);
+    return profile.id;
+  });
+  const counts = async (schoolId: string) => ({
+    notes: (
+      await f.pool.query(
+        "SELECT count(*)::int n FROM public.notifications WHERE user_id=$1 AND identity_id=$2 AND category='subscription'",
+        [sales.userId, sales.identityId],
+      )
+    ).rows[0]?.n,
+    allNotes: (
+      await f.pool.query(
+        "SELECT count(*)::int n FROM public.notifications WHERE identity_id=$1 AND category='subscription'",
+        [salesNoMail.identityId],
+      )
+    ).rows[0]?.n,
+    mails: (
+      await f.pool.query(
+        "SELECT count(*)::int n FROM public.email_messages WHERE user_id=$1 AND dedupe_key LIKE 'subscription-expiring:%'",
+        [sales.userId],
+      )
+    ).rows[0]?.n,
+    events: (
+      await f.pool.query(
+        "SELECT count(*)::int n FROM public.outbox_events WHERE school_id=$1 AND topic='message.email.requested'",
+        [schoolId],
+      )
+    ).rows[0]?.n,
+    audits: (
+      await f.pool.query(
+        "SELECT count(*)::int n FROM public.audit_logs WHERE school_id=$1 AND action='subscription.expiring_reminded'",
+        [schoolId],
+      )
+    ).rows[0]?.n,
+  });
+  const first = await lifecycle.reconcileAll();
+  expect(first.remindersFailed).toBe(0);
+  expect(first.remindersSent).toBeGreaterThanOrEqual(4);
+  const noteTitles = (
+    await f.pool.query(
+      "SELECT title,content,dedupe_key FROM public.notifications WHERE user_id=$1 AND category='subscription' ORDER BY created_at,id",
+      [sales.userId],
+    )
+  ).rows;
+  expect(noteTitles.length).toBe(3);
+  expect(
+    noteTitles.every((n: { title: string }) =>
+      n.title.includes("范围测试学校"),
+    ),
+  ).toBe(true);
+  const mailRows = (
+    await f.pool.query(
+      "SELECT to_email,dedupe_key FROM public.email_messages WHERE user_id=$1 AND dedupe_key LIKE 'subscription-expiring:%' ORDER BY created_at,id",
+      [sales.userId],
+    )
+  ).rows;
+  expect(mailRows.length).toBe(3);
+  expect(
+    mailRows.every(
+      (m: { to_email: string }) => m.to_email === "sales-expire@example.com",
+    ),
+  ).toBe(true);
+  expect(mailRows.map((m: { dedupe_key: string }) => m.dedupe_key)).toEqual(
+    expect.arrayContaining([
+      expect.stringContaining(":7"),
+      expect.stringContaining(":30"),
+      expect.stringContaining(":90"),
+    ]),
+  );
+  expect((await counts(school7)).events).toBe(1);
+  expect((await counts(school7)).audits).toBe(1);
+  expect((await counts(school30)).audits).toBe(1);
+  expect((await counts(school90)).audits).toBe(1);
+  expect((await counts(schoolExpired)).audits).toBe(0);
+  expect((await counts(schoolNoSales)).audits).toBe(0);
+  expect((await counts(schoolNoMail)).allNotes).toBe(1);
+  expect(
+    (
+      await f.pool.query(
+        "SELECT count(*)::int n FROM public.email_messages WHERE user_id=$1",
+        [salesNoMail.userId],
+      )
+    ).rows[0]?.n,
+  ).toBe(0);
+  // 再次执行：去重键阻止站内消息与邮件重复登记。
+  const second = await lifecycle.reconcileAll();
+  expect(second.remindersFailed).toBe(0);
+  expect(
+    (
+      await f.pool.query(
+        "SELECT dedupe_key FROM public.notifications WHERE user_id=$1 AND category='subscription'",
+        [sales.userId],
+      )
+    ).rows.length,
+  ).toBe(noteTitles.length);
+  expect(
+    (
+      await f.pool.query(
+        "SELECT count(*)::int n FROM public.email_messages WHERE user_id=$1 AND dedupe_key LIKE 'subscription-expiring:%'",
+        [sales.userId],
+      )
+    ).rows[0]?.n,
+  ).toBe(3);
+  expect((await counts(school7)).audits).toBe(1);
+  // 续约改新到期日后生成新去重键，可再发一轮。
+  await period(school7, 80);
+  await lifecycle.reconcileAll();
+  expect((await counts(school7)).audits).toBe(2);
+  expect((await counts(school7)).events).toBe(2);
+});

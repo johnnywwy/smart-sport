@@ -81,7 +81,8 @@ export class SubscriptionStatusWorker {
         "学校服务状态处理失败，保留原状态等待重试",
       ),
     );
-    if (result.failed) throw new Error("部分学校服务状态处理失败");
+    if (result.failed || result.remindersFailed)
+      throw new Error("部分学校服务状态或到期提醒处理失败");
     return result;
   }
   beforeApplicationShutdown() {

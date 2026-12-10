@@ -8,6 +8,7 @@ import {
 } from "@smart-sport/domain";
 import { z } from "zod";
 import { ApiException } from "../../../api-response.js";
+import { NotificationsService } from "../../foundation/notifications/index.js";
 import { NumbersService } from "../../foundation/numbers/index.js";
 import { OutboxService } from "../../foundation/outbox/index.js";
 import { ParamsService } from "../params/index.js";
@@ -35,6 +36,8 @@ export class SubscriptionLifecycleService {
     @Inject(NumbersService) private readonly numbers: NumbersService,
     @Inject(ParamsService) private readonly params: ParamsService,
     @Inject(OutboxService) private readonly events: OutboxService,
+    @Inject(NotificationsService)
+    private readonly notifications?: NotificationsService,
   ) {}
   /** 仅供已授权开通流程调用；必须加入调用方事务，不提供跳过审批的HTTP写入口。 */
   async initialize(
@@ -138,7 +141,114 @@ export class SubscriptionLifecycleService {
       }
       after = rows.at(-1)?.schoolId;
     }
-    return { changed, failed };
+    const reminders = await this.remindExpiring(report);
+    return {
+      changed,
+      failed,
+      remindersSent: reminders.sent,
+      remindersFailed: reminders.failed,
+    };
+  }
+  /** 在状态重算后扫描 0–90 天到期学校，90/30/7 三档按剩余天数就近匹配，去重键防重复发送。 */
+  private async remindExpiring(report: (schoolId: string) => void) {
+    let sent = 0,
+      failed = 0;
+    if (!this.notifications) return { sent, failed };
+    const today = shanghaiDate(new Date());
+    const rows = await this.repository.expiring(today, calendarDays(today, 90));
+    for (const candidate of rows) {
+      try {
+        if (await this.remindOne(candidate, today)) sent++;
+      } catch {
+        failed++;
+        report(candidate.schoolId);
+      }
+    }
+    return { sent, failed };
+  }
+  private async remindOne(
+    candidate: {
+      schoolId: string;
+      schoolName: string;
+      subscriptionId: string;
+      no: string;
+      serviceEnd: Date;
+      salesIdentityId: string | null;
+    },
+    today: string,
+  ) {
+    const notifications = this.notifications;
+    if (!notifications || !candidate.salesIdentityId) return false;
+    return this.repository.transaction(async (tx) => {
+      await this.repository.lockPolicy(tx);
+      // 锁订阅行并复核窗口、销售与状态：续约改期或改销售后不沿用扫描快照发错对象。
+      const { subscription: row } = await this.repository.snapshot(
+        candidate.schoolId,
+        tx,
+        true,
+      );
+      if (!row || row.salesIdentityId !== candidate.salesIdentityId)
+        return false;
+      if (!(await this.repository.school(candidate.schoolId, tx))) return false;
+      const salesId = candidate.salesIdentityId;
+      if (!salesId) return false;
+      const sales = await this.repository.salesIdentity(salesId, tx);
+      if (!sales) return false;
+      const serviceEndDate = shanghaiDate(row.serviceEnd);
+      const daysLeft = Math.round(
+        (Date.parse(`${serviceEndDate}T00:00:00Z`) -
+          Date.parse(`${today}T00:00:00Z`)) /
+          86400000,
+      );
+      if (daysLeft < 0 || daysLeft > 90) return false;
+      const tier = daysLeft <= 7 ? 7 : daysLeft <= 30 ? 30 : 90;
+      const dedupeKey = `subscription-expiring:${row.id}:${serviceEndDate}:${tier}`;
+      const title = `${candidate.schoolName} 服务即将到期`;
+      const content = `${candidate.schoolName}（服务编号 ${row.no}）将于 ${serviceEndDate} 到期，剩余 ${daysLeft} 天，请及时续约。`;
+      const message = await notifications.emit(tx, null, {
+        userId: sales.userId,
+        identityId: sales.id,
+        client: "admin",
+        category: "subscription",
+        title,
+        content,
+        link: null,
+        dedupeKey,
+      });
+      const notificationCreated = Boolean(message);
+      let emailQueued = false;
+      if (sales.email) {
+        const queued = await notifications.email(tx, {
+          userId: sales.userId,
+          identityId: sales.id,
+          schoolId: candidate.schoolId,
+          toEmail: sales.email,
+          subject: title,
+          body: content,
+          dedupeKey,
+          actorId: null,
+        });
+        emailQueued = Boolean(queued);
+      }
+      if (notificationCreated || emailQueued) {
+        await this.repository.audit(tx, {
+          identityId: null,
+          schoolId: candidate.schoolId,
+          action: "subscription.expiring_reminded",
+          targetType: "subscription",
+          targetId: row.id,
+          changes: {
+            tier,
+            daysLeft,
+            serviceEnd: serviceEndDate,
+            notificationCreated,
+            emailQueued,
+          },
+          createdAt: new Date(),
+        });
+      }
+      return notificationCreated || emailQueued;
+    });
   }
   private async record(
     tx: SubscriptionTransaction,

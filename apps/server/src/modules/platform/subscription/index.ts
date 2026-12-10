@@ -1,5 +1,6 @@
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import type { DataSourceRegistry } from "../../../database/registry.js";
+import { createNotificationsServices } from "../../foundation/notifications/index.js";
 import {
   NumbersRepository,
   NumbersService,
@@ -27,5 +28,6 @@ export function createSubscriptionLifecycle(sources: DataSourceRegistry) {
     new NumbersService(new NumbersRepository(db)),
     new ParamsService(new ParamsRepository(db)),
     createOutboxServices(sources).writer,
+    createNotificationsServices(sources),
   );
 }

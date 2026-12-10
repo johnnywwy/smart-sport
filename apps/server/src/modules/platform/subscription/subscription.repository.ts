@@ -90,7 +90,12 @@ export class SubscriptionRepository {
   ) {
     return (
       await db
-        .select({ id: identities.id, name: users.realName })
+        .select({
+          id: identities.id,
+          name: users.realName,
+          userId: identities.userId,
+          email: users.email,
+        })
         .from(identities)
         .innerJoin(users, eq(users.id, identities.userId))
         .innerJoin(organizations, eq(organizations.id, identities.orgId))
@@ -156,6 +161,38 @@ export class SubscriptionRepository {
       .innerJoin(regions, eq(regions.code, organizations.regionCode))
       .where(where);
     return { rows, total: count?.total ?? 0 };
+  }
+  /** 到期提醒扫描：服务到期日在窗口内、已指定销售且学校启用，按到期日与学校稳定排序。 */
+  async expiring(from: string, to: string) {
+    return this.db
+      .select({
+        schoolId: schoolSubscriptions.schoolId,
+        schoolName: organizations.name,
+        subscriptionId: schoolSubscriptions.id,
+        no: schoolSubscriptions.no,
+        serviceEnd: schoolSubscriptions.serviceEnd,
+        salesIdentityId: schoolSubscriptions.salesIdentityId,
+      })
+      .from(schoolSubscriptions)
+      .innerJoin(
+        organizations,
+        eq(organizations.id, schoolSubscriptions.schoolId),
+      )
+      .where(
+        and(
+          isNull(schoolSubscriptions.deletedAt),
+          isNull(organizations.deletedAt),
+          eq(organizations.type, "school"),
+          eq(organizations.status, 1),
+          sql`${schoolSubscriptions.salesIdentityId} IS NOT NULL`,
+          sql`(${schoolSubscriptions.serviceEnd} AT TIME ZONE 'Asia/Shanghai')::date >= ${from}::date`,
+          sql`(${schoolSubscriptions.serviceEnd} AT TIME ZONE 'Asia/Shanghai')::date <= ${to}::date`,
+        ),
+      )
+      .orderBy(
+        asc(schoolSubscriptions.serviceEnd),
+        asc(schoolSubscriptions.schoolId),
+      );
   }
   async batch(after: string | undefined, limit: number) {
     return this.db
