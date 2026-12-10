@@ -7,6 +7,7 @@ import {
   idSchema,
   paginatedSchema,
   paginationQuerySchema,
+  timestampSchema,
   versionSchema,
 } from "./common.js";
 
@@ -42,6 +43,10 @@ export const studentListQuerySchema = classCalendarQuerySchema.extend({
   teachingClassId: idSchema.optional(),
   status: statusSchema.optional(),
   keyword: z.string().trim().max(100).optional(),
+  deleted: z
+    .enum(["true", "false"])
+    .transform((v) => v === "true")
+    .optional(),
 });
 export const studentSchema = z.strictObject({
   id: idSchema,
@@ -56,7 +61,8 @@ export const studentSchema = z.strictObject({
   teachingClasses: z.array(z.string().min(1)),
   status: statusSchema,
   version: versionSchema,
-  allowedActions: z.array(z.enum(["update", "delete"])),
+  deletedAt: timestampSchema.nullable().optional(),
+  allowedActions: z.array(z.enum(["update", "delete", "restore"])),
 });
 export const studentListSchema = paginatedSchema(studentSchema);
 export const createStudentSchema = z.strictObject({
@@ -107,6 +113,9 @@ export const updateStudentSchema = z
 export const deleteStudentSchema = z.strictObject({
   version: versionSchema,
 });
+export const restoreStudentSchema = z.strictObject({
+  version: versionSchema,
+});
 export const studentMutationResultSchema = z.strictObject({
   id: idSchema,
   version: versionSchema,
@@ -123,6 +132,7 @@ export type Student = z.infer<typeof studentSchema>;
 export type CreateStudent = z.infer<typeof createStudentSchema>;
 export type UpdateStudent = z.infer<typeof updateStudentSchema>;
 export type DeleteStudent = z.infer<typeof deleteStudentSchema>;
+export type RestoreStudent = z.infer<typeof restoreStudentSchema>;
 export type StudentMutationResult = z.infer<typeof studentMutationResultSchema>;
 export type StudentSensitive = z.infer<typeof studentSensitiveSchema>;
 export const studentExample: Student = {
