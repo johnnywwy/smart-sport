@@ -167,17 +167,27 @@ export function TableWorkspace<T extends TableRecord>({
         {sidebar ? (
           <div className="data-table-workspace">
             {sidebar}
-            {grid}
+            <div className="data-table-main">
+              {grid}
+              <TablePagination
+                query={query}
+                total={data.total}
+                disabled={disabled}
+                onChange={change}
+              />
+            </div>
           </div>
         ) : (
-          grid
+          <>
+            {grid}
+            <TablePagination
+              query={query}
+              total={data.total}
+              disabled={disabled}
+              onChange={change}
+            />
+          </>
         )}
-        <TablePagination
-          query={query}
-          total={data.total}
-          disabled={disabled}
-          onChange={change}
-        />
       </TableTabs>
     </section>
   );

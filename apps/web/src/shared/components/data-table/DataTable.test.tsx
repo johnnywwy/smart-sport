@@ -198,6 +198,15 @@ it("侧栏布局保留统一标题筛选及分页，只读详情不会增加行�
     />,
   );
   expect(markup).toContain("data-table-workspace");
+  expect(markup).toContain("data-table-main");
+  const mainIndex = markup.indexOf("data-table-main");
+  const gridIndex = markup.indexOf("data-table-grid");
+  const paginationIndex = markup.indexOf("data-table-pagination");
+  const summaryIndex = markup.indexOf("共 1 条");
+  expect(mainIndex).toBeGreaterThan(-1);
+  expect(gridIndex).toBeGreaterThan(mainIndex);
+  expect(paginationIndex).toBeGreaterThan(gridIndex);
+  expect(summaryIndex).toBeGreaterThan(gridIndex);
   expect(markup).toContain("分类内容");
   expect(markup).toContain("查看详情");
   expect(markup).not.toContain("批量删除");

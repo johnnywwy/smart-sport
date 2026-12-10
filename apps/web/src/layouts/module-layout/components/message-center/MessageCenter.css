@@ -44,14 +44,35 @@
 .message-center-item {
   display: flex;
   flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
   gap: 4px;
   width: 100%;
+  height: auto;
+  min-height: 0;
   padding: 10px 12px;
   border: 1px solid var(--color-default-200, #e4e4e7);
   border-radius: 10px;
   background: var(--color-default-50, #fafafa);
   text-align: left;
   cursor: pointer;
+  white-space: normal;
+}
+
+.message-center-item > * {
+  max-width: 100%;
+}
+
+.message-center-item-head {
+  width: 100%;
+}
+
+.message-center-item-text {
+  overflow-wrap: anywhere;
+}
+
+.message-center-body {
+  overflow: hidden;
 }
 
 .message-center-item:disabled {

@@ -102,6 +102,12 @@
 .data-table-workspace > .data-table-grid {
   min-width: 0;
 }
+.data-table-main {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
 @media (max-width: 760px) {
   .data-table-workspace {
     grid-template-columns: minmax(0, 1fr);
