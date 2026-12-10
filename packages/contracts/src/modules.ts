@@ -147,6 +147,13 @@ export const moduleDefinitions = [
             features: [{ app: "school", feature: "agent-grant" }],
           },
           {
+            key: "accessors",
+            name: "谁能访问本校数据",
+            path: "/accessors",
+            icon: "eye",
+            features: [{ app: "school", feature: "agent-grant" }],
+          },
+          {
             key: "audits",
             name: "操作记录",
             path: "/audits",

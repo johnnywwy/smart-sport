@@ -18,7 +18,7 @@ test("两个模块使用现有权限功能，菜单名、路径和分组符合�
   assert.deepEqual(moduleDefinitions[1].identityTypes, ["company"]);
   assert.equal(
     moduleDefinitions[0].groups.flatMap(({ menus }) => menus).length,
-    12,
+    13,
   );
   assert.equal(
     moduleDefinitions[1].groups.flatMap(({ menus }) => menus).length,
@@ -57,6 +57,17 @@ test("院系专业为独立菜单，位于班级管理之前且不混入班级�
     { app: "school", feature: "teaching-class" },
   ]);
   assert.equal(appRegistry.school.features.college.name, colleges.name);
+});
+
+test("谁能访问本校数据为授权记录分组内独立菜单，复用代理商授权查看权限", () => {
+  const base = moduleDefinitions[0];
+  const records = base.groups.find(({ key }) => key === "records");
+  const accessors = records.menus.find(({ key }) => key === "accessors");
+  assert.equal(accessors.name, "谁能访问本校数据");
+  assert.equal(accessors.path, "/accessors");
+  assert.deepEqual(accessors.features, [
+    { app: "school", feature: "agent-grant" },
+  ]);
 });
 
 test("模块查询拒绝旧应用参数、未知模块和混合参数", () => {
