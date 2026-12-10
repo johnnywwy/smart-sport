@@ -244,6 +244,11 @@ import {
 } from "../../src/modules/platform/scope-candidates/index.js";
 import { SchoolAccessService } from "../../src/modules/school/access/index.js";
 import {
+  AccessorsController,
+  AccessorsRepository,
+  AccessorsService,
+} from "../../src/modules/school/accessors/index.js";
+import {
   AgentGrantsController,
   AgentGrantsRepository,
   AgentGrantsService,
@@ -362,6 +367,7 @@ export async function roleManagementFixture(
     imports: [ClsModule.forRoot({ global: true })],
     controllers: [
       AgentGrantsController,
+      AccessorsController,
       CollegesController,
       MajorsController,
       ClassesController,
@@ -507,6 +513,8 @@ export async function roleManagementFixture(
       SchoolDataScopeService,
       AgentGrantsRepository,
       AgentGrantsService,
+      AccessorsRepository,
+      AccessorsService,
       AgentGrantOverviewRepository,
       AgentGrantOverviewService,
       ClassMutationsRepository,

@@ -252,6 +252,11 @@ import {
 } from "./modules/platform/tenants/index.js";
 import { SchoolAccessService } from "./modules/school/access/index.js";
 import {
+  AccessorsController,
+  AccessorsRepository,
+  AccessorsService,
+} from "./modules/school/accessors/index.js";
+import {
   AgentGrantsController,
   AgentGrantsRepository,
   AgentGrantsService,
@@ -361,6 +366,7 @@ const databaseConfig = loadDatabaseConfig();
   ],
   controllers: [
     AgentGrantsController,
+    AccessorsController,
     CollegesController,
     MajorsController,
     ClassesController,
@@ -414,6 +420,8 @@ const databaseConfig = loadDatabaseConfig();
   providers: [
     AgentGrantsRepository,
     AgentGrantsService,
+    AccessorsRepository,
+    AccessorsService,
     AgentGrantOverviewRepository,
     AgentGrantOverviewService,
     OnboardingAdministratorService,

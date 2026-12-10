@@ -47,7 +47,11 @@ export const schoolAccessRecordsQuerySchema = z.strictObject({
 
 export type SchoolAccessorKind = z.infer<typeof schoolAccessorKindSchema>;
 export type SchoolAccessor = z.infer<typeof schoolAccessorSchema>;
+export type SchoolAccessorList = z.infer<typeof schoolAccessorListSchema>;
 export type SchoolAccessRecord = z.infer<typeof schoolAccessRecordSchema>;
+export type SchoolAccessRecordList = z.infer<
+  typeof schoolAccessRecordListSchema
+>;
 export type SchoolAccessorsQuery = z.infer<typeof schoolAccessorsQuerySchema>;
 export type SchoolAccessRecordsQuery = z.infer<
   typeof schoolAccessRecordsQuerySchema
