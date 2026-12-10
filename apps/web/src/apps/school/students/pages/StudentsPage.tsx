@@ -164,6 +164,16 @@ function StudentWorkspace({
         classOptions={data.classes.data ?? []}
         teachingClassOptions={data.teachingClasses.data ?? []}
         onOpen={setTarget}
+        onRestore={(id, version) => {
+          void mutations.restore(
+            id,
+            { version },
+            {
+              idempotencyKey: crypto.randomUUID(),
+              signal: new AbortController().signal,
+            },
+          );
+        }}
         onImport={() => setImporting(true)}
         onExport={() => exporter.setOpen(true)}
         onInspect={setInspectTarget}

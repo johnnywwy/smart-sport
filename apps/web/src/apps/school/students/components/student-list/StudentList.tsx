@@ -16,6 +16,7 @@ export function StudentList({
   classOptions,
   teachingClassOptions,
   onOpen,
+  onRestore,
   onImport,
   onExport,
   onInspect,
@@ -27,6 +28,7 @@ export function StudentList({
   classOptions: readonly StudentFilterOption[];
   teachingClassOptions: readonly StudentFilterOption[];
   onOpen: (target: StudentTarget) => void;
+  onRestore?: (id: string, version: number) => void;
   onImport: () => void;
   onExport: () => void;
   onInspect: (row: Student) => void;
@@ -40,6 +42,7 @@ export function StudentList({
           description: "管理当前学年本校学生档案，证件号默认脱敏展示",
           searchPlaceholder: "姓名或学号",
           searchMaxLength: 100,
+          recycleBin: true,
           permissions: [
             ...(canCreate ? ["school:student:create" as const] : []),
             ...(canImport ? ["school:student:import" as const] : []),
@@ -144,10 +147,33 @@ export function StudentList({
               label: "状态",
               render: (row) => studentStatusLabel(row.status),
             },
+            ...(table.query.deleted
+              ? [
+                  {
+                    id: "deletedAt",
+                    label: "删除时间",
+                    render: (row: Student) =>
+                      row.deletedAt
+                        ? new Date(row.deletedAt).toLocaleString("zh-CN", {
+                            hour12: false,
+                          })
+                        : "—",
+                  },
+                ]
+              : []),
           ],
           rowLabel: (row) => `${row.name}（${row.studentNo}）`,
-          rowDetails: { label: "详情", onPress: onInspect },
+          ...(table.query.deleted
+            ? {}
+            : { rowDetails: { label: "详情", onPress: onInspect } }),
           rowActions: [
+            {
+              action: "restore",
+              label: "恢复",
+              confirmation:
+                "恢复后将重新出现在列表中。如存在同学号或同证件的在读学生将提示冲突。",
+              onPress: (row) => onRestore?.(row.id, row.version),
+            },
             {
               action: "update",
               label: "编辑",

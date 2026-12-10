@@ -1,6 +1,7 @@
 import type {
   CreateStudent,
   DeleteStudent,
+  RestoreStudent,
   UpdateStudent,
 } from "@smart-sport/contracts";
 import { useQueryClient } from "@tanstack/react-query";
@@ -10,6 +11,7 @@ import {
   createStudent,
   deleteStudent,
   refreshStudents,
+  restoreStudent,
   type StudentScope,
   updateStudent,
 } from "./student-requests";
@@ -56,6 +58,16 @@ export function useStudentMutations(scope: StudentScope) {
       mutate(
         () => deleteStudent(scope, id, input, context),
         "学生档案已删除。",
+        context,
+      ),
+    restore: (
+      id: string,
+      input: RestoreStudent,
+      context: FormSubmissionContext,
+    ) =>
+      mutate(
+        () => restoreStudent(scope, id, input, context),
+        "学生档案已恢复。",
         context,
       ),
   };

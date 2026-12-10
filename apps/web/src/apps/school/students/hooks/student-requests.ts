@@ -7,6 +7,8 @@ import {
   type DeleteStudent,
   deleteStudentSchema,
   type ExportRequest,
+  type RestoreStudent,
+  restoreStudentSchema,
   type StudentCheckInput,
   studentCapabilitiesSchema,
   studentCheckInputSchema,
@@ -49,7 +51,9 @@ const basePath = (scope: StudentScope, id?: string) =>
 export const studentKey = (scope: StudentScope) =>
   ["school-students", scope.identityId, scope.schoolId, scope.period] as const;
 
-function queryString(values: Record<string, string | number | undefined>) {
+function queryString(
+  values: Record<string, string | number | boolean | undefined>,
+) {
   const params = new URLSearchParams();
   for (const [key, value] of Object.entries(values)) {
     if (value !== undefined && value !== "") params.set(key, String(value));
@@ -78,6 +82,7 @@ function studentListInput(scope: StudentScope, query: TableQuery) {
     page: query.page,
     pageSize: query.pageSize,
     keyword: query.keyword.trim() || undefined,
+    deleted: query.deleted ? "true" : "false",
     ...(query.filters.status ? { status: query.filters.status } : {}),
     ...(query.filters.classId ? { classId: query.filters.classId } : {}),
     ...(query.filters.teachingClassId
@@ -267,6 +272,25 @@ export function deleteStudent(
     {
       method: "DELETE",
       body: deleteStudentSchema.parse(input),
+      signal: context.signal,
+    },
+  );
+}
+
+export function restoreStudent(
+  scope: StudentScope,
+  id: string,
+  input: RestoreStudent,
+  context: FormSubmissionContext,
+) {
+  const calendar = classCalendarQuerySchema.parse(scope.period);
+  return apiClient.request(
+    `${basePath(scope, id)}/restore?${queryString(calendar)}`,
+    studentMutationResultSchema,
+    {
+      method: "POST",
+      body: restoreStudentSchema.parse(input),
+      idempotencyKey: context.idempotencyKey,
       signal: context.signal,
     },
   );

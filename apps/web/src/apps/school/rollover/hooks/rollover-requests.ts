@@ -31,7 +31,9 @@ const basePath = (scope: RolloverScope) =>
 export const rolloverKey = (scope: RolloverScope) =>
   ["school-rollover", scope.identityId, scope.schoolId] as const;
 
-function queryString(values: Record<string, string | number | undefined>) {
+function queryString(
+  values: Record<string, string | number | boolean | undefined>,
+) {
   const params = new URLSearchParams();
   for (const [key, value] of Object.entries(values)) {
     if (value !== undefined && value !== "") params.set(key, String(value));
