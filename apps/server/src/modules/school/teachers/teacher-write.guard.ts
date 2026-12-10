@@ -7,6 +7,7 @@ import {
 import {
   classCalendarQuerySchema,
   deleteTeacherSchema,
+  restoreTeacherSchema,
   teacherParamsSchema,
   updateTeacherSchema,
 } from "@smart-sport/contracts";
@@ -26,15 +27,28 @@ export class TeacherWriteGuard implements CanActivate {
   async canActivate(context: ExecutionContext) {
     const request = context.switchToHttp().getRequest<{
       method: string;
+      url?: string;
+      originalUrl?: string;
       params: unknown;
       query: unknown;
       body: unknown;
     }>();
-    const action = request.method === "PATCH" ? "update" : "delete";
+    const url = request.url ?? request.originalUrl ?? "";
+    const isRestore =
+      request.method === "POST" && /\/restore(?:\?|$)/.test(url);
+    const action = isRestore
+      ? "restore"
+      : request.method === "PATCH"
+        ? "update"
+        : "delete";
     const params = teacherParamsSchema.safeParse(request.params);
     const query = classCalendarQuerySchema.safeParse(request.query);
     const body = (
-      action === "update" ? updateTeacherSchema : deleteTeacherSchema
+      action === "update"
+        ? updateTeacherSchema
+        : action === "restore"
+          ? restoreTeacherSchema
+          : deleteTeacherSchema
     ).safeParse(request.body);
     for (const parsed of [params, query, body])
       if (!parsed.success) throw invalidRequest(parsed.error.issues);

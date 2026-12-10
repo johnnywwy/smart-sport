@@ -1,5 +1,5 @@
 import { Inject, Injectable } from "@nestjs/common";
-import { and, eq, inArray, isNull, or, sql } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { DRIZZLE } from "../../../database/registry.js";
 import { auditWriter } from "../../../infra/audit/audit-writer.js";
@@ -49,7 +49,13 @@ export class MembersRepository {
         .where(eq(regions.code, code))
     )[0]?.path;
   }
-  async find(tx: MemberTransaction, orgId: string, id: string, lock = false) {
+  async find(
+    tx: MemberTransaction,
+    orgId: string,
+    id: string,
+    lock = false,
+    deleted = false,
+  ) {
     const query = tx
       .select({
         identity: identities,
@@ -76,7 +82,9 @@ export class MembersRepository {
             "school",
             "teacher",
           ]),
-          isNull(identities.deletedAt),
+          deleted
+            ? isNotNull(identities.deletedAt)
+            : isNull(identities.deletedAt),
           isNull(users.deletedAt),
         ),
       );
@@ -265,6 +273,34 @@ export class MembersRepository {
             eq(identities.id, id),
             eq(identities.orgId, orgId),
             isNull(identities.deletedAt),
+          ),
+        )
+        .returning()
+    )[0];
+  }
+  /** 教师回收站恢复：身份回到启用且未删除；原会话不恢复，须重新登录。 */
+  async restoreIdentity(
+    tx: MemberTransaction,
+    id: string,
+    orgId: string,
+    actorId: string,
+  ) {
+    const now = new Date();
+    return (
+      await tx
+        .update(identities)
+        .set({
+          status: 1,
+          deletedAt: null,
+          updatedAt: now,
+          updatedBy: actorId,
+          version: sql`${identities.version}+1`,
+        })
+        .where(
+          and(
+            eq(identities.id, id),
+            eq(identities.orgId, orgId),
+            sql`${identities.deletedAt} IS NOT NULL`,
           ),
         )
         .returning()

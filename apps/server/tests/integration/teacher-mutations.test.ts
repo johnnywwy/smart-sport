@@ -341,3 +341,132 @@ it("停用教师软删除档案与身份并允许重新追加，跨校与无权�
   );
   expect(recreated.status).toBe(201);
 });
+
+it("教师回收站恢复档案与身份，版本冲突、过期与重复恢复被拒", async () => {
+  const school = await f.school();
+  const term = await f.calendar(2028);
+  const actor = await f.actor(school.schoolId);
+  const roleId = await f.role(
+    actor.identityId,
+    school.schoolId,
+    "all",
+    "manage",
+  );
+  await grantCreate(actor.identityId, roleId, f.pool);
+  const created = await f.request(
+    `/schools/${school.schoolId}/teachers`,
+    "POST",
+    {
+      account: {
+        mode: "new",
+        username: "teacher-restore-1",
+        realName: "赵老师",
+      },
+      name: "赵老师",
+      gender: 2,
+      phone: "13900000000",
+    },
+    actor.token,
+  );
+  expect(created.status).toBe(201);
+  const { teacherId, memberId } = successResponseSchema(
+    teacherMutationResultSchema,
+  ).parse(await created.json()).data;
+  const query = `academicYearId=${term.academicYearId}&semesterId=${term.semesterId}`;
+  const deleted = await f.request(
+    `/schools/${school.schoolId}/teachers/${teacherId}?${query}`,
+    "DELETE",
+    { version: 0 },
+    actor.token,
+  );
+  expect(deleted.status).toBe(200);
+  const bin = await f.request(
+    `/schools/${school.schoolId}/teachers?${query}&deleted=true`,
+    "GET",
+    undefined,
+    actor.token,
+  );
+  expect(bin.status).toBe(200);
+  const binData = successResponseSchema(teacherListSchema).parse(
+    await bin.json(),
+  ).data;
+  expect(binData.items[0]).toMatchObject({
+    id: teacherId,
+    allowedActions: ["restore"],
+    deletedAt: expect.any(String),
+    version: 1,
+  });
+  const conflict = await f.request(
+    `/schools/${school.schoolId}/teachers/${teacherId}/restore?${query}`,
+    "POST",
+    { version: 99 },
+    actor.token,
+  );
+  expect(conflict.status).toBe(409);
+  expect(await conflict.json()).toMatchObject({ code: 90002 });
+  const restored = await f.request(
+    `/schools/${school.schoolId}/teachers/${teacherId}/restore?${query}`,
+    "POST",
+    { version: 1 },
+    actor.token,
+  );
+  expect(restored.status).toBe(200);
+  const detail = await f.request(
+    `/schools/${school.schoolId}/teachers/${teacherId}?${query}`,
+    "GET",
+    undefined,
+    actor.token,
+  );
+  expect(detail.status).toBe(200);
+  const identity = await f.pool.query(
+    "SELECT status, deleted_at FROM public.identities WHERE id=$1",
+    [memberId],
+  );
+  expect(identity.rows[0]?.status).toBe(1);
+  expect(identity.rows[0]?.deleted_at).toBeNull();
+  const again = await f.request(
+    `/schools/${school.schoolId}/teachers/${teacherId}/restore?${query}`,
+    "POST",
+    { version: 2 },
+    actor.token,
+  );
+  expect(again.status).toBe(404);
+  const audits = (
+    await f.pool.query(
+      "SELECT action FROM public.audit_logs WHERE target_id=$1 ORDER BY created_at",
+      [teacherId],
+    )
+  ).rows.map((row: { action: string }) => row.action);
+  expect(audits).toContain("teacher.restore");
+  // 超过保留期：列表不展示，直调恢复按不存在处理。
+  const del2 = await f.request(
+    `/schools/${school.schoolId}/teachers/${teacherId}?${query}`,
+    "DELETE",
+    { version: 2 },
+    actor.token,
+  );
+  expect(del2.status).toBe(200);
+  await f.pool.query(
+    `UPDATE school_${school.schoolId.toLowerCase().replaceAll("-", "")}.teacher_profiles SET deleted_at = now() - interval '400 days' WHERE id = $1`,
+    [teacherId],
+  );
+  const staleBin = await f.request(
+    `/schools/${school.schoolId}/teachers?${query}&deleted=true`,
+    "GET",
+    undefined,
+    actor.token,
+  );
+  expect(staleBin.status).toBe(200);
+  expect(
+    successResponseSchema(teacherListSchema).parse(await staleBin.json()).data
+      .total,
+  ).toBe(0);
+  const stale = await f.request(
+    `/schools/${school.schoolId}/teachers/${teacherId}/restore?${query}`,
+    "POST",
+    { version: 3 },
+    actor.token,
+  );
+  expect(stale.status).toBe(404);
+  expect(await stale.json()).toMatchObject({ code: 90004 });
+});

@@ -180,7 +180,10 @@ function studentScopeWhere(
 }
 
 /** 已删学生恢复范围判断：行政班删除状态不参与，只看选择集命中。 */
-function classRangeHit(school: SchoolDatabase, scope: SchoolRowScope): SQL {
+export function classRangeHit(
+  school: SchoolDatabase,
+  scope: SchoolRowScope,
+): SQL {
   const { t } = school;
   if (wholeSchool(scope.selection)) return sql`true`;
   const grades = (scope.selection.grades ?? []).flatMap((code) => {

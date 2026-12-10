@@ -7,6 +7,7 @@ import {
   type ClassCalendarQuery,
   type CreateTeacher,
   type DeleteTeacher,
+  type RestoreTeacher,
   teacherMutationResultSchema,
   type UpdateTeacher,
 } from "@smart-sport/contracts";
@@ -26,6 +27,7 @@ import {
   MemberPolicy,
   MembersRepository,
 } from "../../platform/members/index.js";
+import { ParamsService } from "../../platform/params/index.js";
 import { SchoolDataScopeService } from "../data-scope/index.js";
 import { TeachersRepository } from "./teachers.repository.js";
 
@@ -48,6 +50,7 @@ export class TeacherMutationsService {
     private readonly contexts: IdentityContextService,
     @Inject(SchoolDataScopeService)
     private readonly scopes: SchoolDataScopeService,
+    @Inject(ParamsService) private readonly params: ParamsService,
   ) {}
 
   supports(school: SchoolDatabase) {
@@ -55,26 +58,37 @@ export class TeacherMutationsService {
   }
 
   async authorize(
-    action: "update" | "delete",
+    action: "update" | "delete" | "restore",
     schoolId: string,
     id: string,
     calendar: ClassCalendarQuery,
     actor: IdentityContext,
   ) {
+    const permissionAction = action === "restore" ? "delete" : action;
     const scope = await this.scopes.resolve(
       actor.identityId,
-      `school:teacher:${action}`,
+      `school:teacher:${permissionAction}`,
       schoolId,
       calendar,
     );
     const school = await this.tenants.forSchool(scope.schoolId);
     if (!this.supports(school)) throw new ApiException(13004);
+    const deletedAfter =
+      action === "restore" ? await this.deletedBoundary() : undefined;
     const target = await this.teachers.findScoped(
       school,
       scope,
       id.toLowerCase(),
+      deletedAfter,
     );
     if (!target) throw new ApiException(90004);
+  }
+
+  /** 回收站保留期截止；恢复接口直调过期行按不存在处理。 */
+  private async deletedBoundary() {
+    return new Date(
+      Date.now() - (await this.params.get("recycle.retention_days")) * 86400000,
+    );
   }
 
   async create(
@@ -337,6 +351,90 @@ export class TeacherMutationsService {
         identityId: actor.identityId,
         orgId: schoolId,
         action: "teacher.delete",
+        targetType: "teacher",
+        targetId: profile.id,
+        changes: {
+          name: profile.name,
+          memberId: profile.identityId,
+        },
+        ...metadata,
+        createdAt: new Date(),
+      });
+      return teacherMutationResultSchema.parse({
+        teacherId: profile.id,
+        memberId: profile.identityId,
+        accountCreated: false,
+        initialPassword: null,
+      });
+    });
+    await this.contexts.invalidate();
+    return result;
+  }
+
+  async restore(
+    schoolId: string,
+    id: string,
+    calendar: ClassCalendarQuery,
+    input: RestoreTeacher,
+    actor: IdentityContext,
+    metadata: Metadata,
+  ) {
+    const result = await this.members.transaction(async (tx) => {
+      actor = await this.policy.actor(tx, actor, "school:teacher:delete");
+      const { target } = await this.policy.organization(
+        tx,
+        actor,
+        schoolId,
+        true,
+      );
+      if (target.type !== "school") throw new ApiException(90004);
+      const school = await this.tenants.forSchoolTransaction(tx, schoolId);
+      const scope = await this.scopes.resolve(
+        actor.identityId,
+        "school:teacher:delete",
+        schoolId,
+        calendar,
+      );
+      const deletedAfter = await this.deletedBoundary();
+      const profile = await this.teachers.lockTarget(
+        tx,
+        school,
+        scope,
+        id.toLowerCase(),
+        deletedAfter,
+      );
+      if (!profile) throw new ApiException(90004);
+      if (profile.version !== input.version) throw new ApiException(90002);
+      const member = await this.members.find(
+        tx,
+        schoolId,
+        profile.identityId,
+        true,
+        true,
+      );
+      if (!member) throw new ApiException(90004);
+      const restored = await this.teachers.restoreProfile(
+        tx,
+        school,
+        scope,
+        profile.id,
+        input.version,
+        actor.identityId,
+        deletedAfter,
+      );
+      if (!restored) throw new ApiException(90002);
+      const identity = await this.members.restoreIdentity(
+        tx,
+        member.identity.id,
+        schoolId,
+        actor.identityId,
+      );
+      if (!identity) throw new ApiException(90002);
+      await this.members.audit(tx, {
+        userId: actor.userId,
+        identityId: actor.identityId,
+        orgId: schoolId,
+        action: "teacher.restore",
         targetType: "teacher",
         targetId: profile.id,
         changes: {

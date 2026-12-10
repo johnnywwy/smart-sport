@@ -13,6 +13,7 @@ import {
 import type { SchoolRowScope } from "../../../infra/tenant/scope-filter.js";
 import {
   assignmentScopeFilter,
+  deletedTeacherScopeFilter,
   teacherScopeFilter,
 } from "../../../infra/tenant/teacher-scope-filter.js";
 
@@ -25,6 +26,7 @@ export class TeachersRepository extends SchoolWriteRepository {
     school: SchoolDatabase,
     scope: SchoolRowScope,
     ids: string[],
+    deletedAfter?: Date,
   ) {
     if (!ids.length) return new Set<string>();
     const rows = await school.db
@@ -33,12 +35,19 @@ export class TeachersRepository extends SchoolWriteRepository {
       .where(
         and(
           inArray(school.t.teacherProfiles.id, ids),
-          teacherScopeFilter(school, scope),
+          deletedAfter
+            ? deletedTeacherScopeFilter(school, scope, deletedAfter)
+            : teacherScopeFilter(school, scope),
         ),
       );
     return new Set(rows.map((row) => row.id));
   }
-  async findScoped(school: SchoolDatabase, scope: SchoolRowScope, id: string) {
+  async findScoped(
+    school: SchoolDatabase,
+    scope: SchoolRowScope,
+    id: string,
+    deletedAfter?: Date,
+  ) {
     return (
       await school.db
         .select({ id: school.t.teacherProfiles.id })
@@ -46,7 +55,9 @@ export class TeachersRepository extends SchoolWriteRepository {
         .where(
           and(
             eq(school.t.teacherProfiles.id, id),
-            teacherScopeFilter(school, scope),
+            deletedAfter
+              ? deletedTeacherScopeFilter(school, scope, deletedAfter)
+              : teacherScopeFilter(school, scope),
           ),
         )
     )[0];
@@ -56,6 +67,7 @@ export class TeachersRepository extends SchoolWriteRepository {
     school: SchoolDatabase,
     scope: SchoolRowScope,
     id: string,
+    deletedAfter?: Date,
   ) {
     return (
       await tx
@@ -64,7 +76,9 @@ export class TeachersRepository extends SchoolWriteRepository {
         .where(
           and(
             eq(school.t.teacherProfiles.id, id),
-            teacherScopeFilter(school, scope),
+            deletedAfter
+              ? deletedTeacherScopeFilter(school, scope, deletedAfter)
+              : teacherScopeFilter(school, scope),
           ),
         )
         .for("update")
@@ -119,6 +133,36 @@ export class TeachersRepository extends SchoolWriteRepository {
         .returning()
     )[0];
   }
+  async restoreProfile(
+    tx: SchoolTransaction,
+    school: SchoolDatabase,
+    scope: SchoolRowScope,
+    id: string,
+    version: number,
+    actorId: string,
+    deletedAfter: Date,
+  ) {
+    const p = school.t.teacherProfiles;
+    const now = new Date();
+    return (
+      await tx
+        .update(p)
+        .set({
+          deletedAt: null,
+          version: sql`${p.version}+1`,
+          updatedAt: now,
+          updatedBy: actorId,
+        })
+        .where(
+          and(
+            eq(p.id, id),
+            eq(p.version, version),
+            deletedTeacherScopeFilter(school, scope, deletedAfter),
+          ),
+        )
+        .returning()
+    )[0];
+  }
   async profileByIdentity(school: SchoolDatabase, identityId: string) {
     return (
       await school.db
@@ -140,11 +184,14 @@ export class TeachersRepository extends SchoolWriteRepository {
     scope: SchoolRowScope,
     query: TeacherListQuery,
     id?: string,
+    deletedAfter?: Date,
   ) {
     const { db, t } = school;
     const p = t.teacherProfiles;
     const filter = and(
-      teacherScopeFilter(school, scope),
+      deletedAfter
+        ? deletedTeacherScopeFilter(school, scope, deletedAfter)
+        : teacherScopeFilter(school, scope),
       id ? eq(p.id, id) : undefined,
       query.keyword
         ? ilike(p.name, `%${query.keyword.replace(/[\\%_]/g, "\\$&")}%`)
@@ -160,13 +207,20 @@ export class TeachersRepository extends SchoolWriteRepository {
         gender: p.gender,
         phoneEnc: p.phoneEnc,
         version: p.version,
+        deletedAt: p.deletedAt,
       })
       .from(p)
       .where(filter)
       .orderBy(asc(p.name), asc(p.id))
       .limit(query.pageSize)
       .offset((query.page - 1) * query.pageSize);
-    return { items, total };
+    return {
+      items: items.map((row) => ({
+        ...row,
+        deletedAt: row.deletedAt ? row.deletedAt.toISOString() : null,
+      })),
+      total,
+    };
   }
   async assignments(
     school: SchoolDatabase,

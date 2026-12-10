@@ -18,6 +18,7 @@ import {
   type IdentityContext,
   IdentityContextService,
 } from "../../platform/identity-context/index.js";
+import { ParamsService } from "../../platform/params/index.js";
 import { SchoolDataScopeService } from "../data-scope/index.js";
 import { TeacherMutationsService } from "./teacher-mutations.service.js";
 import { TeachersRepository } from "./teachers.repository.js";
@@ -34,6 +35,7 @@ export class TeachersService {
     @Inject(IdentityContextService)
     private readonly contexts: IdentityContextService,
     @Inject(MemberCredentials) private readonly credentials: MemberCredentials,
+    @Inject(ParamsService) private readonly params: ParamsService,
   ) {}
   async read(
     schoolId: string,
@@ -59,16 +61,25 @@ export class TeachersService {
     id?: string,
   ) {
     return this.withScope(schoolId, query, actor, async (school, scope) => {
+      const deletedAfter = query.deleted
+        ? new Date(
+            Date.now() -
+              (await this.params.get("recycle.retention_days")) * 86400000,
+          )
+        : undefined;
       const result = await this.repository.teachers(
         school,
         scope,
         query,
         id?.toLowerCase(),
+        deletedAfter,
       );
       const ids = result.items.map((row) => row.id);
       const actions = new Map<string, Set<string>>();
       if (ids.length && this.mutations.supports(school))
-        for (const action of ["update", "delete"] as const) {
+        for (const action of (query.deleted
+          ? ["delete"]
+          : ["update", "delete"]) as readonly ("update" | "delete")[]) {
           try {
             const actionScope = await this.scopes.resolve(
               actor.identityId,
@@ -78,7 +89,12 @@ export class TeachersService {
             );
             actions.set(
               action,
-              await this.repository.allowedTeachers(school, actionScope, ids),
+              await this.repository.allowedTeachers(
+                school,
+                actionScope,
+                ids,
+                deletedAfter,
+              ),
             );
           } catch (error) {
             if (
@@ -95,9 +111,13 @@ export class TeachersService {
         items: result.items.map(({ phoneEnc, ...row }) => ({
           ...row,
           phone: this.credentials.maskedPhone(phoneEnc),
-          allowedActions: ["update", "delete"].filter((action) =>
-            actions.get(action)?.has(row.id),
-          ),
+          allowedActions: (query.deleted
+            ? actions.get("delete")?.has(row.id)
+              ? ["restore"]
+              : []
+            : ["update", "delete"].filter((action) =>
+                actions.get(action)?.has(row.id),
+              )) as ("update" | "delete" | "restore")[],
         })),
       });
     });
