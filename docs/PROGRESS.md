@@ -1,5 +1,22 @@
 # 地基 M1 进度记录
 
+## 2026-12-11 · 端到端主流程正式工程与 CI 接入（T-180）
+
+- 工程：根目录 `playwright.config.ts` + `tests/e2e/main-flow.spec.ts` 取代单文件脚本，
+  新增精确锁定 `@playwright/test` 1.65.0；`pnpm test:e2e` 连已起好的开发栈，
+  `pnpm test:e2e:managed` 由 `scripts/e2e-stack.sh` 拉起隔离空栈（独立端口、
+  Compose 项目 `smart-sport-e2e`、随机进程内凭据、按项目名回收容器与卷）。
+- 隔离编排：`deploy/compose.e2e.yaml` 与开发编排同镜像（Postgres 18.6、Redis 8、
+  MinIO 本地构建），仅端口与卷隔离；Vite 预览补 `/api`、`/health` 代理并支持
+  `VITE_API_PROXY_TARGET` 指向隔离 API，默认开发代理行为不变。
+- CI：`ci.yml` 新增 `e2e` job（仅 PR 与 main，与集成测试同口径），安装 HeroUI Pro
+  与 Chromium 后跑 `pnpm test:e2e:managed`，失败上传截图与 HTML 报告；不配自动重跑。
+- 验证：本地隔离真跑 1 项通过（约 1.2 分钟，登录→开通六步→改密→导入行政班与
+  学生→列表断言，学生真实落库可见，无 pageerror 与 5xx）；全仓类型 10/10、
+  lint 退出 0（26 个既有警告）、依赖 1278 模块零违规、规则测试 17 项、单测全过、
+  全仓构建通过。云端实际结果以 GitHub Actions 记录为准。
+- 挂起确认：T-022 图形验证码、T-193 链路追踪按用户决定先不做，TASKS 已标注。
+
 ## 2026-12-11 · 演示数据种子（T-141）
 
 - 新增 `cli:seed-demo` 与可测试的 `runDemoSeed`：三级教育局、代理商（运营部）、

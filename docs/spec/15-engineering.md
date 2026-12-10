@@ -56,7 +56,7 @@ Drizzle 中文资料较少，以下写法作为团队标准，新人照此编写
 | 隔离     | 专用测试套件                                      | 跨学校、跨部门、教师班级、代理商授权撤销                        |
 | 端到端   | Playwright                                        | 登录 → 选择组织 → 选择模块 → 模块工作台；学校开通向导；导入学生 |
 
-**当前落地（T-180，2026-12-10）**：仓库内单文件脚本 `tests/e2e/main-flow.mjs` 已用本机 Chrome 真实跑通登录、选择模块、平台工作台、试用开通六步、新管理员改密进入新学校、行政班与学生导入及学生列表断言；前置当前学年通过“学年学期”页面真实新建并设为当前，不直写数据库。脚本通过本机 Playwright 运行时引入浏览器，仓库未声明 `@playwright/test` 依赖；正式 Playwright 工程与 CI 编排仍待接入，不能记为“CI 中通过”。
+**当前落地（T-180，2026-12-11）**：正式工程为根目录 `playwright.config.ts` + `tests/e2e/main-flow.spec.ts`（依赖 `@playwright/test` 精确锁定 1.65.0），覆盖登录、选择模块、平台工作台、试用开通六步、新管理员改密进入新学校、行政班与学生导入及学生列表断言；前置当前学年通过“学年学期”页面真实新建并设为当前，不直写数据库。隔离跑法 `pnpm test:e2e:managed`（`E2E_MANAGED_STACK=1`）由 `scripts/e2e-stack.sh` 拉起一次性空栈（独立端口与 Compose 项目 `smart-sport-e2e`，随机进程内凭据，结束按项目名回收容器与卷），本地已真跑 1 项通过（约 1.2 分钟）；连已起好的开发栈跑法为 `pnpm test:e2e`。CI 已在 `ci.yml` 新增 `e2e` job（仅 PR 与 main），云端实际通过状态以 GitHub Actions 运行记录为准，本地通过不冒充云端通过。
 
 ## 6. CI
 
@@ -66,7 +66,7 @@ install → biome → typecheck → unit → integration（Testcontainers）→ 
 
 任何一步失败阻断合并。
 
-**当前实际（2026-11-18，`.github/workflows/ci.yml`）**：install → HeroUI Pro 安装 → 依赖声明未被改写检查 → biome 与 UI 控件检查 → 依赖方向 → typecheck → unit → build。新增独立的后端集成测试任务（Testcontainers，34 个文件），只在 PR 与 main 推送运行；隔离专项套件已在本地集成测试覆盖，漏洞扫描见下方 T-183 口径。T-186 的远端运行和必需检查设置状态见 PROGRESS。
+**当前实际（2026-12-11，`.github/workflows/ci.yml`）**：install → HeroUI Pro 安装 → 依赖声明未被改写检查 → biome 与 UI 控件检查 → 依赖方向 → typecheck → unit → build；与之并行的独立 job 有后端集成测试（Testcontainers，只在 PR 与 main 运行）、端到端主流程 `e2e`（T-180，自备隔离空栈，只在 PR 与 main 运行，失败上传截图与报告）、后端镜像漏洞扫描（T-183）。隔离专项套件已在本地集成测试覆盖。
 
 **集成测试进 CI（T-186，2026-11-18 确认提前）**：
 
