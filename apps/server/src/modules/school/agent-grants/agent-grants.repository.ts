@@ -232,4 +232,63 @@ export class AgentGrantsRepository {
   audit(tx: AgentGrantTransaction, input: typeof auditLogs.$inferInsert) {
     return tx.insert(auditLogs).values(input);
   }
+
+  /** 待办续期钩子用：在调用方事务内读未撤销授权行（带版本供条件延期）。 */
+  async byIdInTx(tx: AgentGrantTransaction, id: string) {
+    const [row] = await tx
+      .select()
+      .from(agentSchoolGrants)
+      .where(
+        and(
+          eq(agentSchoolGrants.id, id),
+          isNull(agentSchoolGrants.revokedAt),
+          isNull(agentSchoolGrants.deletedAt),
+        ),
+      )
+      .for("update");
+    return row;
+  }
+
+  /** 待办续期钩子用：在调用方事务内读当前学年结束日。 */
+  async currentYearEndInTx(tx: AgentGrantTransaction) {
+    const [row] = await tx
+      .select({ endDate: academicYears.endDate })
+      .from(academicYears)
+      .where(
+        and(eq(academicYears.isCurrent, true), isNull(academicYears.deletedAt)),
+      );
+    return row?.endDate;
+  }
+
+  /** 待办续期钩子用：仅改到期日并递增版本，权限与生效时间不动。 */
+  async extendValidTo(
+    tx: AgentGrantTransaction,
+    params: {
+      id: string;
+      schoolId: string;
+      version: number;
+      validTo: Date;
+      actorId: string;
+    },
+  ) {
+    const [row] = await tx
+      .update(agentSchoolGrants)
+      .set({
+        validTo: params.validTo,
+        updatedBy: params.actorId,
+        updatedAt: new Date(),
+        version: sql`${agentSchoolGrants.version} + 1`,
+      })
+      .where(
+        and(
+          eq(agentSchoolGrants.id, params.id),
+          eq(agentSchoolGrants.schoolId, params.schoolId),
+          eq(agentSchoolGrants.version, params.version),
+          isNull(agentSchoolGrants.revokedAt),
+          isNull(agentSchoolGrants.deletedAt),
+        ),
+      )
+      .returning();
+    return row;
+  }
 }

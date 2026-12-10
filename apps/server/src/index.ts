@@ -30,5 +30,6 @@ export {
 export { createRetentionService } from "./modules/foundation/retention/index.js";
 export { createOnboardingExecution } from "./modules/platform/onboarding/index.js";
 export { createSubscriptionLifecycle } from "./modules/platform/subscription/index.js";
+export { createAgentGrantExpiryService } from "./modules/school/agent-grant-expiry/index.js";
 export { createPromotionTimeoutService } from "./modules/school/promotion-transfers/index.js";
 export { createTransferTimeoutService } from "./modules/school/transfers/index.js";
