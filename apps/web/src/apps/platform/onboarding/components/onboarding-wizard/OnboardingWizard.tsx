@@ -144,7 +144,17 @@ export function OnboardingWizard({
       </header>
       <StepFlow steps={onboardingSteps} current={step}>
         <div className="onboarding-wizard-body">
-          {step <= 3 && !editable && (
+          {draft.status === "review" && (
+            <p className="onboarding-wizard-readonly">
+              合同申请已提交并等待平台审核，当前资料不可修改。审核通过后将自动进入学校库开通；如被驳回，可在此修改后重新提交。
+            </p>
+          )}
+          {draft.error && draft.status === "draft" && draft.step === 3 && (
+            <p className="onboarding-wizard-readonly" role="alert">
+              上次合同审核驳回原因：{draft.error}
+            </p>
+          )}
+          {step <= 3 && !editable && draft.status !== "review" && (
             <p className="onboarding-wizard-readonly">
               当前身份仅可查看此草稿，不能保存修改。
             </p>

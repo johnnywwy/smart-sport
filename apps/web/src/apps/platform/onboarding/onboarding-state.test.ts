@@ -108,6 +108,10 @@ describe("学校开通前端契约适配", () => {
   it("保持六步与服务端进度/权限同步，查询和草稿版本使用契约字段", () => {
     expect(onboardingSteps).toHaveLength(6);
     expect(onboardingStatusNames.provision_failed).toBe("开通失败");
+    expect(onboardingStatusNames.review).toBe("等待审核");
+    expect(
+      onboardingEditable({ ...base, status: "review", step: 3 }, 3, options),
+    ).toBe(false);
     expect(onboardingPermissions(options)).toEqual([
       "platform:onboarding:create",
       "platform:onboarding:update",

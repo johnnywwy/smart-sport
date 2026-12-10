@@ -23,7 +23,7 @@ export function OnboardingProgress({
         <h2>{draft.school?.name ?? "学校开通"}</h2>
         <p>
           {draft.status === "draft"
-            ? "学校资料已保存，确认后创建学校组织、试用服务与独立数据空间。"
+            ? "确认后创建学校与服务并进入开通；合同模式将先生成审核申请。"
             : draft.status === "provision_failed"
               ? "学校库开通失败，已保存的资料无需重新填写。"
               : "后台正在开通学校库，可离开页面，稍后从开通记录继续。"}
@@ -68,7 +68,7 @@ export function OnboardingProgress({
         </Button>
         {draft.allowedActions.includes("submit") && (
           <Button onPress={onSubmit} isPending={busy}>
-            确认开通试用
+            确认开通
           </Button>
         )}
         {draft.allowedActions.includes("retry") && (
@@ -77,9 +77,9 @@ export function OnboardingProgress({
           </Button>
         )}
       </div>
-      {draft.status === "draft" && draft.service?.mode === "contract" && (
+      {draft.status === "review" && (
         <p className="onboarding-progress-note">
-          合同方案已保存。审核流程尚未开放，不能直接提交开通。
+          合同申请已提交，等待平台审核。审核通过后将自动进入学校库开通，无需再次提交。
         </p>
       )}
     </div>

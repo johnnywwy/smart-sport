@@ -89,7 +89,7 @@ export function OnboardingService({
       rule={
         mode === "trial"
           ? "试用期与宽限期采用平台当前配置，不手动填写或提前计算生效日期。"
-          : "合同方案可保存草稿；审核流程尚未开放，不能直接提交生效。"
+          : "合同提交后生成服务申请，审核通过才创建正式服务并自动进入开通；驳回后可修改重提。"
       }
       beforeFields={<p className="onboarding-service-heading">服务类型</p>}
     >
@@ -126,7 +126,7 @@ export function OnboardingService({
                 <Label>
                   <span className="onboarding-service-title">合同</span>
                   <span className="onboarding-service-description">
-                    先保存方案，审核后生效
+                    提交后等待审核，通过才开通
                   </span>
                 </Label>
               </Radio.Content>

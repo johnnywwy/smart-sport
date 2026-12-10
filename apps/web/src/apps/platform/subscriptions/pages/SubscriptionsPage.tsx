@@ -4,6 +4,7 @@ import { useState } from "react";
 import { SubscriptionApprovalDialog } from "../components/subscription-approval-dialog/SubscriptionApprovalDialog";
 import { SubscriptionDetail } from "../components/subscription-detail/SubscriptionDetail";
 import { SubscriptionList } from "../components/subscription-list/SubscriptionList";
+import { SubscriptionPendingDetail } from "../components/subscription-pending-detail/SubscriptionPendingDetail";
 import { SubscriptionRequestForm } from "../components/subscription-request-form/SubscriptionRequestForm";
 import { useSubscriptionMutations } from "../hooks/use-subscription-mutations";
 import { useSubscriptions } from "../hooks/use-subscriptions";
@@ -29,6 +30,56 @@ export function SubscriptionsPage({ identityId }: { identityId: string }) {
           <p>正在加载服务与应用…</p>
         </div>
       );
+    if (
+      data.detail.isError &&
+      data.requests.data &&
+      data.requests.data.items.length > 0
+    ) {
+      const pendingSchoolName =
+        data.requests.data.items[0]?.schoolName ?? "学校";
+      return (
+        <>
+          <SubscriptionPendingDetail
+            schoolId={schoolId}
+            schoolName={pendingSchoolName}
+            requests={data.requests.data.items}
+            onBack={data.back}
+            onRefresh={() => {
+              void data.refresh();
+            }}
+            onApprove={(row) => setDeciding({ mode: "approve", row })}
+            onReject={(row) => setDeciding({ mode: "reject", row })}
+          />
+          {deciding && (
+            <SubscriptionApprovalDialog
+              mode={deciding.mode}
+              identityId={identityId}
+              schoolId={schoolId}
+              row={deciding.row}
+              onClose={() => setDeciding(null)}
+              onApprove={async (values, context) => {
+                await mutations.approve(
+                  schoolId,
+                  deciding.row.id,
+                  values,
+                  context,
+                );
+                setDeciding(null);
+              }}
+              onReject={async (values, context) => {
+                await mutations.reject(
+                  schoolId,
+                  deciding.row.id,
+                  values,
+                  context,
+                );
+                setDeciding(null);
+              }}
+            />
+          )}
+        </>
+      );
+    }
     if (data.detail.isError || !data.detail.data)
       return (
         <div className="subscription-page-state" role="alert">

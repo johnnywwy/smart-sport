@@ -1,0 +1,59 @@
+.subscription-pending-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  color: var(--foreground);
+}
+.subscription-pending-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.subscription-pending-header h1 {
+  margin: 8px 0 4px;
+  font-size: 20px;
+  font-weight: 600;
+}
+.subscription-pending-header p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+.subscription-pending-panel {
+  border: 1px solid var(--separator);
+  border-radius: 16px;
+  padding: 20px;
+  background: var(--surface);
+}
+.subscription-pending-panel h2 {
+  margin: 0 0 14px;
+  font-size: 16px;
+  font-weight: 600;
+}
+.subscription-pending-requests {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.subscription-pending-request-main {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.subscription-pending-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+.subscription-pending-id {
+  margin: 16px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+  word-break: break-all;
+}

@@ -22,6 +22,7 @@ export const onboardingSteps = [
 export const onboardingStatusNames: Record<OnboardingDraft["status"], string> =
   {
     draft: "草稿",
+    review: "等待审核",
     queued: "等待开通",
     provisioning: "开通中",
     provision_failed: "开通失败",
