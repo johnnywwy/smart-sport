@@ -20,6 +20,7 @@ import {
   type IdentityContext,
   IdentityContextService,
 } from "../../platform/identity-context/index.js";
+import { ParamsService } from "../../platform/params/index.js";
 import { SchoolDataScopeService } from "../data-scope/index.js";
 import { type CollegeKind, CollegesRepository } from "./colleges.repository.js";
 export type CollegeWrite = {
@@ -45,6 +46,7 @@ export class CollegeMutationsService {
     private readonly scopes: SchoolDataScopeService,
     @Inject(IdentityContextService)
     private readonly contexts: IdentityContextService,
+    @Inject(ParamsService) private readonly params: ParamsService,
   ) {}
   /** 幂等重放前检查当前动作范围，不能用旧成功键绕过撤权。 */
   async authorize(request: CollegeWrite, actor: IdentityContext) {
@@ -95,6 +97,14 @@ export class CollegeMutationsService {
     const { kind, action, input } = request;
     const schoolId = request.schoolId.toLowerCase(),
       id = request.id?.toLowerCase();
+    // 恢复只允许保留期内的已删行，与列表口径一致；直调过期行按不存在处理。
+    const deletedBoundary =
+      action === "restore"
+        ? new Date(
+            Date.now() -
+              (await this.params.get("recycle.retention_days")) * 86400000,
+          )
+        : undefined;
     const known = await this.tenants.forSchool(schoolId);
     return this.repository.transactionFor(known.datasourceKey, async (tx) => {
       const tenant = await this.repository.lockFor(
@@ -127,7 +137,7 @@ export class CollegeMutationsService {
             scope,
             kind,
             id,
-            action === "restore" ? new Date(0) : undefined,
+            deletedBoundary,
           )
         : undefined;
       if (action !== "create" && !visible) throw new ApiException(90004);
@@ -164,7 +174,7 @@ export class CollegeMutationsService {
               scope,
               kind,
               id,
-              action === "restore" ? new Date(0) : undefined,
+              deletedBoundary,
             )
           : visible;
       if (action !== "create" && !before) throw new ApiException(90004);

@@ -66,7 +66,7 @@ export function CollegeWorkspace({ scope }: { scope: CollegeScope }) {
     if (!data.items.isSuccess) return;
     const last = Math.max(1, Math.ceil(data.items.data.total / query.pageSize));
     if (query.page > last) setQuery((q) => ({ ...q, page: last }));
-    else if (!selectedId && data.items.data.items[0])
+    else if (!selectedId && !query.deleted && data.items.data.items[0])
       setSelectedId(data.items.data.items[0].id);
   }, [
     data.items.isSuccess,
@@ -74,6 +74,7 @@ export function CollegeWorkspace({ scope }: { scope: CollegeScope }) {
     query.pageSize,
     query.page,
     selectedId,
+    query.deleted,
   ]);
   const page =
     !data.items.isError && data.items.data
@@ -119,6 +120,8 @@ export function CollegeWorkspace({ scope }: { scope: CollegeScope }) {
               message="学院列表加载失败，请重试后查看专业。"
               onRetry={() => void data.items.refetch()}
             />
+          ) : query.deleted ? (
+            <ResourceState message="回收站中查看已删除的学院与专业，在左侧使用恢复操作还原。" />
           ) : selectedId ? (
             <MajorWorkspace
               key={JSON.stringify([scope, selectedId])}

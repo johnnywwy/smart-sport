@@ -240,10 +240,37 @@ function majorScopeWhere(
   deletedAfter: Date | null,
 ): SQL {
   const m = school.t.majors;
+  // 已删专业按父学院的删除权限范围过滤：学院可为已删或在用，
+  // 但专业本身必须在保留期内且父学院落在当前删除动作范围内。
+  if (deletedAfter) {
+    return and(
+      isNotNull(m.deletedAt),
+      gt(m.deletedAt, deletedAfter),
+      exists(
+        school.db
+          .select({ id: school.t.colleges.id })
+          .from(school.t.colleges)
+          .where(
+            and(
+              eq(school.t.colleges.id, m.collegeId),
+              or(
+                isNotNull(school.t.colleges.deletedAt),
+                isNull(school.t.colleges.deletedAt),
+              ),
+              wholeSchool(scope.selection)
+                ? sql`true`
+                : scope.selection.collegeIds?.length
+                  ? inArray(school.t.colleges.id, [
+                      ...scope.selection.collegeIds,
+                    ])
+                  : sql`false`,
+            ),
+          ),
+      ),
+    ) as SQL;
+  }
   return and(
-    deletedAfter
-      ? and(isNotNull(m.deletedAt), gt(m.deletedAt, deletedAfter))
-      : isNull(m.deletedAt),
+    isNull(m.deletedAt),
     exists(
       school.db
         .select({ id: school.t.colleges.id })
@@ -251,7 +278,7 @@ function majorScopeWhere(
         .where(
           and(
             eq(school.t.colleges.id, m.collegeId),
-            deletedAfter ? sql`true` : collegeScopeFilter(school, scope),
+            collegeScopeFilter(school, scope),
           ),
         ),
     ),

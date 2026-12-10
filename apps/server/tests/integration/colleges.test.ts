@@ -1019,3 +1019,71 @@ it("回收站按删除范围列出已删学院与专业，恢复成功、撞名�
     ).rows.map((r) => r.action),
   ).toContain("school.college.restore");
 });
+
+it("有限学院范围账号在回收站看不到范围外专业，过期行不列出且不可恢复", async () => {
+  const s = await f.school({ "4": 4 });
+  const ownCollege = await create(s.schoolId, `本院学院-${v7()}`);
+  const otherCollege = await create(s.schoolId, `外院学院-${v7()}`);
+  const ownMajor = await major(s.schoolId, ownCollege.id, `本院专业-${v7()}`);
+  const otherMajor = await major(
+    s.schoolId,
+    otherCollege.id,
+    `外院专业-${v7()}`,
+  );
+  const expireAt = async (kind: "colleges" | "majors", id: string) => {
+    await f.pool.query(
+      `UPDATE school_${s.schoolId.toLowerCase().replaceAll("-", "")}.${kind} SET deleted_at = now() - interval '400 days' WHERE id = $1`,
+      [id],
+    );
+  };
+  await result(
+    await f.request(url(s.schoolId, "majors", ownMajor.id), "DELETE", {
+      version: ownMajor.version,
+    }),
+    200,
+  );
+  await result(
+    await f.request(url(s.schoolId, "majors", otherMajor.id), "DELETE", {
+      version: otherMajor.version,
+    }),
+    200,
+  );
+  const limited = await f.actor(s.schoolId);
+  await role(limited.identityId, s.schoolId, "personal", "manage");
+  await f.personal(limited.identityId, "college", ownCollege.id);
+  const bin = await list(s.schoolId, "majors", limited.token, "?deleted=true");
+  expect(bin.items.map((r) => r.id)).toEqual([ownMajor.id]);
+  expect(bin.items[0]?.allowedActions).toEqual(["restore"]);
+  // 直调范围外已删专业的恢复接口同样拒绝。
+  const otherDeleted = (
+    await s.db.select().from(s.t.majors).where(eq(s.t.majors.id, otherMajor.id))
+  )[0];
+  await rejected(
+    await f.request(
+      `${url(s.schoolId, "majors", otherMajor.id)}/restore`,
+      "POST",
+      { version: otherDeleted?.version },
+      limited.token,
+    ),
+    404,
+    90004,
+  );
+  // 超过保留期：列表不展示，直调恢复按不存在处理。
+  await expireAt("majors", ownMajor.id);
+  const stale = (
+    await s.db.select().from(s.t.majors).where(eq(s.t.majors.id, ownMajor.id))
+  )[0];
+  expect(
+    (await list(s.schoolId, "majors", limited.token, "?deleted=true")).total,
+  ).toBe(0);
+  await rejected(
+    await f.request(
+      `${url(s.schoolId, "majors", ownMajor.id)}/restore`,
+      "POST",
+      { version: stale?.version },
+      limited.token,
+    ),
+    404,
+    90004,
+  );
+});
