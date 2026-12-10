@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { idSchema, timestampSchema } from "./common.js";
 import { identitySummarySchema } from "./identities.js";
 
 // refresh 的令牌阶段由服务端会话决定，客户端不自行推断身份。
@@ -39,3 +40,32 @@ export const authSessionSchema = z.object({
   currentIdentity: identitySummarySchema.nullable(),
 });
 export type AuthSession = z.infer<typeof authSessionSchema>;
+
+export const userSessionItemSchema = z.strictObject({
+  id: idSchema,
+  current: z.boolean(),
+  /** 仅本人会话列表返回真实选择身份；管理员强制下线列表不暴露他人身份详情。 */
+  identity: identitySummarySchema.nullable(),
+  client: z.enum(["admin", "mobile"]),
+  ip: z.string().nullable(),
+  userAgent: z.string().nullable(),
+  createdAt: timestampSchema,
+  lastActiveAt: timestampSchema,
+  expiresAt: timestampSchema,
+  allowedActions: z.array(z.enum(["revoke"])),
+});
+export const userSessionsSchema = z.strictObject({
+  items: z.array(userSessionItemSchema),
+});
+export const userSessionParamsSchema = z.strictObject({
+  id: idSchema,
+});
+export const forceLogoutParamsSchema = z.strictObject({
+  id: idSchema,
+});
+export const forceLogoutRequestSchema = z.strictObject({
+  orgId: idSchema,
+});
+export type UserSessionItem = z.infer<typeof userSessionItemSchema>;
+export type UserSessions = z.infer<typeof userSessionsSchema>;
+export type ForceLogoutRequest = z.infer<typeof forceLogoutRequestSchema>;
