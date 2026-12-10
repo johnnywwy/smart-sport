@@ -1,4 +1,7 @@
 export { BindCodesRepository } from "./bind-codes.repository.js";
+export { GuardianBindController } from "./guardian-bind.controller.js";
+export { GuardianBindService } from "./guardian-bind.service.js";
+export { GuardianBindFailureStore } from "./guardian-bind-failure.store.js";
 export { GuardianLinksRepository } from "./guardian-links.repository.js";
 export { MobileAuthController } from "./mobile-auth.controller.js";
 export { MobileAuthService } from "./mobile-auth.service.js";

@@ -192,6 +192,16 @@ import {
   SchoolAdministratorService,
 } from "../../src/modules/platform/members/index.js";
 import {
+  BindCodesRepository,
+  GuardianBindController,
+  GuardianBindFailureStore,
+  GuardianBindService,
+  GuardianLinksRepository,
+  MobileLoginRepository,
+  SchoolSearchRepository,
+  StudentLoginFailureStore,
+} from "../../src/modules/platform/mobile/index.js";
+import {
   MenuManagementController,
   MenuManagementRepository,
   MenuManagementService,
@@ -431,6 +441,7 @@ export async function roleManagementFixture(
       DepartmentScopesController,
       ScopeOptionsController,
       ScopeQueryController,
+      GuardianBindController,
       ...schoolControllers,
     ],
     providers: [
@@ -596,6 +607,13 @@ export async function roleManagementFixture(
       TenantRepository,
       TenantService,
       TenantMigrator,
+      BindCodesRepository,
+      GuardianLinksRepository,
+      MobileLoginRepository,
+      SchoolSearchRepository,
+      StudentLoginFailureStore,
+      GuardianBindFailureStore,
+      GuardianBindService,
       ScopeOptionsRepository,
       ScopeCandidatesService,
       DepartmentsService,
