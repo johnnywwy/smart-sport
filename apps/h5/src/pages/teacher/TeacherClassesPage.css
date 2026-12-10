@@ -4,3 +4,9 @@
   gap: 16px;
   padding: 16px;
 }
+
+.teacher-classes-section-title {
+  margin: 0 0 10px;
+  font-size: 16px;
+  font-weight: 600;
+}

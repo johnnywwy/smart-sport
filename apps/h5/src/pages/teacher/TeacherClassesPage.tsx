@@ -1,8 +1,11 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { MobileShell } from "../../shared/components/mobile-shell/MobileShell";
 import { PullRefresh } from "../../shared/components/pull-refresh/PullRefresh";
 import { useSession } from "../../shared/stores/session";
 import { ClassStudents } from "./components/class-students/ClassStudents";
+import { SportTaskForm } from "./components/sport-task-form/SportTaskForm";
+import { SportTasks } from "./components/sport-tasks/SportTasks";
 import { TeacherClasses } from "./components/teacher-classes/TeacherClasses";
 import "./TeacherClassesPage.css";
 
@@ -18,6 +21,7 @@ type OpenClass = {
  */
 export function TeacherClassesPage() {
   const identity = useSession((s) => s.currentIdentity);
+  const queryClient = useQueryClient();
   const [openClass, setOpenClass] = useState<OpenClass | null>(null);
 
   if (openClass) {
@@ -37,13 +41,25 @@ export function TeacherClassesPage() {
 
   return (
     <MobileShell title="班级" identityType={identity?.type}>
-      <PullRefresh onRefresh={async () => {}}>
+      <PullRefresh
+        onRefresh={async () => {
+          await queryClient.invalidateQueries({ queryKey: ["mobile"] });
+        }}
+      >
         <main className="teacher-classes-page">
           <TeacherClasses
             onOpenClass={(kind, classId, className) =>
               setOpenClass({ kind, classId, className })
             }
           />
+          <section aria-label="布置运动任务">
+            <h2 className="teacher-classes-section-title">布置运动任务</h2>
+            <SportTaskForm onCreated={() => {}} />
+          </section>
+          <section aria-label="我布置的运动任务">
+            <h2 className="teacher-classes-section-title">我布置的运动任务</h2>
+            <SportTasks />
+          </section>
         </main>
       </PullRefresh>
     </MobileShell>

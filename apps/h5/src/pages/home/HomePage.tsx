@@ -5,8 +5,11 @@ import { useGuardianChildren } from "../../shared/hooks/mobile/use-guardian-chil
 import { useUnreadCount } from "../../shared/hooks/mobile/use-notifications";
 import { useSession } from "../../shared/stores/session";
 import { StudentHome } from "../student/components/student-home/StudentHome";
+import { SportTaskForm } from "../teacher/components/sport-task-form/SportTaskForm";
+import { SportTasks } from "../teacher/components/sport-tasks/SportTasks";
 import { TeacherClasses } from "../teacher/components/teacher-classes/TeacherClasses";
 import { BindChildForm } from "./components/bind-child-form/BindChildForm";
+import { ChildSportsToday } from "./components/child-sports-today/ChildSportsToday";
 import { ChildSwitcher } from "./components/child-switcher/ChildSwitcher";
 import { MyChildren } from "./components/my-children/MyChildren";
 import "./HomePage.css";
@@ -38,6 +41,14 @@ export function HomePage() {
       <MobileShell title="首页" identityType="teacher" unread={unread}>
         <main className="h5-home-page">
           <TeacherClasses onOpenClass={() => {}} />
+          <section aria-label="布置运动任务">
+            <h2 className="h5-home-section-title">布置运动任务</h2>
+            <SportTaskForm onCreated={() => {}} />
+          </section>
+          <section aria-label="我布置的运动任务">
+            <h2 className="h5-home-section-title">我布置的运动任务</h2>
+            <SportTasks />
+          </section>
           <p className="h5-home-hint">
             今日课程待学校接入课表后显示；点上方班级进入学生名单。
           </p>
@@ -101,6 +112,14 @@ export function HomePage() {
               }
               onSelect={setSelectedId}
             />
+            {(() => {
+              const selectedChild =
+                children.find((c) => c.studentIndexId === selectedId) ??
+                children[0];
+              return selectedChild ? (
+                <ChildSportsToday child={selectedChild} />
+              ) : null;
+            })()}
             {children.length === 0 ? (
               <Card>
                 <Card.Header>
