@@ -5,6 +5,7 @@ import { ChangePasswordPage } from "../../pages/change-password/ChangePasswordPa
 import { LoginPage } from "../../pages/login/LoginPage";
 import { ModulesPage } from "../../pages/modules/ModulesPage";
 import { NotFoundPage } from "../../pages/not-found/NotFoundPage";
+import { ResetPasswordPage } from "../../pages/reset-password/ResetPasswordPage";
 import { SelectOrgPage } from "../../pages/select-org/SelectOrgPage";
 import { UpgradeBrowserPage } from "../../pages/upgrade-browser/UpgradeBrowserPage";
 import { WorkbenchPage } from "../../pages/workbench/WorkbenchPage";
@@ -16,6 +17,7 @@ export function AppRouter() {
       <Route path="/login" element={<LoginPage />} />
       <Route path="/change-password" element={<ChangePasswordPage />} />
       <Route path="/select-org" element={<SelectOrgPage />} />
+      <Route path="/reset-password" element={<ResetPasswordPage />} />
       <Route path="/portal" element={<Navigate to="/modules" replace />} />
       <Route path="/modules" element={<ModulesPage />} />
       <Route path="/m/:moduleCode/*" element={<WorkbenchPage />} />

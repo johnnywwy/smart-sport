@@ -1,10 +1,13 @@
 import {
   type ChangePasswordRequest,
   changePasswordRequestSchema,
+  emailCodeRequestSchema,
   emptyResultSchema,
   type LoginRequest,
   loginRequestSchema,
   loginResponseSchema,
+  type ResetPasswordRequest,
+  resetPasswordRequestSchema,
 } from "@smart-sport/contracts";
 import { SessionChangedError } from "../api/api-error";
 import { apiClient } from "../api/client";
@@ -60,4 +63,22 @@ export async function logoutAccount() {
   } finally {
     useSession.getState().clearSession();
   }
+}
+
+export async function sendResetPasswordCode(email: string) {
+  await apiClient.request("/api/v1/auth/email-code", emptyResultSchema, {
+    method: "POST",
+    body: emailCodeRequestSchema.parse({ email, purpose: "reset_password" }),
+    auth: false,
+    notify: false,
+  });
+}
+
+export async function resetAccountPassword(input: ResetPasswordRequest) {
+  await apiClient.request("/api/v1/auth/reset-password", emptyResultSchema, {
+    method: "POST",
+    body: resetPasswordRequestSchema.parse(input),
+    auth: false,
+    notify: false,
+  });
 }
