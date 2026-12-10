@@ -19,6 +19,7 @@ export * from "./dict-definitions.js";
 export * from "./dicts.js";
 export * from "./errors.js";
 export * from "./exports.js";
+export * from "./feature-toggles.js";
 export * from "./files.js";
 export * from "./identities.js";
 export * from "./identity-scope-details.js";

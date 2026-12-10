@@ -120,6 +120,7 @@ export const subscriptionErrors = {
   13004: { status: 403, message: "不能审核自己提交的申请" },
   13005: { status: 409, message: "销毁前缺少已确认的全量导出交付" },
   13006: { status: 409, message: "学校库当前状态不允许此操作" },
+  13007: { status: 403, message: "该功能已关闭" },
 } as const;
 
 export const apiErrors = {

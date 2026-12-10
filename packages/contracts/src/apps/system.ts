@@ -17,6 +17,7 @@ export const systemApp = defineApp({
     "preset-role": { name: "内置角色", actions: ["view", "update"] },
     audit: { name: "全平台审计", actions: ["view", "export"] },
     ops: { name: "平台运维", actions: ["view", "update"] },
+    "feature-toggle": { name: "功能开关", actions: ["view", "update"] },
   },
   menus: [
     {
@@ -74,6 +75,14 @@ export const systemApp = defineApp({
       icon: "shield",
       feature: "preset-role",
       sort: 70,
+    },
+    {
+      key: "feature-toggle",
+      name: "功能开关",
+      path: "/feature-toggles",
+      icon: "toggle",
+      feature: "feature-toggle",
+      sort: 95,
     },
     {
       key: "ops",
