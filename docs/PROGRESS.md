@@ -1,5 +1,16 @@
 # 地基 M1 进度记录
 
+## 2026-12-11 · T-091/T-092/T-093 状态收敛
+
+- 复核三类接口的实现与测试：院系专业、行政班、教学班的查询、增改删、导入导出
+  均已真实接入；独立数据源写事务按登记数据源分流到学校库本地事务，同事务写
+  `audit.recorded` outbox，平台消费者幂等写入 `audit_logs`，不伪造跨库原子性。
+- 复验：`classes.test.ts`、`colleges.test.ts`、
+  `classes-colleges-remote.test.ts` 合计 20 项通过；
+  `teaching-classes.test.ts` 与 `teaching-classes-remote.test.ts` 合计 4 项通过。
+- 结论：T-091、T-092、T-093 整体完成并在 TASKS/spec 09 标记；前文“待完成”
+  表述已过期，以本节为准。学生与教师档案独立数据源写入仍按 spec 06 保持拒绝。
+
 ## 2026-12-11 · 功能开关三级作用域（T-191）
 
 - 契约先行 `14c9f56`：全局、学校、组织三级开关行/列表/设置/删除与生效解析，
