@@ -51,6 +51,7 @@ let base: string;
 let companyToken: string;
 let emptyToken: string;
 let teacherToken: string;
+let teacherMobileToken: string;
 let accountToken: string;
 const companyIdentity = v7();
 const pair = generateKeyPairSync("ed25519");
@@ -66,6 +67,7 @@ async function seed(
   type: "company" | "teacher",
   role: string | null,
   identityId = v7(),
+  client: "admin" | "mobile" = "admin",
 ) {
   const userId = v7(),
     orgId = v7(),
@@ -89,8 +91,14 @@ async function seed(
     [identityId, userId, orgId, type],
   );
   await pool.query(
-    "INSERT INTO public.user_sessions (id,user_id,identity_id,refresh_token_hash,client,expires_at) VALUES ($1,$2,$3,$4,'admin',now()+interval '1 day')",
-    [sessionId, userId, identityId, sessionId.replaceAll("-", "").repeat(2)],
+    "INSERT INTO public.user_sessions (id,user_id,identity_id,refresh_token_hash,client,expires_at) VALUES ($1,$2,$3,$4,$5,now()+interval '1 day')",
+    [
+      sessionId,
+      userId,
+      identityId,
+      sessionId.replaceAll("-", "").repeat(2),
+      client,
+    ],
   );
   if (role)
     await pool.query(
@@ -104,6 +112,7 @@ async function seed(
       sessionId,
       identityId,
       tokenVersion: 0,
+      client,
     }),
     account: await signer.signAccount({ userId, sessionId, tokenVersion: 0 }),
   };
@@ -141,6 +150,9 @@ beforeAll(async () => {
   accountToken = company.account;
   emptyToken = (await seed("company", null)).token;
   teacherToken = (await seed("teacher", "teacher-pe")).token;
+  teacherMobileToken = (
+    await seed("teacher", "teacher-pe", undefined, "mobile")
+  ).token;
 }, 120000);
 afterAll(async () => {
   await app?.close();
@@ -450,6 +462,37 @@ describe("新版模块导航", () => {
     }
     for (const query of ["module=unknown", "module=base&app=school"]) {
       expect((await request(`menus/current?${query}`)).status).toBe(400);
+    }
+  });
+  it("移动端菜单只返回 mobile 条目，停用功能后对应标签不显示", async () => {
+    const menusOf = async (token: string) => {
+      const response = await request("menus/current?app=school", token);
+      expect(response.status).toBe(200);
+      return successResponseSchema(currentMenusSchema).parse(
+        await response.json(),
+      ).data;
+    };
+    const all = await menusOf(teacherMobileToken);
+    expect(all.every((item) => item.path.startsWith("/h5/"))).toBe(true);
+    const mobileKeys = all.map((item) => item.key);
+    // 基础标签随登录态可见；teacher-pe 角色没有 teacher 功能 view，故无班级标签。
+    expect(mobileKeys).toContain("m-home");
+    expect(mobileKeys).toContain("m-profile");
+    expect(mobileKeys).toContain("m-messages");
+    expect(mobileKeys).not.toContain("m-teacher-classes");
+    expect(mobileKeys).toContain("m-sports");
+    expect(mobileKeys).toContain("m-scores");
+    expect(mobileKeys).not.toContain("teacher");
+    await pool.query(
+      "UPDATE public.features SET status=0 WHERE app_code='school' AND code='student'",
+    );
+    try {
+      const after = await menusOf(teacherMobileToken);
+      expect(after.map((item) => item.key)).not.toContain("m-sports");
+      expect(after.map((item) => item.key)).not.toContain("m-scores");
+      expect(after.map((item) => item.key)).toContain("m-home");
+    } finally {
+      await syncCatalog(pool);
     }
   });
 });

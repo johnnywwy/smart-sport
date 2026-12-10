@@ -76,6 +76,9 @@ export class NavigationService {
     const collegeVisible =
       context.orgType !== "school" ||
       (await this.repository.isUniversity(context.orgId));
+    // 移动端基础标签（首页、消息、我的）随登录态可见，不依赖业务功能权限；
+    // 运动、成绩、班级等业务标签仍按对应功能 view 权限与功能开关过滤。
+    const mobileBaseKeys = new Set(["m-home", "m-messages", "m-profile"]);
     const visible = rows.filter(
       ({ menu, override }) =>
         !this.isClosed(toggleRows, query.app, menu.featureCode) &&
@@ -86,7 +89,8 @@ export class NavigationService {
         declared?.menus.some(
           (item) => item.key === menu.key && item.feature === menu.featureCode,
         ) &&
-        (permissions.has(`${query.app}:${menu.featureCode}:view`) ||
+        (mobileBaseKeys.has(menu.key) ||
+          permissions.has(`${query.app}:${menu.featureCode}:view`) ||
           (exportOnly &&
             permissions.has(`${query.app}:${menu.featureCode}:export`))),
     );
