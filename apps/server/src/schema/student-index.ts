@@ -10,7 +10,8 @@ import {
   varchar,
 } from "drizzle-orm/pg-core";
 import { commonColumns } from "../database/common-columns.js";
-import { organizations, users } from "./public.js";
+import { organizations } from "./organizations.js";
+import { users } from "./users.js";
 
 export type StudentIndexStatus = "studying" | "transferred_out" | "graduated";
 

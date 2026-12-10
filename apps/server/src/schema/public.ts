@@ -19,57 +19,19 @@ import {
 import { v7 } from "uuid";
 import { commonColumns } from "../database/common-columns.js";
 import { createOnboardingTable } from "./onboarding.js";
+import { organizations } from "./organizations.js";
 import { createSubscriptionTables } from "./subscriptions.js";
 import { tasks as onboardingTasks } from "./tasks.js";
+import { users } from "./users.js";
 
 export { academicYears, semesters } from "./academic.js";
 export { dictItems, dictTypes } from "./dicts.js";
 export { emailMessages, notifications } from "./notifications.js";
 export { numberIssues, numberRules } from "./numbers.js";
+export { organizations } from "./organizations.js";
+export { regions } from "./regions.js";
 export { schoolRollovers } from "./rollovers.js";
-
-export const users = pgTable(
-  "users",
-  {
-    ...commonColumns(),
-    username: varchar("username", { length: 64 }).notNull(),
-    phone: text("phone"),
-    phoneHash: varchar("phone_hash", { length: 64 }),
-    email: varchar("email", { length: 128 }),
-    realName: varchar("real_name", { length: 64 }).notNull(),
-    passwordHash: varchar("password_hash", { length: 255 }).notNull(),
-    mustChangePassword: boolean("must_change_password").notNull().default(true),
-    passwordChangedAt: timestamp("password_changed_at", { withTimezone: true }),
-    status: smallint("status").notNull().default(1),
-    failedAttempts: integer("failed_attempts").notNull().default(0),
-    lockedUntil: timestamp("locked_until", { withTimezone: true }),
-    lastIdentityId: uuid("last_identity_id"),
-    tokenVersion: integer("token_version").notNull().default(0),
-  },
-  (table) => [
-    uniqueIndex("users_username_active_unique")
-      .on(table.username)
-      .where(sql`${table.deletedAt} IS NULL`),
-    uniqueIndex("users_phone_hash_active_unique")
-      .on(table.phoneHash)
-      .where(sql`${table.deletedAt} IS NULL`),
-    uniqueIndex("users_email_active_unique")
-      .on(table.email)
-      .where(sql`${table.deletedAt} IS NULL`),
-    check(
-      "users_phone_pair_check",
-      sql`(${table.phone} IS NULL) = (${table.phoneHash} IS NULL)`,
-    ),
-    check(
-      "users_phone_hash_format_check",
-      sql`${table.phoneHash} ~ '^[0-9a-f]{64}$'`,
-    ),
-    check("users_status_check", sql`${table.status} IN (0, 1)`),
-    check("users_failed_attempts_check", sql`${table.failedAttempts} >= 0`),
-    check("users_token_version_check", sql`${table.tokenVersion} >= 0`),
-    check("users_version_check", sql`${table.version} >= 0`),
-  ],
-);
+export { users } from "./users.js";
 
 export const userSessions = pgTable(
   "user_sessions",
@@ -213,49 +175,6 @@ export const passwordHistory = pgTable(
     index("password_history_user_index").on(
       table.userId,
       table.createdAt.desc(),
-    ),
-  ],
-);
-
-export const regions = pgTable(
-  "regions",
-  {
-    code: varchar("code", { length: 6 }).primaryKey(),
-    name: varchar("name", { length: 64 }).notNull(),
-    level: smallint("level").notNull(),
-    parentCode: varchar("parent_code", { length: 6 }),
-    path: varchar("path", { length: 20 }).notNull().unique(),
-    status: smallint("status").notNull().default(1),
-  },
-  (table) => [
-    check("regions_code_check", sql`${table.code} ~ '^[0-9]{6}$'`),
-    check("regions_level_check", sql`${table.level} IN (1,2,3)`),
-    check("regions_status_check", sql`${table.status} IN (0,1)`),
-  ],
-);
-
-export const organizations = pgTable(
-  "orgs",
-  {
-    ...commonColumns(),
-    type: varchar("type", { length: 16 }).notNull(),
-    name: varchar("name", { length: 128 }).notNull(),
-    code: varchar("code", { length: 40 }).notNull().unique(),
-    regionCode: varchar("region_code", { length: 6 }).references(
-      () => regions.code,
-    ),
-    status: smallint("status").notNull().default(1),
-  },
-  (table) => [
-    check(
-      "orgs_type_check",
-      sql`${table.type} IN ('company','bureau','agent','school')`,
-    ),
-    check("orgs_name_check", sql`length(btrim(${table.name})) >= 2`),
-    check("orgs_status_check", sql`${table.status} IN (0,1)`),
-    check(
-      "orgs_region_rule_check",
-      sql`(${table.type} = 'company' AND ${table.regionCode} IS NULL) OR (${table.type} IN ('bureau','school') AND ${table.regionCode} IS NOT NULL) OR ${table.type} = 'agent'`,
     ),
   ],
 );
@@ -621,7 +540,10 @@ export const tenantRegistryRevision = pgTable(
   ],
 );
 
+export { bindCodes } from "./bind-codes.js";
+export { guardianLinks } from "./guardian-links.js";
 export { outboxConsumptions, outboxEvents } from "./outbox.js";
+export { studentLogins } from "./student-logins.js";
 
 export const {
   schoolSubscriptions,

@@ -8,6 +8,7 @@ import { AuditOutboxWorker } from "./audit-outbox-worker.js";
 import { EmailDeliveryWorker } from "./email-delivery-worker.js";
 import { FieldEncryptionWorker } from "./field-encryption-worker.js";
 import { FoundationJobsWorker } from "./foundation-jobs-worker.js";
+import { MobileLoginSyncWorker } from "./mobile-login-sync-worker.js";
 import { OutboxPublisherWorker } from "./outbox-publisher-worker.js";
 import { PromotionTimeoutWorker } from "./promotion-timeout-worker.js";
 import { QueueWorker, WORKER_CONFIG } from "./queue-worker.js";
@@ -56,6 +57,10 @@ const database = loadDatabaseConfig();
       useFactory: () => new AuditOutboxWorker(config, database),
     },
     {
+      provide: MobileLoginSyncWorker,
+      useFactory: () => new MobileLoginSyncWorker(config, database),
+    },
+    {
       provide: EmailDeliveryWorker,
       useFactory: () => new EmailDeliveryWorker(config, database),
     },
@@ -92,6 +97,7 @@ try {
   await app.get(RolloverWorker).start();
   await app.get(EmailDeliveryWorker).start();
   await app.get(AuditOutboxWorker).start();
+  await app.get(MobileLoginSyncWorker).start();
   await app.get(SubscriptionStatusWorker).start();
   await app.get(TransferTimeoutWorker).start();
   await app.get(PromotionTimeoutWorker).start();

@@ -7,7 +7,11 @@ export {
   outboxTopicSchema,
 } from "@smart-sport/contracts";
 export { DataSourceRegistry } from "./database/registry.js";
-export { TenantMigrator, TenantRepository } from "./infra/tenant/index.js";
+export {
+  TenantMigrator,
+  TenantRepository,
+  TenantService,
+} from "./infra/tenant/index.js";
 export { ProvisionRepository } from "./infra/tenant/provision.repository.js";
 export {
   provisionJobSchema,
@@ -28,6 +32,13 @@ export {
   outboxQueue,
 } from "./modules/foundation/outbox/index.js";
 export { createRetentionService } from "./modules/foundation/retention/index.js";
+export {
+  BindCodesRepository,
+  GuardianLinksRepository,
+  MobileLoginRepository,
+  MobileLoginSyncConsumer,
+  syncStudentLoginInTransaction,
+} from "./modules/platform/mobile/index.js";
 export { createOnboardingExecution } from "./modules/platform/onboarding/index.js";
 export { createSubscriptionLifecycle } from "./modules/platform/subscription/index.js";
 export { createAgentGrantExpiryService } from "./modules/school/agent-grant-expiry/index.js";
