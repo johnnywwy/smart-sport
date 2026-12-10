@@ -110,3 +110,18 @@ GET详情及列表展示真实当前任务进度：排队0、执行10、成功10
   随其业务任务接入，本命令不伪造数据。
 - 验收：一次性空 PostgreSQL 容器按同一顺序跑两遍，断言公司/超管/当前学年各一份、
   预置部门 4 个、区划非空（`system-init.test.ts`）。
+
+## 7. 演示种子实施约定（T-141，2026-12-11）
+
+- 命令：`pnpm --filter @smart-sport/server cli:seed-demo`，仅开发/测试环境
+  （`NODE_ENV=production` 直接拒绝）；本体 `runDemoSeed` 供测试直调。
+- 内容：教育局三级（省/市/区，编码 `DEMO_BUREAU_*`，区划取北京市东城区链）、
+  代理商（`DEMO_AGENT`，含运营部）、小学/九年一贯制/大学三校（`DEMO_SCHOOL_*`，
+  学校档案、学校库、体育组、班级样本；大学额外含演示体育学院与运动训练专业，
+  班级满足学院专业约束）、各校演示学生（学籍与公共索引）、教师档案样本。
+- 账号（密码统一 `123456`、`must_change_password=false`）：
+  `bureau.admin`（区局 bureau-admin）、`agent.admin`（agent-admin）、
+  `school.admin`（小学 school-admin）、`teacher.demo`（小学 teacher-pe，含教师档案）、
+  `multi.demo`（区局 bureau-officer + 小学 teacher-pe 双身份）。
+- 幂等：组织按编码、账号按用户名、班级/学生/档案按自然键跳过；重复执行无重复行。
+- 验收：一次性空库按 init 同一顺序初始化后连跑种子两遍无重复（`demo-seed.test.ts`）。
