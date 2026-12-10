@@ -23,7 +23,7 @@ import {
 } from "./members.repository.js";
 
 const targetScopeTypes = (identityType: string, types: ScopeType[]) =>
-  ["company", "bureau", "school", "teacher"].includes(identityType)
+  ["company", "bureau", "school", "teacher", "agent"].includes(identityType)
     ? types
     : [];
 
@@ -114,7 +114,7 @@ export class IdentityScopesService {
       )
         throw new ApiException(11102);
       if (
-        !["company", "bureau", "school", "teacher"].includes(
+        !["company", "bureau", "school", "teacher", "agent"].includes(
           target.identity.type,
         )
       )
@@ -229,9 +229,10 @@ export class IdentityScopesService {
       return;
     }
     if (
-      !["company", "bureau"].includes(identityType) ||
+      !["company", "bureau", "agent"].includes(identityType) ||
       identityType !== organization.type ||
-      scopes.some((s) => s.type !== "school" && s.type !== "region")
+      scopes.some((s) => s.type !== "school" && s.type !== "region") ||
+      (identityType === "agent" && scopes.some((s) => s.type !== "school"))
     )
       throw new ApiException(12004);
     let boundary: string | undefined;
@@ -251,6 +252,18 @@ export class IdentityScopesService {
       tx,
       scopes.filter((s) => s.type === "school").map((s) => s.value),
     );
+    // 代理只能选择有效授权学校：与候选同一口径复核可用性
+    if (identityType === "agent") {
+      const details = await this.candidates.describe(
+        tx,
+        organization.id,
+        scopes,
+        true,
+      );
+      if (details.scopes.some((s) => !s.available))
+        throw new ApiException(90004);
+      return;
+    }
     if (
       regions.length + schools.length !== scopes.length ||
       [...regions, ...schools].some(

@@ -21,6 +21,7 @@ import {
 } from "@smart-sport/contracts";
 import { withinRoleCeiling } from "@smart-sport/domain";
 import { ApiException, invalidRequest } from "../../../api-response.js";
+import { SchoolDataScopeService } from "../../school/data-scope/index.js";
 import {
   type IdentityContext,
   IdentityContextService,
@@ -42,6 +43,8 @@ export class ScopeQueryService {
     private readonly contexts: IdentityContextService,
     @Inject(MembersService) private readonly members: MembersService,
     @Inject(RolesService) private readonly roles: RolesService,
+    @Inject(SchoolDataScopeService)
+    private readonly schoolScopes: SchoolDataScopeService,
   ) {}
   /** 列表按所需动作过滤，行操作继续使用各自的独立范围。 */
   schools(actor: IdentityContext, query: ScopeSchoolsQuery) {
@@ -114,10 +117,36 @@ export class ScopeQueryService {
       }));
       const normalized = extraScopesSchema.safeParse(selections);
       if (!normalized.success) throw invalidRequest(normalized.error.issues);
-      await this.validateSelection(org, normalized.data);
-      const supported = org.type === "company" || org.type === "bureau";
+      await this.validateSelection(org, orgId, normalized.data);
+      const supported =
+        org.type === "company" || org.type === "bureau" || org.type === "agent";
       if (input.mode === "selection") {
-        const schoolCount = await this.scopes.countSelection(orgId, selections);
+        if (org.type === "school") {
+          const classCount = await this.schoolScopes.previewClassCount(
+            fresh.identityId,
+            orgId,
+            normalized.data,
+          );
+          return scopePreviewSchema.parse({
+            schoolCount: classCount,
+            supported: true,
+            dataScope: null,
+            warnings: [],
+            steps: [
+              {
+                kind: "selection",
+                name: "所选年级与学院命中的行政班",
+                schoolCount: classCount,
+              },
+            ],
+          });
+        }
+        const schoolCount =
+          org.type === "agent"
+            ? (await this.repository.agentSchoolIds(orgId)).filter((id) =>
+                selections.some((s) => s.value.toLowerCase() === id),
+              ).length
+            : await this.scopes.countSelection(orgId, selections);
         return scopePreviewSchema.parse({
           schoolCount,
           supported,
@@ -166,17 +195,32 @@ export class ScopeQueryService {
   }
   private async validateSelection(
     org: NonNullable<Awaited<ReturnType<ScopeRepository["organization"]>>>,
+    orgId: string,
     selections: ExtraScope[],
   ) {
     if (!selections.length) return;
+    if (org.type === "school") {
+      if (selections.some((s) => s.type !== "grade" && s.type !== "college"))
+        throw new ApiException(12004);
+      return;
+    }
     if (
-      !["company", "bureau"].includes(org.type) ||
-      selections.some((s) => s.type !== "school" && s.type !== "region")
+      !["company", "bureau", "agent"].includes(org.type) ||
+      selections.some((s) => s.type !== "school" && s.type !== "region") ||
+      (org.type === "agent" && selections.some((s) => s.type !== "school"))
     )
       throw new ApiException(12004);
     if (org.type === "bureau" && (!org.regionPath || org.regionStatus !== 1))
       throw new ApiException(90004);
     const rows = await this.repository.validSelection(selections);
+    if (org.type === "agent") {
+      const granted = await this.repository.agentSchoolIds(orgId);
+      if (
+        !granted ||
+        selections.some((s) => !granted.includes(s.value.toLowerCase()))
+      )
+        throw new ApiException(90004);
+    }
     if (
       rows.length !== selections.length ||
       rows.some(

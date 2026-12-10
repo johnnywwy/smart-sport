@@ -22,7 +22,7 @@ import {
   IdentityContextService,
 } from "../../platform/identity-context/index.js";
 import { ScopeService } from "../../platform/scope/index.js";
-import { SubscriptionStateService } from "../../platform/subscription/index.js";
+import { SubscriptionStateService } from "../../platform/subscription/subscription-state.service.js";
 import { AgentGrantsRepository } from "../agent-grants/index.js";
 import { SchoolDataScopeRepository } from "./school-data-scope.repository.js";
 
@@ -41,6 +41,47 @@ export class SchoolDataScopeService {
     @Inject(AgentGrantsRepository)
     private readonly grants: AgentGrantsRepository,
   ) {}
+
+  /**
+   * 校内草稿预览：把所选年级/学院按完整行范围数命中行政班。
+   * 年级以当前学年起始年换算（与班级列表同一口径）；无当前学年返回 0。
+   */
+  async previewClassCount(
+    identityId: string,
+    schoolId: string,
+    rows: { type: string; value: string }[],
+  ): Promise<number> {
+    if (!idSchema.safeParse(schoolId).success) throw new ApiException(90004);
+    schoolId = schoolId.toLowerCase();
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const { context: actor, revision } =
+        await this.contexts.loadSnapshot(identityId);
+      if (!actor.permissions.has("org:member:view"))
+        throw new ApiException(11101);
+      const own =
+        actor.orgType === "school" &&
+        ["school", "teacher"].includes(actor.identityType) &&
+        actor.orgId === schoolId;
+      if (!own) throw new ApiException(90004);
+      const school = await this.tenants.forSchool(schoolId);
+      const profile = await this.repository.profile(schoolId);
+      const year = await this.repository.currentYear();
+      if (!profile || !year) return 0;
+      const stageYears = schoolStageYearsSchema.parse(profile.stageYears);
+      const selection = await this.expand(school, stageYears, rows);
+      const count = await this.repository.countClasses(school, {
+        schoolId,
+        academicYearId: year.id,
+        semesterId: year.id,
+        academicStartYear: Number(shanghaiDate(year.startDate).slice(0, 4)),
+        stageYears,
+        selection,
+        teachingClassIds: [],
+      });
+      if (await this.contexts.isCurrent(revision)) return count;
+    }
+    throw new ServiceUnavailableException("数据范围正在变更，请重试");
+  }
 
   /** 详情或写操作的目标存在性检查；写入仍须在权限事务中重算并应用同一过滤条件。 */
   async requireRow(

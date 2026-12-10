@@ -15,7 +15,11 @@ import {
 } from "./scope-options.repository.js";
 
 const types = (type: string): ScopeType[] =>
-  type === "company" || type === "bureau" ? ["school", "region"] : [];
+  type === "company" || type === "bureau"
+    ? ["school", "region"]
+    : type === "agent"
+      ? ["school"]
+      : [];
 @Injectable()
 export class ScopeCandidatesService {
   constructor(
@@ -40,6 +44,7 @@ export class ScopeCandidatesService {
     }
     const input = {
       boundary,
+      agentId: org.type === "agent" ? orgId : undefined,
       keyword: query.keyword,
       page: query.page,
       pageSize: query.pageSize,
@@ -122,6 +127,7 @@ export class ScopeCandidatesService {
       db,
       {
         boundary: config.boundary,
+        agentId: config.org.type === "agent" ? orgId : undefined,
         ids: values.filter((s) => s.type === "school").map((s) => s.value),
       },
       lock,

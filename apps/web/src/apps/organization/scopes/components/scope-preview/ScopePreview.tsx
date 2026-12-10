@@ -41,9 +41,13 @@ export function ScopePreview({
           )}
         </>
       ) : data?.supported ? (
-        <strong>当前选择覆盖 {data.schoolCount} 所启用学校（已去重）</strong>
+        data.steps.some((s) => s.name.includes("行政班")) ? (
+          <strong>当前选择命中 {data.schoolCount} 个行政班</strong>
+        ) : (
+          <strong>当前选择覆盖 {data.schoolCount} 所启用学校（已去重）</strong>
+        )
       ) : (
-        <span>当前组织的学校范围预览暂未开放。</span>
+        <span>当前组织的范围预览暂未开放。</span>
       )}
       <small>
         这是本次选择的范围数量，成员实际可见还取决于角色、部门与组织边界。

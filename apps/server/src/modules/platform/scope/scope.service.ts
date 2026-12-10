@@ -46,7 +46,18 @@ export class ScopeService {
     db?: ScopeReadDatabase,
   ) {
     const org = await this.repository.organization(orgId, db);
-    if (!org || (org.type !== "company" && org.type !== "bureau")) return 0;
+    if (!org) return 0;
+    if (org.type === "agent") {
+      const granted = new Set(
+        (await this.repository.agentSchools(orgId)).map((row) =>
+          row.id.toLowerCase(),
+        ),
+      );
+      return selections.filter(
+        (sel) => sel.type === "school" && granted.has(sel.value.toLowerCase()),
+      ).length;
+    }
+    if (org.type !== "company" && org.type !== "bureau") return 0;
     if (org.type === "bureau" && (!org.regionPath || org.regionStatus !== 1))
       return 0;
     return (

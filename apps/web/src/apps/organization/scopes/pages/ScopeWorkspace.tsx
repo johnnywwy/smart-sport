@@ -93,7 +93,7 @@ export function ScopeWorkspace({
         details &&
         (details.allowedTypes.includes("grade") ? (
           <p className="scope-workspace-hint">
-            校内班级与学生的实际可见数量、计算过程页面尚未接入。
+            校内范围编辑时可预览命中行政班数量；成员实际可见过程仍在实际可见页查看。
           </p>
         ) : (
           <VisibleScopeWorkspace

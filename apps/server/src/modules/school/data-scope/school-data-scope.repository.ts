@@ -1,5 +1,5 @@
 import { Inject, Injectable } from "@nestjs/common";
-import { and, eq, inArray, isNull, like, or, sql } from "drizzle-orm";
+import { and, count, eq, inArray, isNull, like, or, sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { DRIZZLE } from "../../../database/registry.js";
 import type { SchoolDatabase } from "../../../infra/tenant/index.js";
@@ -49,6 +49,31 @@ export class SchoolDataScopeRepository {
           .limit(1)
       ).length > 0
     );
+  }
+  /** 当前学年（平台日历 is_current）：校内草稿预览的年级换算基准年。 */
+  async currentYear() {
+    return (
+      await this.db
+        .select({ id: academicYears.id, startDate: academicYears.startDate })
+        .from(academicYears)
+        .where(
+          and(
+            eq(academicYears.isCurrent, true),
+            isNull(academicYears.deletedAt),
+          ),
+        )
+        .limit(1)
+    )[0];
+  }
+  /** 按完整行范围过滤条件数命中行政班（与列表同一口径）。 */
+  async countClasses(school: SchoolDatabase, scope: SchoolRowScope) {
+    const row = (
+      await school.db
+        .select({ value: count() })
+        .from(school.t.classes)
+        .where(classScopeFilter(school, scope))
+    )[0];
+    return row?.value ?? 0;
   }
   async calendar(academicYearId: string, semesterId: string) {
     return (

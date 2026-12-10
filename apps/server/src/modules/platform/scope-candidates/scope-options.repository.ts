@@ -1,8 +1,20 @@
 import { Injectable } from "@nestjs/common";
-import { and, count, eq, ilike, inArray, isNull, like, or } from "drizzle-orm";
+import {
+  and,
+  count,
+  eq,
+  exists,
+  ilike,
+  inArray,
+  isNull,
+  like,
+  or,
+  sql,
+} from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import type { SchoolDatabase } from "../../../infra/tenant/index.js";
 import {
+  agentSchoolGrants,
   organizations,
   regions,
   schoolProfiles,
@@ -11,6 +23,7 @@ export type CandidateDatabase = Pick<NodePgDatabase, "select">;
 
 type Selection = {
   ids?: string[];
+  agentId?: string | undefined;
   keyword?: string | undefined;
   boundary?: string | undefined;
   parent?: string | undefined;
@@ -135,6 +148,23 @@ export class ScopeOptionsRepository {
       isNull(organizations.deletedAt),
       eq(regions.status, 1),
       boundaryFilter(input.boundary),
+      input.agentId
+        ? exists(
+            tx
+              .select({ id: agentSchoolGrants.id })
+              .from(agentSchoolGrants)
+              .where(
+                and(
+                  eq(agentSchoolGrants.agentId, input.agentId),
+                  eq(agentSchoolGrants.schoolId, organizations.id),
+                  isNull(agentSchoolGrants.revokedAt),
+                  isNull(agentSchoolGrants.deletedAt),
+                  sql`${agentSchoolGrants.validFrom} <= now()`,
+                  sql`${agentSchoolGrants.validTo} > now()`,
+                ),
+              ),
+          )
+        : undefined,
       input.ids ? inArray(organizations.id, input.ids) : undefined,
       input.keyword
         ? ilike(organizations.name, pattern(input.keyword))

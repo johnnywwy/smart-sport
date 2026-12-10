@@ -18,6 +18,7 @@ import {
 import {
   SchoolAppsController,
   SubscriptionLifecycleService,
+  SubscriptionRepository,
   SubscriptionRequestsRepository,
   SubscriptionRequestsService,
   SubscriptionsController,

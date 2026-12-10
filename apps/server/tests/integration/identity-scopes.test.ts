@@ -292,6 +292,7 @@ it("当前未开放的类型拒绝非空范围，但允许安全清空；公司�
     ["agent", "agent-admin"],
   ] as const) {
     const target = await f.seed(type, role);
+    // 代理自 T-160 起可选择授权学校；把自己组织 id 当学校提交必是未授权学校 → 404。
     await denied(
       await set(
         target.identityId,
@@ -299,8 +300,7 @@ it("当前未开放的类型拒绝非空范围，但允许安全清空；公司�
         [{ type: "school", value: target.orgId }],
         target.token,
       ),
-      422,
-      12004,
+      ...(type === "agent" ? [404, 90004] : [422, 12004]),
     );
     expect(
       await data(await set(target.identityId, 0, [], target.token)),

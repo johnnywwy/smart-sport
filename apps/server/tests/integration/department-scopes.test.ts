@@ -407,8 +407,12 @@ it("未开放组织和类型拒绝非空范围，但仍能安全清空原配置"
   ] as const) {
     const actor = await f.seed(type, role);
     const dept = await f.department(actor.orgId);
+    // 代理自 T-160 补齐后可选授权学校（allowedTypes=["school"]），无授权时候选为空、
+    // schoolCount 仍为 0；学校组织在该入口仍无可选类型。
     expect(await departmentData(await get(dept.id, actor.token))).toMatchObject(
-      { allowedTypes: [], scopes: [], schoolCount: 0 },
+      type === "agent"
+        ? { allowedTypes: ["school"], scopes: [], schoolCount: 0 }
+        : { allowedTypes: [], scopes: [], schoolCount: 0 },
     );
     await denied(
       await set(
@@ -417,19 +421,28 @@ it("未开放组织和类型拒绝非空范围，但仍能安全清空原配置"
         [{ type: "school", value: actor.orgId }],
         actor.token,
       ),
-      422,
-      12004,
+      ...(type === "agent" ? [404, 90004] : [422, 12004]),
     );
-    await denied(
-      await f.request(
+    if (type === "agent") {
+      const opts = await f.request(
         "/scope-options?type=school",
         "GET",
         undefined,
         actor.token,
-      ),
-      422,
-      12004,
-    );
+      );
+      expect(opts.status).toBe(200);
+    } else {
+      await denied(
+        await f.request(
+          "/scope-options?type=school",
+          "GET",
+          undefined,
+          actor.token,
+        ),
+        422,
+        12004,
+      );
+    }
     expect(
       await departmentData(await set(dept.id, 0, [], actor.token)),
     ).toMatchObject({ version: 1, scopes: [] });
