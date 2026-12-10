@@ -1,0 +1,33 @@
+.counterpart-picker {
+  display: grid;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.counterpart-picker-current {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  font-size: 0.875rem;
+}
+
+.counterpart-picker-list {
+  display: grid;
+  gap: 0.25rem;
+  max-height: 11rem;
+  overflow-y: auto;
+  padding-right: 0.125rem;
+}
+
+.counterpart-picker-option {
+  justify-content: space-between;
+  width: 100%;
+}
+
+.counterpart-picker-pagination {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.8125rem;
+}

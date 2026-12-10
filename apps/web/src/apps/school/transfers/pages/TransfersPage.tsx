@@ -2,6 +2,8 @@ import { Button, Spinner } from "@heroui/react";
 import { useQuery } from "@tanstack/react-query";
 import { type ReactNode, useState } from "react";
 import { useAcademicSelection } from "../../../../shared/hooks/use-academic-selection";
+import { PromotionDecisionDialog } from "../components/promotion-decision/PromotionDecisionDialog";
+import { PromotionList } from "../components/promotion-list/PromotionList";
 import { TransferDecisionDialog } from "../components/transfer-decision/TransferDecisionDialog";
 import { TransferFlow } from "../components/transfer-flow/TransferFlow";
 import { TransferList } from "../components/transfer-list/TransferList";
@@ -10,9 +12,12 @@ import {
   type TransferScope,
   transferDocumentTypesOptions,
 } from "../hooks/transfers-requests";
+import { usePromotionMutations } from "../hooks/use-promotion-mutations";
+import { usePromotions } from "../hooks/use-promotions";
 import { useTransferFlow } from "../hooks/use-transfer-flow";
 import { useTransferMutations } from "../hooks/use-transfer-mutations";
 import { useTransferClassOptions, useTransfers } from "../hooks/use-transfers";
+import type { PromotionTarget } from "../promotion-state";
 import type { TransferTarget } from "../transfers-state";
 import "./TransfersPage.css";
 
@@ -76,18 +81,29 @@ function TransferWorkspace({
   schoolPicker?: ReactNode;
 }) {
   const [query, setQuery] = useState(initialTransferQuery);
+  const [promotionQuery, setPromotionQuery] = useState(initialTransferQuery);
   const [target, setTarget] = useState<TransferTarget | null>(null);
+  const [promotionTarget, setPromotionTarget] =
+    useState<PromotionTarget | null>(null);
   const [flowing, setFlowing] = useState(false);
   const data = useTransfers(scope, query);
+  const promotionData = usePromotions(scope, promotionQuery);
   const classOptions = useTransferClassOptions(scope);
   const documentTypes = useQuery(transferDocumentTypesOptions(scope));
   const mutations = useTransferMutations(scope);
+  const promotionMutations = usePromotionMutations(scope);
   const flow = useTransferFlow(scope);
   const page = data.list.data ?? {
     items: [],
     total: 0,
     page: query.page,
     pageSize: query.pageSize,
+  };
+  const promotionPage = promotionData.list.data ?? {
+    items: [],
+    total: 0,
+    page: promotionQuery.page,
+    pageSize: promotionQuery.pageSize,
   };
 
   if (flowing) {
@@ -130,6 +146,18 @@ function TransferWorkspace({
         }}
         onOpen={setTarget}
       />
+      <PromotionList
+        scopeKey={JSON.stringify([scope, "promotions"])}
+        data={promotionPage}
+        query={promotionQuery}
+        onQueryChange={setPromotionQuery}
+        status={{
+          loading: promotionData.list.isPending,
+          error: promotionData.list.isError,
+          onRetry: () => void promotionData.list.refetch(),
+        }}
+        onOpen={setPromotionTarget}
+      />
       {target && (
         <TransferDecisionDialog
           scope={scope}
@@ -137,6 +165,20 @@ function TransferWorkspace({
           target={target}
           mutations={mutations}
           onClose={() => setTarget(null)}
+        />
+      )}
+      {promotionTarget && (
+        <PromotionDecisionDialog
+          scope={scope}
+          scopeKey={JSON.stringify([
+            scope,
+            promotionTarget.mode,
+            promotionTarget.row.id,
+          ])}
+          target={promotionTarget}
+          classOptions={classOptions.data ?? []}
+          mutations={promotionMutations}
+          onClose={() => setPromotionTarget(null)}
         />
       )}
     </section>

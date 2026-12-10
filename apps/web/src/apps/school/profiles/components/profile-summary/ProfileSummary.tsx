@@ -23,6 +23,7 @@ export function ProfileSummary({
       [profile.contactName, profile.contactPhone].filter(Boolean).join(" · ") ||
         "未填写",
     ],
+    ["对口学校", profile.counterpartSchoolName ?? "未设置"],
     ["学校地址", profile.address ?? "未填写"],
   ];
   return (

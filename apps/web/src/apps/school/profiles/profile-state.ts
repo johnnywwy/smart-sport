@@ -20,6 +20,7 @@ export function profileValues(profile: SchoolProfile): UpdateSchoolProfile {
     nature: profile.nature,
     address: profile.address,
     contactName: profile.contactName,
+    counterpartSchoolId: profile.counterpartSchoolId,
     // 明确覆盖表单默认空字符串；省略号码才表示保留原密文。
     contactPhone: undefined,
   };
@@ -35,6 +36,11 @@ export const profileFormSchema = {
       ...values,
       address: values.address === "" ? null : values.address,
       contactName: values.contactName === "" ? null : values.contactName,
+      counterpartSchoolId:
+        values.counterpartSchoolId === "" ||
+        values.counterpartSchoolId === undefined
+          ? null
+          : values.counterpartSchoolId,
     });
     if (result.success) return result;
     return {

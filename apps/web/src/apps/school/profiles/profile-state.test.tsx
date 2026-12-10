@@ -28,6 +28,8 @@ const schoolProfileExample = schoolProfileSchema.parse({
   nature: "公办",
   address: "示例路1号",
   contactName: "联系人",
+  counterpartSchoolId: null,
+  counterpartSchoolName: null,
   contactPhone: "138****5678",
   version: 0,
   allowedActions: ["update"],

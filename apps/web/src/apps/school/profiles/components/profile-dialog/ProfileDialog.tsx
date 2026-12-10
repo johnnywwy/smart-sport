@@ -9,6 +9,7 @@ import type {
 } from "../../../../../shared/components/schema-form/types";
 import { profileFormSchema, profileValues } from "../../profile-state";
 import { ContactPhoneEditor } from "../contact-phone-editor/ContactPhoneEditor";
+import { CounterpartSchoolPicker } from "../counterpart-school-picker/CounterpartSchoolPicker";
 import { ProfileStages } from "../profile-stages/ProfileStages";
 import "./ProfileDialog.css";
 
@@ -77,6 +78,28 @@ export function ProfileDialog({
           type: "custom",
           render: (state) => (
             <ContactPhoneEditor {...state} maskedPhone={profile.contactPhone} />
+          ),
+        },
+        {
+          name: "counterpartSchoolId",
+          label: "对口学校",
+          required: false,
+          type: "custom",
+          fullWidth: true,
+          render: (state) => (
+            <CounterpartSchoolPicker
+              identityId={identityId}
+              schoolId={profile.schoolId}
+              value={typeof state.value === "string" ? state.value : null}
+              valueName={
+                typeof state.value === "string" &&
+                state.value === profile.counterpartSchoolId
+                  ? (profile.counterpartSchoolName ?? undefined)
+                  : undefined
+              }
+              disabled={state.disabled}
+              onChange={(nextId) => state.onChange(nextId)}
+            />
           ),
         },
         {

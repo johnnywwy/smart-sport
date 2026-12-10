@@ -29,24 +29,14 @@ export function RolloverGraduation({
         onChange={(next) => onChange(next as RolloverGraduationValue)}
       >
         {rolloverGraduationOptions.map((option) => {
-          const disabled = option.value === "transfer";
           return (
-            <Radio
-              key={option.value}
-              value={option.value}
-              isDisabled={disabled}
-            >
+            <Radio key={option.value} value={option.value}>
               <Radio.Content>
                 <Radio.Control>
                   <Radio.Indicator />
                 </Radio.Control>
                 <Label>
-                  <span className="rollover-choice-title">
-                    {option.label}
-                    {disabled && (
-                      <span className="rollover-choice-tag">暂未开放</span>
-                    )}
-                  </span>
+                  <span className="rollover-choice-title">{option.label}</span>
                   <span className="rollover-choice-description">
                     {option.description}
                   </span>
@@ -58,7 +48,7 @@ export function RolloverGraduation({
       </RadioGroup>
       <p className="rollover-graduation-note">
         本校是小学，只有最高年级办毕业。九年一贯制或完全中学，本校内部的小升初、初升高按升年级处理，不算毕业。
-        “毕业并送到对口学校”尚未开放，先按只办毕业处理。
+        选择“毕业并送到对口学校”时，毕业生会生成待确认的升学转入，请先到学校档案里维护对口学校。
       </p>
     </div>
   );
