@@ -79,3 +79,4 @@ export type UpdateDepartment = z.infer<typeof updateDepartmentSchema>;
 export type DeleteDepartment = z.infer<typeof deleteDepartmentSchema>;
 export type RestoreDepartment = z.infer<typeof restoreDepartmentSchema>;
 export type DepartmentTree = z.infer<typeof departmentTreeSchema>;
+export type DeletedDepartment = z.infer<typeof deletedDepartmentSchema>;

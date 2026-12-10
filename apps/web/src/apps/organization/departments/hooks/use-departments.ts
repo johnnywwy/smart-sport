@@ -3,9 +3,12 @@ import {
   createDepartmentSchema,
   type Department,
   deleteDepartmentSchema,
+  deletedDepartmentListSchema,
   departmentSchema,
   departmentTreeSchema,
   emptyResultSchema,
+  type RestoreDepartment,
+  restoreDepartmentSchema,
   type UpdateDepartment,
   updateDepartmentSchema,
 } from "@smart-sport/contracts";
@@ -26,6 +29,17 @@ export const departmentTreeOptions = (identityId: string) =>
       apiClient.request("/api/v1/departments/tree", departmentTreeSchema, {
         signal,
       }),
+  });
+export const deletedDepartmentsOptions = (identityId: string) =>
+  queryOptions({
+    queryKey: [identityId, "departments-deleted"],
+    refetchOnWindowFocus: false,
+    queryFn: ({ signal }) =>
+      apiClient.request(
+        "/api/v1/departments/deleted",
+        deletedDepartmentListSchema,
+        { signal },
+      ),
   });
 export function useDepartments(identityId: string) {
   const options = departmentTreeOptions(identityId);
@@ -57,6 +71,7 @@ export function useDepartments(identityId: string) {
       await Promise.all(
         [
           "departments",
+          "departments-deleted",
           "scope-details",
           "scope-visible",
           "scope-preview",
@@ -134,6 +149,21 @@ export function useDepartments(identityId: string) {
             },
           ),
         "部门已删除。",
+      ),
+    restore: (id: string, input: RestoreDepartment) =>
+      write(
+        (signal) =>
+          apiClient.request(
+            `/api/v1/departments/${id}/restore`,
+            departmentSchema,
+            {
+              method: "POST",
+              body: restoreDepartmentSchema.parse(input),
+              idempotencyKey: crypto.randomUUID(),
+              signal,
+            },
+          ),
+        "部门已恢复。",
       ),
     reload: async (id: string) => {
       const result = await tree.refetch();
