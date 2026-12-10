@@ -7,10 +7,15 @@ import {
   AuthenticatedGuard,
 } from "../../src/core/authenticated.guard.js";
 import {
+  FEATURE_TOGGLE_POLICY,
   PermissionGuard,
   SCHOOL_SERVICE_POLICY,
 } from "../../src/core/permission.guard.js";
 import { AccessTokenSigner } from "../../src/infra/auth/access-token-signer.js";
+import {
+  FeatureTogglePolicy,
+  FeatureTogglesRepository,
+} from "../../src/modules/platform/feature-toggles/index.js";
 import {
   AuthContextService,
   ContextRepository,
@@ -43,6 +48,9 @@ export async function authentication(config: ServerConfig) {
       SubscriptionRepository,
       SubscriptionStateService,
       { provide: SCHOOL_SERVICE_POLICY, useExisting: SubscriptionStateService },
+      FeatureTogglePolicy,
+      FeatureTogglesRepository,
+      { provide: FEATURE_TOGGLE_POLICY, useExisting: FeatureTogglePolicy },
       { provide: APP_GUARD, useClass: AuthenticatedGuard },
       { provide: APP_GUARD, useClass: PermissionGuard },
       { provide: ACCESS_TOKEN_VERIFIER, useExisting: AccessTokenSigner },

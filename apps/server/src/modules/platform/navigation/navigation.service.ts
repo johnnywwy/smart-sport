@@ -9,6 +9,7 @@ import {
 import { buildMenuTree } from "@smart-sport/domain";
 import { ClsService } from "nestjs-cls";
 import { ApiException } from "../../../api-response.js";
+import { FeatureTogglesRepository } from "../feature-toggles/index.js";
 import type { IdentityContext } from "../identity-context/index.js";
 import { SubscriptionStateService } from "../subscription/index.js";
 import { NavigationRepository } from "./navigation.repository.js";
@@ -21,6 +22,8 @@ export class NavigationService {
     @Inject(ClsService) private readonly cls: ClsService,
     @Inject(SubscriptionStateService)
     private readonly subscriptions: SubscriptionStateService,
+    @Inject(FeatureTogglesRepository)
+    private readonly toggles: FeatureTogglesRepository,
   ) {}
 
   /** 当前身份至少有一个启用功能的查看权限时，门户才展示该应用。 */
@@ -32,6 +35,7 @@ export class NavigationService {
       this.repository.apps(),
       this.repository.features(),
     ]);
+    const toggleRows = await this.toggles.allForOrg(context.orgId);
     return availableAppsSchema.parse(
       apps
         .filter((app) => {
@@ -48,7 +52,8 @@ export class NavigationService {
                 feature.actions.includes("view") &&
                 (permissions.has(`${app.code}:${feature.code}:view`) ||
                   (exportOnly &&
-                    permissions.has(`${app.code}:${feature.code}:export`))),
+                    permissions.has(`${app.code}:${feature.code}:export`))) &&
+                !this.isClosed(toggleRows, app.code, feature.code ?? ""),
             )
           );
         })
@@ -67,11 +72,13 @@ export class NavigationService {
       ({ code }) => code === query.app,
     );
     const rows = await this.repository.menus(query.app, context.client);
+    const toggleRows = await this.toggles.allForOrg(context.orgId);
     const collegeVisible =
       context.orgType !== "school" ||
       (await this.repository.isUniversity(context.orgId));
     const visible = rows.filter(
       ({ menu, override }) =>
+        !this.isClosed(toggleRows, query.app, menu.featureCode) &&
         !override?.hidden &&
         (query.app !== "school" ||
           menu.featureCode !== "college" ||
@@ -95,6 +102,23 @@ export class NavigationService {
         })),
       ),
     );
+  }
+
+  /** 已关闭判定：组织/学校行优先于全局行；行不存在默认开启。school/org 同目标时取 org 优先。 */
+  private isClosed(
+    rows: Awaited<ReturnType<FeatureTogglesRepository["allForOrg"]>>,
+    appCode: string,
+    featureCode: string,
+  ) {
+    const candidates = rows.filter(
+      (r) => r.appCode === appCode && r.featureCode === featureCode,
+    );
+    const org = candidates.find((r) => r.scope === "org");
+    if (org) return !org.enabled;
+    const school = candidates.find((r) => r.scope === "school");
+    if (school) return !school.enabled;
+    const global = candidates.find((r) => r.scope === "global");
+    return global ? !global.enabled : false;
   }
 
   private context() {

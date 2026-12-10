@@ -7,6 +7,12 @@ import {
 } from "../../src/infra/tenant/index.js";
 import { outboxProviders } from "../../src/modules/foundation/outbox/index.js";
 import {
+  FeatureTogglePolicy,
+  FeatureTogglesController,
+  FeatureTogglesRepository,
+  FeatureTogglesService,
+} from "../../src/modules/platform/feature-toggles/index.js";
+import {
   OnboardingAdministratorService,
   OnboardingCompletionService,
   OnboardingController,
@@ -374,6 +380,7 @@ export async function roleManagementFixture(
       SubscriptionsController,
       TenantsController,
       OpsController,
+      FeatureTogglesController,
       AgentGrantOverviewController,
       SchoolAppsController,
       ...(storage
@@ -431,6 +438,9 @@ export async function roleManagementFixture(
       TenantsService,
       OpsService,
       OpsRepository,
+      FeatureTogglesService,
+      FeatureTogglesRepository,
+      FeatureTogglePolicy,
       TenantsRepository,
       SubscriptionStateService,
       TasksService,

@@ -28,6 +28,7 @@ import {
   AuthenticatedGuard,
 } from "./core/authenticated.guard.js";
 import {
+  FEATURE_TOGGLE_POLICY,
   PermissionGuard,
   SCHOOL_SERVICE_POLICY,
 } from "./core/permission.guard.js";
@@ -132,6 +133,12 @@ import {
   DictsRepository,
   DictsService,
 } from "./modules/platform/dicts/index.js";
+import {
+  FeatureTogglePolicy,
+  FeatureTogglesController,
+  FeatureTogglesRepository,
+  FeatureTogglesService,
+} from "./modules/platform/feature-toggles/index.js";
 import {
   IdentitiesController,
   IdentitiesRepository,
@@ -387,6 +394,7 @@ const databaseConfig = loadDatabaseConfig();
     SubscriptionsController,
     TenantsController,
     OpsController,
+    FeatureTogglesController,
     AgentGrantOverviewController,
     AgentGrantOverviewExportController,
     SchoolAppsController,
@@ -424,9 +432,13 @@ const databaseConfig = loadDatabaseConfig();
     TenantsService,
     OpsService,
     OpsRepository,
+    FeatureTogglesService,
+    FeatureTogglesRepository,
+    FeatureTogglePolicy,
     TenantsExecutionService,
     TenantsRepository,
     { provide: SCHOOL_SERVICE_POLICY, useExisting: SubscriptionStateService },
+    { provide: FEATURE_TOGGLE_POLICY, useExisting: FeatureTogglePolicy },
     TenantRepository,
     TenantService,
     TenantMigrator,

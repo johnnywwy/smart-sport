@@ -15,6 +15,18 @@ import { ClsService } from "nestjs-cls";
 import { ApiException } from "../api-response.js";
 
 export const SCHOOL_SERVICE_POLICY = Symbol("SCHOOL_SERVICE_POLICY");
+export const FEATURE_TOGGLE_POLICY = Symbol("FEATURE_TOGGLE_POLICY");
+export type FeatureTogglePolicyContract = {
+  assertEnabled(
+    actor: {
+      orgId: string;
+      orgType: string;
+      identityType: import("@smart-sport/contracts").IdentityType;
+    },
+    permissions: DeclaredPermissionCode[],
+    schoolId?: string,
+  ): Promise<void>;
+};
 export type SchoolServicePolicy = {
   requireEntry(
     actor: Parameters<SchoolServicePolicy["ownError"]>[0],
@@ -69,9 +81,12 @@ export class PermissionGuard implements CanActivate {
     @Optional()
     @Inject(SCHOOL_SERVICE_POLICY)
     private readonly services?: SchoolServicePolicy,
+    @Optional()
+    @Inject(FEATURE_TOGGLE_POLICY)
+    private readonly toggles?: FeatureTogglePolicyContract,
   ) {}
 
-  canActivate(context: ExecutionContext) {
+  async canActivate(context: ExecutionContext) {
     const { required, alternatives } = routePermissions(
       this.reflector,
       context,
@@ -96,6 +111,17 @@ export class PermissionGuard implements CanActivate {
       )
     )
       throw new ApiException(11101);
+    if (identity && this.toggles) {
+      const schoolId = context
+        .switchToHttp()
+        .getRequest<{ params?: { schoolId?: string } }>().params?.schoolId;
+      const permissions = [
+        ...(required ?? []),
+        ...(alternatives[0] ?? []),
+      ] as DeclaredPermissionCode[];
+      if (permissions.length)
+        await this.toggles.assertEnabled(identity, permissions, schoolId);
+    }
     if (identity && this.services) {
       const schoolId = context
         .switchToHttp()
