@@ -304,6 +304,11 @@ import {
   RolloverService,
 } from "../../src/modules/school/rollover/index.js";
 import {
+  SportsController,
+  SportsRepository,
+  SportsService,
+} from "../../src/modules/school/sports/index.js";
+import {
   StudentIndexController,
   StudentIndexRepository,
   StudentIndexService,
@@ -395,6 +400,7 @@ export async function roleManagementFixture(
       ClassesController,
       TeachersController,
       TeachingClassesController,
+      SportsController,
       TransfersController,
       PromotionTransfersController,
       RolloverAdminController,
@@ -563,6 +569,8 @@ export async function roleManagementFixture(
       TeachersService,
       TeacherMutationsService,
       TeachingClassesRepository,
+      SportsRepository,
+      SportsService,
       TeachingClassesService,
       TeachingClassMutationsService,
       TeachingClassWriteGuard,
@@ -641,32 +649,46 @@ export async function roleManagementFixture(
   await app.listen(0, "127.0.0.1");
   const base = await app.getUrl();
   const seed = async (
-    type: "company" | "school" | "bureau" | "agent",
+    type:
+      | "company"
+      | "school"
+      | "bureau"
+      | "agent"
+      | "teacher"
+      | "student"
+      | "parent",
     roleCode: string | null,
     organizationId?: string,
+    identityTypeOverride?: string,
+    client: "admin" | "mobile" = "admin",
   ) => {
     const userId = v7(),
       orgId = organizationId ?? v7(),
       identityId = v7(),
       sessionId = v7();
+    const orgKind =
+      type === "teacher" || type === "student" || type === "parent"
+        ? "school"
+        : type;
+    const identityKind = identityTypeOverride ?? type;
     if (!organizationId)
       await pool.query(
         "INSERT INTO public.orgs(id,type,name,code,region_code) VALUES($1,$2,'角色测试组织',$3,$4)",
         [
           orgId,
-          type,
+          orgKind,
           orgId,
-          type === "school" || type === "bureau" ? "990000" : null,
+          orgKind === "school" || orgKind === "bureau" ? "990000" : null,
         ],
       );
-    if (type === "school") await seedSchoolService(pool, orgId);
+    if (orgKind === "school") await seedSchoolService(pool, orgId);
     await pool.query(
       "INSERT INTO public.users(id,username,real_name,password_hash,must_change_password) VALUES($1,$2,'角色测试','test',false)",
       [userId, userId],
     );
     await pool.query(
       "INSERT INTO public.identities(id,user_id,org_id,type) VALUES($1,$2,$3,$4)",
-      [identityId, userId, orgId, type],
+      [identityId, userId, orgId, identityKind],
     );
     if (roleCode)
       await pool.query(
@@ -674,8 +696,14 @@ export async function roleManagementFixture(
         [identityId, roleCode],
       );
     await pool.query(
-      "INSERT INTO public.user_sessions(id,user_id,identity_id,refresh_token_hash,client,expires_at) VALUES($1,$2,$3,$4,'admin',now()+interval '1 day')",
-      [sessionId, userId, identityId, sessionId.replaceAll("-", "").repeat(2)],
+      "INSERT INTO public.user_sessions(id,user_id,identity_id,refresh_token_hash,client,expires_at) VALUES($1,$2,$3,$4,$5,now()+interval '1 day')",
+      [
+        sessionId,
+        userId,
+        identityId,
+        sessionId.replaceAll("-", "").repeat(2),
+        client,
+      ],
     );
     const signer = app.get(AccessTokenSigner);
     return {
@@ -687,10 +715,21 @@ export async function roleManagementFixture(
         sessionId,
         identityId,
         tokenVersion: 0,
+        client,
       }),
-      account: await signer.signAccount({ userId, sessionId, tokenVersion: 0 }),
+      account: await signer.signAccount({
+        userId,
+        sessionId,
+        tokenVersion: 0,
+        client,
+      }),
     };
   };
+  const seedMobile = async (
+    type: "teacher" | "student" | "parent",
+    roleCode: string | null,
+    organizationId?: string,
+  ) => seed(type, roleCode, organizationId, type, "mobile");
   const admin = await seed("company", "company-super-admin");
   const request = (
     path = "",
@@ -743,6 +782,7 @@ export async function roleManagementFixture(
     app,
     admin,
     seed,
+    seedMobile,
     request,
     detail,
     list,

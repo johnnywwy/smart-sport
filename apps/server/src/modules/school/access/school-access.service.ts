@@ -105,7 +105,7 @@ export class SchoolAccessService {
   ) {
     if (
       actor.orgType === "school" &&
-      ["school", "teacher"].includes(actor.identityType) &&
+      ["school", "teacher", "student", "parent"].includes(actor.identityType) &&
       actor.orgId === schoolId
     )
       return;
