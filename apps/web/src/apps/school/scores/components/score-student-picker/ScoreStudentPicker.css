@@ -1,0 +1,31 @@
+.score-student-picker {
+  display: grid;
+  gap: 8px;
+}
+
+.score-student-picker-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.score-student-picker-current {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.score-student-picker-state {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted, #8a8f98);
+  font-size: 14px;
+}
+
+.score-student-picker-error {
+  margin: 0;
+  color: var(--danger, #d92d20);
+  font-size: 13px;
+}

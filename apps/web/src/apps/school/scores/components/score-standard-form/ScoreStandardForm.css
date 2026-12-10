@@ -1,0 +1,30 @@
+.score-standard-form {
+  min-width: min(640px, 94vw);
+}
+.score-standard-segments {
+  display: grid;
+  gap: 8px;
+}
+.score-standard-segments-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.score-standard-segments-field {
+  width: 128px;
+}
+.score-standard-segments-input {
+  width: 128px;
+  height: 38px;
+  padding: 0 10px;
+  border: 1px solid var(--border, #d0d5dd);
+  border-radius: 10px;
+  background: var(--surface, #fff);
+  font-size: 14px;
+}
+.score-standard-segments-error {
+  margin: 0;
+  color: var(--danger, #d92d20);
+  font-size: 13px;
+}

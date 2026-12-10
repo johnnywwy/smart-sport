@@ -20,6 +20,7 @@ import { ClassesPage } from "../../apps/school/classes";
 import { CollegesPage } from "../../apps/school/colleges";
 import { SchoolProfilePage } from "../../apps/school/profiles";
 import { RolloverPage } from "../../apps/school/rollover";
+import { ScoresPage } from "../../apps/school/scores";
 import { SportsPage } from "../../apps/school/sports";
 import { StudentsPage } from "../../apps/school/students";
 import { TeachersPage } from "../../apps/school/teachers";
@@ -322,6 +323,29 @@ export function WorkbenchPage() {
         renderContent={(school, picker) => (
           <SportsPage
             key={`${identity.id}:${school.id}`}
+            identityId={identity.id}
+            schoolId={school.id}
+            schoolPicker={picker}
+          />
+        )}
+      />
+    ) : routeSelected?.key === "scores" &&
+      module.code === "base" &&
+      (identity.type === "school" || identity.type === "teacher") ? (
+      <ScoresPage
+        key={`${identity.id}:${identity.orgId}:scores`}
+        identityId={identity.id}
+        schoolId={identity.orgId}
+      />
+    ) : routeSelected?.key === "scores" && module.code === "base" ? (
+      <SchoolWorkspacePage
+        key={`${identity.id}:scores`}
+        identityId={identity.id}
+        name="成绩管理"
+        permissions={routeSchoolPermission}
+        renderContent={(school, picker) => (
+          <ScoresPage
+            key={`${identity.id}:${school.id}:scores`}
             identityId={identity.id}
             schoolId={school.id}
             schoolPicker={picker}
