@@ -12,11 +12,13 @@ COPY apps/web/package.json apps/web/package.json
 COPY packages/config/package.json packages/config/package.json
 COPY packages/contracts/package.json packages/contracts/package.json
 COPY packages/domain/package.json packages/domain/package.json
+COPY packages/api-client/package.json packages/api-client/package.json
 RUN pnpm install --frozen-lockfile --filter @smart-sport/server... --filter @smart-sport/worker...
 COPY tsconfig.dependencies.json ./
 COPY packages/config packages/config
 COPY packages/contracts packages/contracts
 COPY packages/domain packages/domain
+COPY packages/api-client packages/api-client
 COPY apps/server apps/server
 COPY apps/worker apps/worker
 COPY deploy/seed deploy/seed
