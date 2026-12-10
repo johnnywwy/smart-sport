@@ -9,6 +9,7 @@ import { FoundationJobsWorker } from "./foundation-jobs-worker.js";
 import { OutboxPublisherWorker } from "./outbox-publisher-worker.js";
 import { PromotionTimeoutWorker } from "./promotion-timeout-worker.js";
 import { QueueWorker, WORKER_CONFIG } from "./queue-worker.js";
+import { RetentionWorker } from "./retention-worker.js";
 import { RolloverWorker } from "./rollover-worker.js";
 import { SchoolProvisionWorker } from "./school-provision-worker.js";
 import { SubscriptionStatusWorker } from "./subscription-status-worker.js";
@@ -58,6 +59,10 @@ const database = loadDatabaseConfig();
     },
     { provide: WORKER_CONFIG, useValue: config },
     {
+      provide: RetentionWorker,
+      useFactory: () => new RetentionWorker(config, database),
+    },
+    {
       provide: SchoolProvisionWorker,
       useFactory: () => new SchoolProvisionWorker(config, database),
     },
@@ -80,6 +85,7 @@ try {
   await app.get(SubscriptionStatusWorker).start();
   await app.get(TransferTimeoutWorker).start();
   await app.get(PromotionTimeoutWorker).start();
+  await app.get(RetentionWorker).start();
 } catch {
   console.error("worker 启动失败，请检查 Redis 与 BullMQ 配置");
   process.exitCode = 1;
