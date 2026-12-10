@@ -305,8 +305,29 @@ export function WorkbenchPage() {
           />
         )}
       />
+    ) : routeSelected?.key === "sports" &&
+      module.code === "base" &&
+      (identity.type === "school" || identity.type === "teacher") ? (
+      <SportsPage
+        key={`${identity.id}:${identity.orgId}`}
+        identityId={identity.id}
+        schoolId={identity.orgId}
+      />
     ) : routeSelected?.key === "sports" && module.code === "base" ? (
-      <SportsPage key={`${identity.id}:sports`} />
+      <SchoolWorkspacePage
+        key={`${identity.id}:sports`}
+        identityId={identity.id}
+        name="运动任务"
+        permissions={routeSchoolPermission}
+        renderContent={(school, picker) => (
+          <SportsPage
+            key={`${identity.id}:${school.id}`}
+            identityId={identity.id}
+            schoolId={school.id}
+            schoolPicker={picker}
+          />
+        )}
+      />
     ) : routeSelected?.key === "rollover" &&
       module.code === "base" &&
       (identity.type === "school" || identity.type === "teacher") ? (
