@@ -20,7 +20,7 @@ import {
 } from "testcontainers";
 import { v7 } from "uuid";
 import { afterAll, beforeAll, expect, it } from "vitest";
-import * as XLSX from "xlsx";
+import writeXlsxFile from "write-excel-file/node";
 import { TenantMigrator } from "../../src/infra/tenant/index.js";
 import {
   ImportsExecutionService,
@@ -66,8 +66,8 @@ afterAll(async () => {
   await minio?.stop();
 }, 30000);
 
-function workbook() {
-  const sheet = XLSX.utils.json_to_sheet([
+async function workbook() {
+  const sheet = [
     {
       学号: "S-001",
       姓名: "导入学生",
@@ -86,10 +86,16 @@ function workbook() {
       证件号: "310101201201030022",
       班级显示名: "一年级(1)班",
     },
-  ]);
-  const book = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(book, sheet, "学生");
-  return XLSX.write(book, { type: "buffer", bookType: "xlsx" }) as Buffer;
+  ];
+  return writeXlsxFile([
+    {
+      sheet: "学生",
+      data: [
+        Object.keys(sheet[0]!),
+        ...sheet.map((row) => Object.values(row).map((c) => String(c))),
+      ],
+    },
+  ]).toBuffer();
 }
 
 async function uploadBuffer(
@@ -121,11 +127,11 @@ async function uploadBuffer(
 }
 
 async function upload(token: string, schoolId: string, filename = "学生.xlsx") {
-  return uploadBuffer(token, schoolId, workbook(), filename);
+  return uploadBuffer(token, schoolId, await workbook(), filename);
 }
 
-function studentWorkbookWithUnknownClass() {
-  const sheet = XLSX.utils.json_to_sheet([
+async function studentWorkbookWithUnknownClass() {
+  const sheet = [
     {
       学号: "S-901",
       姓名: "缺班学生",
@@ -135,19 +141,29 @@ function studentWorkbookWithUnknownClass() {
       证件号: "310101201205060033",
       班级显示名: "不存在的一年级(9)班",
     },
-  ]);
-  const book = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(book, sheet, "学生");
-  return XLSX.write(book, { type: "buffer", bookType: "xlsx" }) as Buffer;
+  ];
+  return writeXlsxFile([
+    {
+      sheet: "学生",
+      data: [
+        Object.keys(sheet[0]!),
+        ...sheet.map((row) => Object.values(row).map((c) => String(c))),
+      ],
+    },
+  ]).toBuffer();
 }
 
-function teachingClassWorkbook() {
-  const sheet = XLSX.utils.json_to_sheet([
-    { 教学班名称: "篮球选修班", 运动项目: "basketball" },
-  ]);
-  const book = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(book, sheet, "教学班");
-  return XLSX.write(book, { type: "buffer", bookType: "xlsx" }) as Buffer;
+async function teachingClassWorkbook() {
+  const sheet = [{ 教学班名称: "篮球选修班", 运动项目: "basketball" }];
+  return writeXlsxFile([
+    {
+      sheet: "教学班",
+      data: [
+        Object.keys(sheet[0]!),
+        ...sheet.map((row) => Object.values(row).map((c) => String(c))),
+      ],
+    },
+  ]).toBuffer();
 }
 
 async function provisionSchool(
@@ -382,7 +398,7 @@ it("有失败行时返回可下载的失败行文件", async () => {
   const file = await uploadBuffer(
     school.token,
     school.orgId,
-    studentWorkbookWithUnknownClass(),
+    await studentWorkbookWithUnknownClass(),
     "缺班学生.xlsx",
   );
   const confirm = await f.request(
@@ -432,7 +448,7 @@ it("教学班导入确认写入真实数据并可撤销本批新增", async () =
   const file = await uploadBuffer(
     school.token,
     school.orgId,
-    teachingClassWorkbook(),
+    await teachingClassWorkbook(),
     "教学班.xlsx",
   );
   const confirm = await f.request(
@@ -499,7 +515,7 @@ it("同一导入事件重复消费不会重复写入业务数据", async () => {
   const file = await uploadBuffer(
     school.token,
     school.orgId,
-    teachingClassWorkbook(),
+    await teachingClassWorkbook(),
     "教学班.xlsx",
   );
   const confirm = await f.request(
@@ -560,7 +576,7 @@ it("批次撤销超过24小时或重复撤销返回业务错误码", async () =>
   const file = await uploadBuffer(
     school.token,
     school.orgId,
-    teachingClassWorkbook(),
+    await teachingClassWorkbook(),
     "教学班.xlsx",
   );
   const confirm = await f.request(
@@ -611,21 +627,33 @@ it("批次撤销超过24小时或重复撤销返回业务错误码", async () =>
   expect(apiResponseSchema.parse(await repeat.json()).code).toBe(20302);
 });
 
-function collegeWorkbook() {
-  const sheet = XLSX.utils.json_to_sheet([{ 学院名称: "体育学院", 排序: 1 }]);
-  const book = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(book, sheet, "学院");
-  return XLSX.write(book, { type: "buffer", bookType: "xlsx" }) as Buffer;
+async function collegeWorkbook() {
+  const sheet = [{ 学院名称: "体育学院", 排序: 1 }];
+  return writeXlsxFile([
+    {
+      sheet: "学院",
+      data: [
+        Object.keys(sheet[0]!),
+        ...sheet.map((row) => Object.values(row).map((c) => String(c))),
+      ],
+    },
+  ]).toBuffer();
 }
 
-function majorWorkbook(collegeName: string) {
-  const sheet = XLSX.utils.json_to_sheet([
+async function majorWorkbook(collegeName: string) {
+  const sheet = [
     { 专业名称: "体育教育", 所属学院: collegeName },
     { 专业名称: "新专业", 所属学院: "不存在的学院" },
-  ]);
-  const book = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(book, sheet, "专业");
-  return XLSX.write(book, { type: "buffer", bookType: "xlsx" }) as Buffer;
+  ];
+  return writeXlsxFile([
+    {
+      sheet: "专业",
+      data: [
+        Object.keys(sheet[0]!),
+        ...sheet.map((row) => Object.values(row).map((c) => String(c))),
+      ],
+    },
+  ]).toBuffer();
 }
 
 it("学院导入确认写入真实数据并可撤销，仍有专业时撤销跳过", async () => {
@@ -634,7 +662,7 @@ it("学院导入确认写入真实数据并可撤销，仍有专业时撤销跳�
   const file = await uploadBuffer(
     school.token,
     school.orgId,
-    collegeWorkbook(),
+    await collegeWorkbook(),
     "学院.xlsx",
   );
   const confirm = await f.request(
@@ -701,7 +729,7 @@ it("专业导入按学院名称匹配，学院不存在时该行失败", async (
   const collegeFile = await uploadBuffer(
     school.token,
     school.orgId,
-    collegeWorkbook(),
+    await collegeWorkbook(),
     "学院.xlsx",
   );
   const collegeConfirm = await f.request(
@@ -720,7 +748,7 @@ it("专业导入按学院名称匹配，学院不存在时该行失败", async (
   const file = await uploadBuffer(
     school.token,
     school.orgId,
-    majorWorkbook("体育学院"),
+    await majorWorkbook("体育学院"),
     "专业.xlsx",
   );
   const preview = await f.request(

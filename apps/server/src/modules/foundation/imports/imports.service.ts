@@ -66,7 +66,7 @@ export class ImportsService {
     );
     if (!file) throw new ApiException(90004);
     const buffer = await this.storage.read(file.objectKey);
-    return parseImportWorkbook(buffer, file.filename, feature);
+    return await parseImportWorkbook(buffer, file.filename, feature);
   }
 
   /** 批次详情供导入向导轮询确认进度与失败行文件。 */
@@ -113,7 +113,7 @@ export class ImportsService {
       schoolId.toLowerCase(),
     );
     if (!file) throw new ApiException(90004);
-    const preview = parseImportWorkbook(
+    const preview = await parseImportWorkbook(
       await this.storage.read(file.objectKey),
       file.filename,
       feature,

@@ -4,7 +4,7 @@ import {
   importPreviewSchema,
   MAX_IMPORT_ROWS,
 } from "@smart-sport/contracts";
-import * as XLSX from "xlsx";
+import readXlsxFile from "read-excel-file/node";
 
 const requiredHeaders: Record<ImportFeature, readonly string[]> = {
   class: ["学段", "入学年份", "班号"],
@@ -28,31 +28,26 @@ function text(value: unknown) {
   return value === null || value === undefined ? "" : String(value).trim();
 }
 
-function extension(filename: string): "xlsx" | "xls" {
+function extension(filename: string): "xlsx" {
   const suffix = filename.toLowerCase().split(".").pop();
-  if (suffix !== "xlsx" && suffix !== "xls")
-    throw new Error("仅支持 .xlsx 或 .xls 文件");
+  if (suffix === "xls")
+    throw new Error(
+      "不再支持 .xls 老格式，请在表格软件中另存为 .xlsx 后重新上传",
+    );
+  if (suffix !== "xlsx") throw new Error("仅支持 .xlsx 文件");
   return suffix;
 }
 
-export function parseImportWorkbook(
+export async function parseImportWorkbook(
   buffer: Buffer,
   filename: string,
   feature: ImportFeature,
-): ImportPreview {
-  const workbook = XLSX.read(buffer, {
-    type: "buffer",
-    cellDates: false,
-    cellNF: false,
-    cellText: true,
-  });
-  const firstSheet = workbook.Sheets[workbook.SheetNames[0] ?? ""];
+): Promise<ImportPreview> {
+  extension(filename);
+  const sheets = await readXlsxFile(buffer);
+  const firstSheet = sheets[0];
   if (!firstSheet) throw new Error("工作簿中没有可读取的工作表");
-  const rows = XLSX.utils.sheet_to_json<unknown[]>(firstSheet, {
-    header: 1,
-    defval: "",
-    raw: false,
-  });
+  const rows: unknown[][] = firstSheet.data.map((row) => [...row]);
   const headerRow = (rows.shift() ?? []).map(text);
   if (headerRow.length === 0 || headerRow.every((value) => value === ""))
     throw new Error("导入文件缺少表头");

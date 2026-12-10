@@ -38,7 +38,7 @@ export function ImportUploadStep({
           <DropZone.Icon />
           <DropZone.Label>拖拽文件到此处，或点击选择</DropZone.Label>
           <DropZone.Description>
-            支持 .xlsx / .xls，单个文件不超过 20 MB
+            仅支持 .xlsx，单个文件不超过 20 MB
           </DropZone.Description>
           <DropZone.Trigger className="import-drop-trigger">
             选择文件

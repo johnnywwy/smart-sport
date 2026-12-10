@@ -1,5 +1,5 @@
 import type { ImportPreviewRow } from "@smart-sport/contracts";
-import * as XLSX from "xlsx";
+import writeXlsxFile from "write-excel-file/node";
 
 export type ImportFailure = {
   row: number;
@@ -11,10 +11,10 @@ export type ImportFailure = {
  * 失败行文件沿用原表头并追加“错误原因”列，用户修改后可直接重新上传；
  * 只包含本批未能写入的行，不包含已成功导入的数据。
  */
-export function buildFailureWorkbook(
+export async function buildFailureWorkbook(
   rows: readonly ImportPreviewRow[],
   failures: readonly ImportFailure[],
-): Buffer {
+): Promise<Buffer> {
   const headers: string[] = [];
   for (const row of rows)
     for (const header of Object.keys(row.values))
@@ -26,8 +26,5 @@ export function buildFailureWorkbook(
       ...headers.map((header) => failure.values[header] ?? ""),
       failure.reason,
     ]);
-  const sheet = XLSX.utils.aoa_to_sheet(data);
-  const book = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(book, sheet, "失败行");
-  return XLSX.write(book, { type: "buffer", bookType: "xlsx" }) as Buffer;
+  return writeXlsxFile([{ sheet: "失败行", data }]).toBuffer();
 }

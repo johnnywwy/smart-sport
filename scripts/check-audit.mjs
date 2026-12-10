@@ -4,24 +4,9 @@
 // 豁免项必须写明 advisory、包、原因与复核条件；新增豁免需同步更新本清单。
 import { spawnSync } from "node:child_process";
 
-const ALLOW = [
-  {
-    advisory: "GHSA-4r6h-8v6p-xvw6",
-    advisoryAlt: "GHSA-r6pw-jvqr-9u9c",
-    pkg: "xlsx",
-    reason:
-      "SheetJS 官方 npm 包已停更且无修复版本；我方仅在受控导入链路中只读解析" +
-      "用户上传文件，不将不可信字段合并到对象原型。复核条件：官方发布修复版" +
-      "或完成 exceljs 替换时立即移除豁免。",
-  },
-  {
-    advisory: "GHSA-5pgg-2g8v-p4x9",
-    pkg: "xlsx",
-    reason:
-      "同上；ReDoS 仅影响恶意构造文件解析，已有单文件 20 MiB、10000 行上限" +
-      "与上传期结构校验兜底。复核条件同上。",
-  },
-];
+// 无修复版本的上游漏洞豁免清单。当前为空（2026-12-11 替换 xlsx 后无豁免）；
+// 新增豁免必须在此写明 advisory、包、原因与复核条件。
+const ALLOW = [];
 
 const result = spawnSync("pnpm", ["audit", "--prod", "--json"], {
   encoding: "utf8",

@@ -22,9 +22,11 @@ const preview = (overrides: Partial<ImportPreview>): ImportPreview => ({
   ...overrides,
 });
 
-it("上传校验只接受 xlsx/xls 且限制 20MB", () => {
+it("上传校验只接受 xlsx、拒绝 xls 老格式且限制 20MB", () => {
   expect(validateImportFile({ name: "学生.xlsx", size: 1024 })).toBeNull();
-  expect(validateImportFile({ name: "学生.xls", size: 1024 })).toBeNull();
+  expect(validateImportFile({ name: "学生.xls", size: 1024 })).toContain(
+    "另存为 .xlsx",
+  );
   expect(validateImportFile({ name: "学生.csv", size: 1024 })).toContain(
     ".xlsx",
   );

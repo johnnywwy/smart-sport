@@ -106,7 +106,7 @@ export class ImportsExecutionService {
       schoolId,
     );
     if (!stored) throw new Error("导入文件不存在或已过期");
-    const preview = parseImportWorkbook(
+    const preview = await parseImportWorkbook(
       await this.storage.read(stored.objectKey),
       stored.filename,
       batch.feature,
@@ -280,7 +280,7 @@ export class ImportsExecutionService {
               filename: `${batch.feature}-失败行-${preview.filename.replace(/\.[^.]+$/, "")}.xlsx`,
               contentType:
                 "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-              buffer: buildFailureWorkbook(preview.rows, failures),
+              buffer: await buildFailureWorkbook(preview.rows, failures),
             })
           ).id
         : null;

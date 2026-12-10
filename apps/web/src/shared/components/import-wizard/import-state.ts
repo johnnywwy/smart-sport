@@ -5,7 +5,7 @@ import type {
 } from "@smart-sport/contracts";
 
 export const IMPORT_MAX_BYTES = 20 * 1024 * 1024;
-export const IMPORT_ACCEPT = ".xlsx,.xls";
+export const IMPORT_ACCEPT = ".xlsx";
 
 export type ImportFeatureMeta = {
   key: ImportFeature;
@@ -116,8 +116,9 @@ export function validateImportFile(file: {
   size: number;
 }): string | null {
   const name = file.name.toLowerCase();
-  if (!name.endsWith(".xlsx") && !name.endsWith(".xls"))
-    return "仅支持 .xlsx 或 .xls 文件。";
+  if (name.endsWith(".xls"))
+    return "不再支持 .xls 老格式，请另存为 .xlsx 后重新上传。";
+  if (!name.endsWith(".xlsx")) return "仅支持 .xlsx 文件。";
   if (file.size > IMPORT_MAX_BYTES) return "单个文件不能超过 20 MB。";
   if (file.size === 0) return "文件内容为空。";
   return null;

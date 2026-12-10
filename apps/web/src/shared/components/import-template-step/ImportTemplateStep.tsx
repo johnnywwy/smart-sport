@@ -33,7 +33,10 @@ export function ImportTemplateStep({ meta }: { meta: ImportFeatureMeta }) {
           {meta.rules.map((rule) => (
             <li key={rule}>{rule}</li>
           ))}
-          <li>支持 .xlsx 与 .xls，最多 10,000 行，单个文件不超过 20 MB。</li>
+          <li>
+            仅支持 .xlsx，最多 10,000 行，单个文件不超过 20 MB；.xls
+            老格式请先另存为 .xlsx。
+          </li>
           <li>确认之前不会写入任何数据，可以放心上传核对。</li>
         </ol>
       </div>

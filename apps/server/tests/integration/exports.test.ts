@@ -10,6 +10,7 @@ import {
   successResponseSchema,
   taskSchema,
 } from "@smart-sport/contracts";
+import readXlsxFile from "read-excel-file/node";
 import {
   GenericContainer,
   type StartedTestContainer,
@@ -17,7 +18,6 @@ import {
 } from "testcontainers";
 import { v7 } from "uuid";
 import { afterAll, beforeAll, expect, it } from "vitest";
-import * as XLSX from "xlsx";
 import { TenantMigrator } from "../../src/infra/tenant/index.js";
 import { ExportsExecutionService } from "../../src/modules/foundation/exports/index.js";
 import { FilesExpiryService } from "../../src/modules/foundation/files/index.js";
@@ -160,10 +160,10 @@ async function downloadWorkbook(
     await response.json(),
   ).data;
   const buffer = Buffer.from(await (await fetch(url)).arrayBuffer());
-  const book = XLSX.read(buffer);
-  const sheet = book.Sheets[book.SheetNames[0] as string];
+  const sheets = await readXlsxFile(buffer);
+  const sheet = sheets[0];
   if (!sheet) throw new Error("导出文件缺少工作表");
-  return XLSX.utils.sheet_to_json<unknown[]>(sheet, { header: 1 });
+  return sheet.data as unknown[][];
 }
 
 /**
@@ -493,10 +493,10 @@ async function downloadPlatformWorkbook(token: string, fileId: string) {
     await response.json(),
   ).data;
   const buffer = Buffer.from(await (await fetch(url)).arrayBuffer());
-  const book = XLSX.read(buffer);
-  const sheet = book.Sheets[book.SheetNames[0] as string];
+  const sheets = await readXlsxFile(buffer);
+  const sheet = sheets[0];
   if (!sheet) throw new Error("平台导出文件缺少工作表");
-  return XLSX.utils.sheet_to_json<unknown[]>(sheet, { header: 1 });
+  return sheet.data as unknown[][];
 }
 
 it("平台授权总览导出按筛选与范围生成文件并可经平台入口下载", async () => {

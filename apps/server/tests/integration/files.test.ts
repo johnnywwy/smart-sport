@@ -93,11 +93,8 @@ const objectKeys = async () =>
   (
     await client.send(new ListObjectsV2Command({ Bucket: bucket }))
   ).Contents?.map((o) => o.Key).sort() ?? [];
-it("真实xlsx/xls上传后从私有对象回读，哈希与元数据一致，幂等不重复写入", async () => {
-  for (const [name, buffer] of [
-    ["学生导入.xlsx", xlsxFixture()],
-    ["旧版.xls", xlsFixture()],
-  ] as const) {
+it("真实xlsx上传后从私有对象回读，哈希与元数据一致，幂等不重复写入", async () => {
+  for (const [name, buffer] of [["学生导入.xlsx", xlsxFixture()]] as const) {
     const key = randomUUID(),
       r = await upload(buffer, name, undefined, undefined, key);
     expect(r.status).toBe(201);
@@ -185,7 +182,9 @@ it("不支持类型、伪造内容、空文件、多文件和超20MiB均拒绝�
     ["a.exe", xlsxFixture()],
     ["a.xlsx", xlsFixture()],
     ["a.xls", xlsxFixture()],
+    ["a.xls", xlsFixture()],
     ["a.xls", xlsFixture("WordDocument")],
+    ["a.xlsx", xlsFixture("WordDocument")],
     ["empty.xlsx", Buffer.alloc(0)],
   ] as const) {
     const r = await upload(buffer, name);
@@ -204,6 +203,17 @@ it("不支持类型、伪造内容、空文件、多文件和超20MiB均拒绝�
       )
     ).status,
   ).toBe(400);
+  // .xls 老格式提示转存为 .xlsx，改后缀的 OLE 复合文档同样拒绝
+  const oldFormat = await upload(xlsFixture(), "旧版.xls");
+  expect(oldFormat.status).toBe(400);
+  expect(await oldFormat.json()).toMatchObject({
+    code: 90001,
+    data: {
+      fields: {
+        file: ["不再支持 .xls 老格式，请在表格软件中另存为 .xlsx 后重新上传"],
+      },
+    },
+  });
   const oversized = await upload(Buffer.alloc(MAX_UPLOAD_BYTES + 1));
   expect(oversized.status).toBe(413);
   expect(await oversized.json()).toMatchObject({ code: 90006 });

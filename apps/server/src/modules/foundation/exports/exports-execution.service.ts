@@ -171,7 +171,7 @@ export class ExportsExecutionService {
       request.includeSensitive,
     );
     const task = await this.tasks.checkpoint(request.taskId);
-    const buffer = buildExportWorkbook({
+    const buffer = await buildExportWorkbook({
       sheetName,
       watermark: [
         `导出身份：${actor.identityId}`,

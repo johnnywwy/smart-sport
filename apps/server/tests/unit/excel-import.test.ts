@@ -1,18 +1,15 @@
 import { describe, expect, it } from "vitest";
-import * as XLSX from "xlsx";
+import writeXlsxFile from "write-excel-file/node";
 import { parseImportWorkbook } from "../../src/modules/foundation/imports/excel-import.js";
 
-function workbook(rows: unknown[][], type: "xlsx" | "xls" = "xlsx") {
-  const sheet = XLSX.utils.aoa_to_sheet(rows);
-  const book = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(book, sheet, "学生");
-  return XLSX.write(book, { type: "buffer", bookType: type });
+async function workbook(rows: unknown[][]) {
+  return writeXlsxFile([{ sheet: "学生", data: rows as never }]).toBuffer();
 }
 
 describe("excel import preview", () => {
-  it("解析 xlsx 表头、必填项和文件内重复行", () => {
-    const result = parseImportWorkbook(
-      workbook([
+  it("解析 xlsx 表头、必填项和文件内重复行", async () => {
+    const result = await parseImportWorkbook(
+      await workbook([
         [
           "学号",
           "姓名",
@@ -43,9 +40,9 @@ describe("excel import preview", () => {
     expect(result.rows[1]?.errors).toContain("学号在文件内重复");
   });
 
-  it("解析学院与专业模板表头并识别重复", () => {
-    const colleges = parseImportWorkbook(
-      workbook([
+  it("解析学院与专业模板表头并识别重复", async () => {
+    const colleges = await parseImportWorkbook(
+      await workbook([
         ["学院名称", "排序"],
         ["体育学院", "1"],
         ["体育学院", "2"],
@@ -55,40 +52,40 @@ describe("excel import preview", () => {
     );
     expect(colleges.valid).toBe(1);
     expect(colleges.duplicate).toBe(1);
-    const majors = parseImportWorkbook(
-      workbook([
+    const majors = await parseImportWorkbook(
+      await workbook([
         ["专业名称", "所属学院"],
         ["体育教育", "体育学院"],
-        ["", ""],
+        ["新专业", ""],
       ]),
       "专业.xlsx",
       "major",
     );
     expect(majors.valid).toBe(1);
     expect(majors.invalid).toBe(1);
-    expect(() =>
+    await expect(
       parseImportWorkbook(
-        workbook([["专业名称"], ["体育教育"]]),
+        await workbook([["专业名称"], ["体育教育"]]),
         "专业.xlsx",
         "major",
       ),
-    ).toThrow("缺少必填列");
+    ).rejects.toThrow("缺少必填列");
   });
 
-  it("同时支持 xls 并拒绝缺少必填列", () => {
-    expect(
+  it("缺少必填列被拒，xls 老格式直接拒绝并提示转存", async () => {
+    await expect(
       parseImportWorkbook(
-        workbook([["教学班名称"], ["篮球班"]], "xls"),
-        "教学班.xls",
-        "teaching-class",
-      ).valid,
-    ).toBe(1);
-    expect(() =>
-      parseImportWorkbook(
-        workbook([["学号"], ["S001"]]),
+        await workbook([["学号"], ["S001"]]),
         "学生.xlsx",
         "student",
       ),
-    ).toThrow("缺少必填列");
+    ).rejects.toThrow("缺少必填列");
+    await expect(
+      parseImportWorkbook(
+        Buffer.from("d0cf11e0a1b11ae1", "hex"),
+        "教学班.xls",
+        "teaching-class",
+      ),
+    ).rejects.toThrow("另存为 .xlsx");
   });
 });
