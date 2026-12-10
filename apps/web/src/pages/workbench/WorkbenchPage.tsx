@@ -14,6 +14,7 @@ import { AgentGrantOverviewPage } from "../../apps/platform/agent-grants";
 import { OnboardingPage } from "../../apps/platform/onboarding";
 import { OrganizationsPage } from "../../apps/platform/organizations";
 import { SubscriptionsPage } from "../../apps/platform/subscriptions";
+import { AccessorsPage } from "../../apps/school/accessors";
 import { AgentGrantsPage } from "../../apps/school/agent-grants";
 import { ClassesPage } from "../../apps/school/classes";
 import { CollegesPage } from "../../apps/school/colleges";
@@ -345,6 +346,29 @@ export function WorkbenchPage() {
           key={`${identity.id}:${identity.orgId}`}
           identityId={identity.id}
           schoolId={identity.orgId}
+        />
+      ) : selected?.key === "accessors" &&
+        module.code === "base" &&
+        (identity.type === "school" || identity.type === "teacher") ? (
+        <AccessorsPage
+          key={`${identity.id}:accessors:${identity.orgId}`}
+          identityId={identity.id}
+          schoolId={identity.orgId}
+        />
+      ) : selected?.key === "accessors" && module.code === "base" ? (
+        <SchoolWorkspacePage
+          key={`${identity.id}:accessors`}
+          identityId={identity.id}
+          name="谁能访问本校数据"
+          permissions={schoolPermission}
+          renderContent={(school, picker) => (
+            <AccessorsPage
+              key={`${identity.id}:${school.id}`}
+              identityId={identity.id}
+              schoolId={school.id}
+              schoolPicker={picker}
+            />
+          )}
         />
       ) : selected?.key === "agent-grants" && module.code === "base" ? (
         <SchoolWorkspacePage
