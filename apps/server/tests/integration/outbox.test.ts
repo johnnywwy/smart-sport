@@ -129,6 +129,7 @@ beforeAll(async () => {
     S3_BUCKET: "test",
     S3_ACCESS_KEY_ID: "test",
     S3_SECRET_ACCESS_KEY: "test-not-production-value",
+    FIELD_ENCRYPTION_KEY_VERSION: 1,
     FIELD_ENCRYPTION_KEY: Buffer.alloc(32).toString("base64"),
     STUDENT_HMAC_KEY: Buffer.alloc(32).toString("base64"),
     apiDocsEnabled: false,

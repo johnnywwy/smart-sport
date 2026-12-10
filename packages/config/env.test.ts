@@ -84,6 +84,63 @@ describe("environment validation", () => {
       }),
     ).toThrow("JWT_PRIVATE_KEY");
   });
+  it("supports rotated field encryption keys and rejects broken key tables", () => {
+    const oldKey = randomBytes(32).toString("base64");
+    const newKey = randomBytes(32).toString("base64");
+    const rotated = loadConfig("server", {
+      ...valid,
+      FIELD_ENCRYPTION_KEY: newKey,
+      FIELD_ENCRYPTION_KEY_VERSION: "2",
+      FIELD_ENCRYPTION_KEYS_JSON: JSON.stringify({ v1: oldKey, v2: newKey }),
+    });
+    expect(rotated.FIELD_ENCRYPTION_KEY_VERSION).toBe(2);
+    expect(rotated.FIELD_ENCRYPTION_KEYS_JSON).toEqual({
+      v1: oldKey,
+      v2: newKey,
+    });
+    // 不填新变量时保持向后兼容：默认 v1、无密钥表
+    const legacy = loadConfig("server", valid);
+    expect(legacy.FIELD_ENCRYPTION_KEY_VERSION).toBe(1);
+    expect(legacy.FIELD_ENCRYPTION_KEYS_JSON).toBeUndefined();
+    expect(() =>
+      loadConfig("server", {
+        ...valid,
+        FIELD_ENCRYPTION_KEYS_JSON: "not-json",
+      }),
+    ).toThrow("FIELD_ENCRYPTION_KEYS_JSON");
+    expect(() =>
+      loadConfig("server", {
+        ...valid,
+        FIELD_ENCRYPTION_KEYS_JSON: JSON.stringify({ v1: "short" }),
+      }),
+    ).toThrow("FIELD_ENCRYPTION_KEYS_JSON");
+    expect(() =>
+      loadConfig("server", {
+        ...valid,
+        FIELD_ENCRYPTION_KEYS_JSON: JSON.stringify({}),
+      }),
+    ).toThrow("FIELD_ENCRYPTION_KEYS_JSON");
+    // 当前版本 v2 但密钥表缺 v2
+    expect(() =>
+      loadConfig("server", {
+        ...valid,
+        FIELD_ENCRYPTION_KEY_VERSION: "2",
+        FIELD_ENCRYPTION_KEYS_JSON: JSON.stringify({ v1: oldKey }),
+      }),
+    ).toThrow("FIELD_ENCRYPTION_KEYS_JSON");
+    expect(() =>
+      loadConfig("server", { ...valid, FIELD_ENCRYPTION_KEY_VERSION: "0" }),
+    ).toThrow("FIELD_ENCRYPTION_KEY_VERSION");
+    // worker 同样校验
+    const { JWT_PRIVATE_KEY: _k, JWT_KEY_ID: _i, ...worker } = valid;
+    expect(() =>
+      loadConfig("worker", {
+        ...worker,
+        FIELD_ENCRYPTION_KEY_VERSION: "2",
+        FIELD_ENCRYPTION_KEYS_JSON: JSON.stringify({ v1: oldKey }),
+      }),
+    ).toThrow("FIELD_ENCRYPTION_KEYS_JSON");
+  });
   it("never includes unknown environment secrets in parsed output", () => {
     expect(
       loadConfig("server", { ...valid, UNRELATED_SECRET: "not-for-this-app" }),

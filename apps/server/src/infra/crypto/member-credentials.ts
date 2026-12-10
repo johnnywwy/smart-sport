@@ -10,7 +10,44 @@ import { SERVER_CONFIG } from "../../server-config.js";
 
 @Injectable()
 export class MemberCredentials {
-  constructor(@Inject(SERVER_CONFIG) private readonly config: ServerConfig) {}
+  private readonly encryptionKeys: ReadonlyMap<string, Buffer>;
+  private readonly currentVersion: string;
+
+  constructor(@Inject(SERVER_CONFIG) private readonly config: ServerConfig) {
+    const version = config.FIELD_ENCRYPTION_KEY_VERSION ?? 1;
+    this.currentVersion = `v${version}`;
+    const keys = new Map<string, Buffer>(
+      Object.entries(config.FIELD_ENCRYPTION_KEYS_JSON ?? {}).map(
+        ([name, key]) => [name, Buffer.from(key, "base64")],
+      ),
+    );
+    // 当前版本的密钥以 FIELD_ENCRYPTION_KEY 为准，保证只配旧字段时零改动可运行。
+    keys.set(
+      this.currentVersion,
+      Buffer.from(config.FIELD_ENCRYPTION_KEY, "base64"),
+    );
+    this.encryptionKeys = keys;
+  }
+
+  /** 当前写入使用的密文版本前缀，如 v1。 */
+  fieldEncryptionVersion() {
+    return this.currentVersion;
+  }
+
+  /** 密文是否不是当前版本（含格式非法）：非法时由重加密解密环节抛错计数。 */
+  needsReencryption(value: string | null) {
+    if (value === null) return false;
+    const [version, iv, ciphertext, tag] = value.split(":");
+    if (!version || !iv || !ciphertext || !tag) return true;
+    return version !== this.currentVersion;
+  }
+
+  /** 用旧版本密钥解密后用当前密钥重新加密，供后台重加密任务使用。 */
+  reencryptField(value: string) {
+    const decrypted = this.decryptField(value, "字段密文无法解密");
+    if (decrypted === null) throw new Error("字段密文不能为空");
+    return this.encryptFieldValue(decrypted);
+  }
 
   initialPassword() {
     if (this.config.NODE_ENV !== "production") return "123456";
@@ -85,27 +122,31 @@ export class MemberCredentials {
   }
 
   private encryptField(value: string) {
+    return this.encryptFieldValue(value);
+  }
+
+  private encryptFieldValue(value: string) {
     const iv = randomBytes(12);
     const cipher = createCipheriv(
       "aes-256-gcm",
-      Buffer.from(this.config.FIELD_ENCRYPTION_KEY, "base64"),
+      this.encryptionKeys.get(this.currentVersion) as Buffer,
       iv,
     );
     const encrypted = Buffer.concat([
       cipher.update(value, "utf8"),
       cipher.final(),
     ]);
-    return `v1:${iv.toString("base64")}:${encrypted.toString("base64")}:${cipher.getAuthTag().toString("base64")}`;
+    return `${this.currentVersion}:${iv.toString("base64")}:${encrypted.toString("base64")}:${cipher.getAuthTag().toString("base64")}`;
   }
 
   private decryptField(value: string | null, invalidMessage: string) {
     if (value === null) return null;
     const [version, iv, ciphertext, tag] = value.split(":");
-    if (version !== "v1" || !iv || !ciphertext || !tag)
-      throw new Error(invalidMessage);
+    const key = version ? this.encryptionKeys.get(version) : undefined;
+    if (!key || !iv || !ciphertext || !tag) throw new Error(invalidMessage);
     const decipher = createDecipheriv(
       "aes-256-gcm",
-      Buffer.from(this.config.FIELD_ENCRYPTION_KEY, "base64"),
+      key,
       Buffer.from(iv, "base64"),
     );
     decipher.setAuthTag(Buffer.from(tag, "base64"));

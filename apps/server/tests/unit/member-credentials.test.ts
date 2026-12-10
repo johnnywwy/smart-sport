@@ -61,6 +61,50 @@ describe("成员初始凭证", () => {
     expect(() => credentials.maskedPhone(parts.join(":"))).toThrow();
   });
 
+  it("多版本密钥：旧密文可读、可重加密到当前版本，缺钥与篡改仍抛错", () => {
+    const v1Credentials = new MemberCredentials(config);
+    const legacy = v1Credentials.encryptPhone("13800001234");
+    expect(legacy.startsWith("v1:")).toBe(true);
+    const newKey = randomBytes(32).toString("base64");
+    const rotated = new MemberCredentials({
+      ...config,
+      FIELD_ENCRYPTION_KEY: newKey,
+      FIELD_ENCRYPTION_KEY_VERSION: 2,
+      FIELD_ENCRYPTION_KEYS_JSON: {
+        v1: config.FIELD_ENCRYPTION_KEY,
+        v2: newKey,
+      },
+    } as ServerConfig);
+    expect(rotated.fieldEncryptionVersion()).toBe("v2");
+    expect(rotated.maskedPhone(legacy)).toBe("138****1234");
+    expect(rotated.needsReencryption(legacy)).toBe(true);
+    expect(rotated.needsReencryption(null)).toBe(false);
+    const upgraded = rotated.reencryptField(legacy);
+    expect(upgraded.startsWith("v2:")).toBe(true);
+    expect(rotated.needsReencryption(upgraded)).toBe(false);
+    expect(rotated.decryptPhone(upgraded)).toBe("13800001234");
+    expect(rotated.encryptPhone("x").startsWith("v2:")).toBe(true);
+    // 缺少 v1 钥时旧密文不可读
+    const missing = new MemberCredentials({
+      ...config,
+      FIELD_ENCRYPTION_KEY: newKey,
+      FIELD_ENCRYPTION_KEY_VERSION: 2,
+    } as ServerConfig);
+    expect(() => missing.maskedPhone(legacy)).toThrow();
+    // 当前版本以 FIELD_ENCRYPTION_KEY 为准：密钥表里的 v2 不同值也不影响新写入
+    const override = new MemberCredentials({
+      ...config,
+      FIELD_ENCRYPTION_KEY: newKey,
+      FIELD_ENCRYPTION_KEY_VERSION: 2,
+      FIELD_ENCRYPTION_KEYS_JSON: {
+        v2: randomBytes(32).toString("base64"),
+      },
+    } as ServerConfig);
+    expect(override.decryptPhone(rotated.encryptPhone("13800001234"))).toBe(
+      "13800001234",
+    );
+  });
+
   it("证件号加密解密、默认脱敏与归一化HMAC哈希", () => {
     const credentials = new MemberCredentials(config);
     const idNo = "33010220120101123x";

@@ -360,6 +360,7 @@ export async function roleManagementFixture(
   const config = {
     ...storage,
     NODE_ENV: "test",
+    FIELD_ENCRYPTION_KEY_VERSION: 1,
     FIELD_ENCRYPTION_KEY: randomBytes(32).toString("base64"),
     STUDENT_HMAC_KEY: randomBytes(32).toString("base64"),
     JWT_PRIVATE_KEY: pair.privateKey
