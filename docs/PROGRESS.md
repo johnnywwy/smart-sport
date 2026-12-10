@@ -1,5 +1,12 @@
 # 地基 M1 进度记录
 
+## 2026-12-10 · T-181 生产镜像与 Compose 编排
+
+- 新增 `deploy/production/`：后端多阶段镜像（server/worker 分 target，非 root，保留迁移与区划种子相对路径）、前端镜像（HeroUI 密钥走 BuildKit secret 注入，不进镜像层）、Nginx 网关（安全响应头、上传放宽、同域反代）、生产 Compose（postgres/redis/minio/migrate/server/worker/web，migrate 一次性先行：public/outbox 迁移 + 学校库增量 + 目录同步 + 区划导入）、`.env.production.example` 模板与 `backup.sh`（pg_dump 自定义格式 + `pg_restore --list` 校验，保留 7 天）。
+- 真实验证：server 与 worker 镜像构建成功并确认入口、迁移文件与区划种子相对路径在镜像内可用（区划 3223 条）；用一次性环境把全栈拉起，migrate 完成 54 个 public 迁移、目录同步（应用 5、功能 26、菜单 26、内置角色 16）与区划导入，server `/health/ready` 三项全通，生产 OpenAPI 返回 404，worker 队列消费者就绪；验证后已清理测试容器、卷与临时密钥文件。
+- 前端镜像在拿到真实 HeroUI 密钥前无法在本地完成（构建在 `setup:hero` 密钥格式校验处停下，Dockerfile 本身无错）；本地已安装的 Pro 组件可正常构建前端产物。发布时按 `deploy/production/README.md` 注入密钥并按实际产物更新 CSP 哈希。
+- 未新增依赖、未改业务代码、未触碰生产服务器；试运行形态（`deploy/host/`）保持不变，不替代本编排。
+
 ## 2026-12-10 · T-180 主流程浏览器验收（本地）
 
 - 新增单文件验收脚本 `tests/e2e/main-flow.mjs`：用本机 Chrome 真实走通登录 → 选择平台管理模块 → 平台工作台，并进入学校开通六步（试用）创建带时间戳的测试学校与管理员。

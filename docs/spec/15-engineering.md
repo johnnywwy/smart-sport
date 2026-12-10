@@ -109,6 +109,8 @@ Docker Compose 服务：postgres、redis、minio、migrate（一次性）、serv
 
 server 收到 SIGTERM 后停止接收新请求，处理完进行中的请求再退出（最长 30 秒）。
 
+**生产编排（T-181，2026-12-10）**：`deploy/production/` 提供一条命令部署——`docker compose --env-file .env.production -f deploy/production/compose.yaml up -d --build`。其中 migrate 为一次性服务，依次执行 public/outbox 迁移、学校库增量迁移、目录同步与区划导入，完成后才放行 server/worker；server 与 worker 分镜像、非 root 运行；前端镜像的 HeroUI 密钥走 BuildKit secret，禁止写入镜像层或仓库；生产环境关闭 OpenAPI。每日备份脚本 `deploy/production/backup.sh` 用 pg_dump 自定义格式并校验 `pg_restore --list`，保留 7 天，异地存放由部署方把备份目录挂到异地存储后调用。
+
 **试运行形态**：`deploy/host/` 是一台服务器上的试运行部署（systemd 运行 server、worker、Nginx；Redis、MinIO 用容器；PostgreSQL 用服务器共享实例）。它不替代上面的 Compose 生产编排，也不算 T-181 完成。`deploy/host/` 只放本项目需要的文件，已有的服务器运维脚本保持现状（见 REVIEW R-05），以后新增的部署文件只放本项目需要的内容。
 
 **数据库版本**：统一为 PostgreSQL 18.6（2026-11-18 确认）。开发容器（`deploy/compose.dev.yaml`）、集成测试的 Testcontainers 镜像、生产必须是同一个小版本：
