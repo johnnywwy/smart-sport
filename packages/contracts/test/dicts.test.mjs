@@ -12,6 +12,7 @@ import {
   dictTypeParamsSchema,
   identityTypeSchema,
   organizationTypeSchema,
+  restoreDictItemSchema,
   updateDictItemSchema,
 } from "../dist/index.js";
 
@@ -70,6 +71,8 @@ test("新增不接受技术值、来源、使用标记；更新删除必须携�
   assert.equal(updateDictItemSchema.safeParse(valid).success, false);
   assert.equal(deleteDictItemSchema.safeParse({ version: -1 }).success, false);
   assert.equal(deleteDictItemSchema.safeParse({}).success, false);
+  assert.ok(restoreDictItemSchema.safeParse({ version: 3 }).success);
+  assert.equal(restoreDictItemSchema.safeParse({}).success, false);
 });
 test("严格路由、分页筛选和响应示例，错误码已声明", () => {
   assert.ok(dictTypeParamsSchema.safeParse({ typeCode: "stage" }).success);
@@ -80,6 +83,9 @@ test("严格路由、分页筛选和响应示例，错误码已声明", () => {
   assert.ok(dictItemParamsSchema.safeParse({ id: dictItemExample.id }).success);
   assert.equal(dictItemParamsSchema.safeParse({ id: "x" }).success, false);
   assert.equal(dictItemQuerySchema.parse({ enabled: "false" }).enabled, false);
+  assert.equal(dictItemQuerySchema.parse({ deleted: "true" }).deleted, true);
+  assert.equal(dictItemQuerySchema.parse({ deleted: "false" }).deleted, false);
+  assert.equal(dictItemQuerySchema.safeParse({ deleted: "1" }).success, false);
   assert.equal(dictItemQuerySchema.safeParse({ enabled: "0" }).success, false);
   assert.equal(
     dictItemQuerySchema.safeParse({ sort: "value:asc" }).success,

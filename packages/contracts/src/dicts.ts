@@ -3,6 +3,7 @@ import {
   idSchema,
   paginatedSchema,
   paginationQuerySchema,
+  timestampSchema,
   versionSchema,
 } from "./common.js";
 
@@ -37,6 +38,9 @@ export const updateDictItemSchema = z.strictObject({
   version: versionSchema,
 });
 export const deleteDictItemSchema = z.strictObject({ version: versionSchema });
+export const restoreDictItemSchema = z.strictObject({
+  version: versionSchema,
+});
 export const dictItemQuerySchema = paginationQuerySchema
   .extend({
     keyword: z.string().trim().max(64).optional(),
@@ -47,6 +51,10 @@ export const dictItemQuerySchema = paginationQuerySchema
     sort: z
       .enum(["sort:asc", "sort:desc", "label:asc", "label:desc"])
       .default("sort:asc"),
+    deleted: z
+      .enum(["true", "false"])
+      .transform((v) => v === "true")
+      .optional(),
   })
   .strict();
 export const dictTypeSchema = z.strictObject({
@@ -68,7 +76,8 @@ export const dictItemSchema = z.strictObject({
   isSystem: z.boolean(),
   used: z.boolean(),
   version: versionSchema,
-  allowedActions: z.array(z.enum(["update", "delete"])),
+  deletedAt: timestampSchema.nullable().optional(),
+  allowedActions: z.array(z.enum(["update", "delete", "restore"])),
 });
 export const dictItemListSchema = paginatedSchema(dictItemSchema);
 export const dictOptionsSchema = z.array(
@@ -82,3 +91,5 @@ export type DictItem = z.infer<typeof dictItemSchema>;
 export type DictItemQuery = z.infer<typeof dictItemQuerySchema>;
 export type CreateDictItem = z.infer<typeof createDictItemSchema>;
 export type UpdateDictItem = z.infer<typeof updateDictItemSchema>;
+export type DeleteDictItem = z.infer<typeof deleteDictItemSchema>;
+export type RestoreDictItem = z.infer<typeof restoreDictItemSchema>;
