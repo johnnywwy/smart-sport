@@ -1,5 +1,6 @@
 import { Inject, Injectable } from "@nestjs/common";
 import {
+  auditOutboxEventInputSchema,
   idSchema,
   type OutboxEventInput,
   type OutboxReference,
@@ -25,6 +26,24 @@ export const outboxJobId = (reference: OutboxReference) =>
   `${reference.datasource}--${reference.eventId}`;
 export type { OutboxEvent, OutboxTransaction } from "./outbox.repository.js";
 
+function parseStoredEvent(event: {
+  topic: OutboxEventInput["topic"];
+  schoolId: string | null;
+  payload: OutboxEventInput["payload"];
+}) {
+  if (event.topic === "audit.recorded")
+    return auditOutboxEventInputSchema.parse({
+      topic: event.topic,
+      schoolId: event.schoolId,
+      payload: event.payload,
+    });
+  return outboxEventInputSchema.parse({
+    topic: event.topic,
+    schoolId: event.schoolId,
+    payload: event.payload,
+  });
+}
+
 @Injectable()
 export class OutboxService {
   constructor(
@@ -36,7 +55,10 @@ export class OutboxService {
     input: OutboxEventInput,
     actorId: string | null = null,
   ) {
-    const event = outboxEventInputSchema.parse(input);
+    const event =
+      input.topic === "audit.recorded"
+        ? auditOutboxEventInputSchema.parse(input)
+        : outboxEventInputSchema.parse(input);
     const [row] = await this.repository.append(
       tx,
       event,
@@ -78,11 +100,7 @@ export class OutboxDispatcherService {
           const row = await this.repository.dispatchOne(
             source,
             async (event) => {
-              outboxEventInputSchema.parse({
-                topic: event.topic,
-                schoolId: event.schoolId,
-                payload: event.payload,
-              });
+              parseStoredEvent(event);
               await publish(source, event);
             },
           );
@@ -113,11 +131,7 @@ export class OutboxConsumerService {
     const event = await this.repository.event(reference);
     if (!event || event.topic !== topic)
       throw new Error("事件不存在或主题不匹配");
-    outboxEventInputSchema.parse({
-      topic: event.topic,
-      schoolId: event.schoolId,
-      payload: event.payload,
-    });
+    parseStoredEvent(event);
     return event;
   }
   /** 处理器只能在目标事务中写数据库；外部副作用须自行使用事件ID幂等。 */
@@ -133,11 +147,7 @@ export class OutboxConsumerService {
     const event = await this.repository.event(reference);
     if (!event || event.topic !== topic)
       throw new Error("事件不存在或主题不匹配");
-    outboxEventInputSchema.parse({
-      topic: event.topic,
-      schoolId: event.schoolId,
-      payload: event.payload,
-    });
+    parseStoredEvent(event);
     return this.repository.consume(target, consumer, reference, (tx) =>
       effect(tx, event),
     );

@@ -21,7 +21,6 @@ import {
   IdentityContextService,
 } from "../../platform/identity-context/index.js";
 import { SchoolDataScopeService } from "../data-scope/index.js";
-import { ClassMutationsService } from "./class-mutations.service.js";
 import { ClassesRepository } from "./classes.repository.js";
 
 @Injectable()
@@ -33,8 +32,6 @@ export class ClassOptionsService {
     private readonly scopes: SchoolDataScopeService,
     @Inject(IdentityContextService)
     private readonly contexts: IdentityContextService,
-    @Inject(ClassMutationsService)
-    private readonly mutations: ClassMutationsService,
   ) {}
   async options(
     schoolId: string,
@@ -175,7 +172,7 @@ export class ClassOptionsService {
     action: "view" | "create",
     university = false,
   ) {
-    if (action === "create" && !this.mutations.supports(school)) return [];
+    // 独立数据源可写，新增候选不再按数据源拦截
     const selection = scope.selection;
     const whole =
       selection.grades === undefined &&

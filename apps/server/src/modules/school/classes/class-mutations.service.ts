@@ -41,8 +41,8 @@ export class ClassMutationsService {
     @Inject(IdentityContextService)
     private readonly contexts: IdentityContextService,
   ) {}
-  supports(school: SchoolDatabase) {
-    return this.repository.isLocal(school);
+  supports(_school: SchoolDatabase) {
+    return true;
   }
   create(
     schoolId: string,
@@ -82,7 +82,7 @@ export class ClassMutationsService {
     return this.write("delete", schoolId, id, calendar, input, actor, metadata);
   }
   /** 幂等重放前只校验权限边界；版本与业务前置条件留在真正写事务中。 */
-  authorize(
+  async authorize(
     action: "create" | "update" | "delete",
     schoolId: string,
     id: string | null,
@@ -91,8 +91,9 @@ export class ClassMutationsService {
     actor: IdentityContext,
   ) {
     schoolId = schoolId.toLowerCase();
-    return this.repository.transaction(async (tx) => {
-      await this.boundary(tx, schoolId);
+    const school0 = await this.tenants.forSchool(schoolId);
+    return this.repository.transactionFor(school0.datasourceKey, async (tx) => {
+      await this.boundaryFor(school0.datasourceKey, tx, schoolId);
       const { context: fresh, revision } = await this.contexts.loadSnapshot(
         actor.identityId,
         actor.client,
@@ -109,8 +110,6 @@ export class ClassMutationsService {
         calendar,
       );
       const school = await this.tenants.forSchool(schoolId);
-      if (!this.repository.isLocal(school))
-        throw new ServiceUnavailableException("学校数据源已变化，请重试");
       if (
         id &&
         !(await this.repository.visible(tx, school, scope, id.toLowerCase()))
@@ -138,8 +137,12 @@ export class ClassMutationsService {
   ) {
     schoolId = schoolId.toLowerCase();
     try {
-      return await this.repository.transaction(async (tx) => {
-        await this.boundary(tx, schoolId);
+      const school0 = await this.tenants
+        .forSchool(schoolId)
+        .catch(() => undefined);
+      const dsKey = school0?.datasourceKey ?? "default";
+      return await this.repository.transactionFor(dsKey, async (tx) => {
+        await this.boundaryFor(dsKey, tx, schoolId);
         const { context: fresh, revision } = await this.contexts.loadSnapshot(
           actor.identityId,
           actor.client,
@@ -156,8 +159,6 @@ export class ClassMutationsService {
           calendar,
         );
         const school = await this.tenants.forSchool(schoolId);
-        if (!this.repository.isLocal(school))
-          throw new ServiceUnavailableException("学校数据源已变化，请重试");
         const targetId = id?.toLowerCase() ?? v7();
         const before =
           action === "create"
@@ -246,7 +247,7 @@ export class ClassMutationsService {
           "status",
           "deletedAt",
         ] as const;
-        await this.repository.audit(tx, {
+        await this.repository.auditWrite(tx, dsKey, {
           userId: actor.userId,
           identityId: actor.identityId,
           orgId: fresh.orgId,
@@ -284,13 +285,14 @@ export class ClassMutationsService {
       throw error;
     }
   }
-  private async boundary(tx: ClassTransaction, schoolId: string) {
-    const row = await this.repository.lock(tx, schoolId);
-    if (row?.status !== "active") throw new ApiException(90004);
-    if (row.datasource !== "default")
-      throw new ServiceUnavailableException(
-        "独立数据源的班级写入尚待审计事件投递接入",
-      );
+  private async boundaryFor(
+    datasourceKey: string,
+    tx: ClassTransaction,
+    schoolId: string,
+  ) {
+    const row = await this.repository.lockFor(datasourceKey, tx, schoolId);
+    if (datasourceKey === "default" && row?.status !== "active")
+      throw new ApiException(90004);
   }
   /** 新增和编辑后的字段也必须落在该动作范围，避免把班级移到范围外。 */
   private allows(scope: SchoolRowScope, input: CreateClass, id?: string) {

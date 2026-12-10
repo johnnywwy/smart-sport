@@ -21,8 +21,10 @@ import {
 } from "../../src/modules/school/data-scope/index.js";
 import { scopeFixture } from "./scope.js";
 
-export async function schoolDataScopeFixture() {
-  const f = await scopeFixture();
+export async function schoolDataScopeFixture(
+  options: { remoteDatasource?: boolean } = {},
+) {
+  const f = await scopeFixture(false, options);
   const sources = f.app.get(DataSourceRegistry);
   const tenantRepository = new TenantRepository(sources.get().db);
   const tenants = new TenantService(tenantRepository, sources);
@@ -38,13 +40,18 @@ export async function schoolDataScopeFixture() {
     f.app.get(AgentGrantsRepository),
   );
   let code = 7000000000;
-  async function school(stageYears: Record<string, number> = { "2": 3 }) {
+  async function school(
+    stageYears: Record<string, number> = { "2": 3 },
+    options: { datasource?: string } = {},
+  ) {
     const id = await f.school();
     await f.pool.query(
       "INSERT INTO public.school_profiles(school_id,school_code,stages,stage_years,nature) VALUES($1,$2,$3,$4,'公办')",
       [id, String(++code), Object.keys(stageYears).map(Number), stageYears],
     );
-    const result = await migrator.provisionSchool(id);
+    const result = await migrator.provisionSchool(id, {
+      datasource: options.datasource,
+    });
     if (result.status !== "active") throw new Error("测试学校建库失败");
     return tenants.forSchool(id);
   }
@@ -106,7 +113,7 @@ export async function schoolDataScopeFixture() {
       ],
     );
     await f.pool.query(
-      "INSERT INTO public.role_grants(role_id,app_code,feature_code,level) SELECT $1,app_code,code,CASE WHEN app_code='school' AND code IN ('class','teaching-class','student') THEN $2 ELSE 'none' END FROM public.features",
+      "INSERT INTO public.role_grants(role_id,app_code,feature_code,level) SELECT $1,app_code,code,CASE WHEN app_code='school' AND code IN ('class','teaching-class','student','college') THEN $2 ELSE 'none' END FROM public.features",
       [id, level],
     );
     await f.pool.query("INSERT INTO public.identity_roles VALUES($1,$2)", [

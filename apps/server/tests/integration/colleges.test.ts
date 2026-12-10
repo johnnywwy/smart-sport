@@ -602,7 +602,7 @@ it("查询和写事务均重验撤权，仅新增动作无需查看权限", asyn
     11101,
   );
 });
-it("宽限只读、应用未开与独立数据源写入限制不放行，后台不返回不可用写动作", async () => {
+it("宽限只读、应用未开与未配置数据源写入不放行，后台不返回不可用写动作", async () => {
   const s = await f.school({ "4": 4 });
   await create(s.schoolId);
   const today = shanghaiDate(new Date());
@@ -630,10 +630,11 @@ it("宽限只读、应用未开与独立数据源写入限制不放行，后台�
     "UPDATE public.school_tenants SET datasource='separate' WHERE school_id=$1",
     [separate.schoolId],
   );
+  // 未在本注册表配置的数据源必须安全失败（500），不得静默成功或半写。
   expect(
     (await f.request(url(separate.schoolId), "POST", { name: "不可写" }))
       .status,
-  ).toBe(503);
+  ).toBe(500);
 });
 it("并发新增专业与删除学院、新增行政班与删除专业不留下失效归属", async () => {
   const s = await f.school({ "4": 4 }),
@@ -680,7 +681,7 @@ it("并发新增专业与删除学院、新增行政班与删除专业不留下�
     );
   }
 });
-it("学院部门范围即时生效，任教大学班级不扩大为整个学院管理，跨源不显示写动作", async () => {
+it("学院部门范围即时生效，任教大学班级不扩大为整个学院管理", async () => {
   const s = await f.school({ "4": 4 }),
     c = await create(s.schoolId),
     b = await create(s.schoolId, "第二学院");
@@ -748,17 +749,6 @@ it("学院部门范围即时生效，任教大学班级不扩大为整个学院�
     academicYearId: term.academicYearId,
   });
   expect((await list(s.schoolId, "colleges", teacher.token)).items).toEqual([]);
-  const repo = f.app.get(CollegesRepository),
-    spy = vi.spyOn(repo, "isLocal").mockReturnValue(false);
-  try {
-    expect(
-      (await list(s.schoolId)).items.every(
-        (row) => row.allowedActions.length === 0,
-      ),
-    ).toBe(true);
-  } finally {
-    spy.mockRestore();
-  }
 });
 it("页面新增能力区分全校查看和负责学院新增，撤权与跨校不放行", async () => {
   const s = await f.school({ "4": 4 }),
@@ -824,7 +814,7 @@ it("页面新增能力区分全校查看和负责学院新增，撤权与跨校�
     revoke.mockRestore();
   }
 });
-it("院系页面在宽限与不可用跨源状态不提供新增能力，中小学不显示菜单", async () => {
+it("院系页面在宽限只读状态不提供新增能力，中小学不显示菜单", async () => {
   const university = await f.school({ "4": 4 }),
     basic = await f.school({ "1": 6 });
   const a = await create(university.schoolId);
@@ -851,18 +841,6 @@ it("院系页面在宽限与不可用跨源状态不提供新增能力，中小�
     ).toBe(visible);
   }
   await rejected(await f.request(`${url(basic.schoolId)}/options`), 404, 90004);
-  const repo = f.app.get(CollegesRepository),
-    unavailable = vi.spyOn(repo, "isLocal").mockReturnValue(false);
-  try {
-    const r = await f.request(
-      `${url(university.schoolId)}/options?collegeId=${a.id}`,
-    );
-    expect(await r.json()).toMatchObject({
-      data: { canCreateCollege: false, canCreateMajor: false },
-    });
-  } finally {
-    unavailable.mockRestore();
-  }
   const today = shanghaiDate(new Date());
   await f.pool.query(
     "UPDATE public.school_subscriptions SET service_start=$2,service_end=$3,grace_days=2 WHERE school_id=$1",

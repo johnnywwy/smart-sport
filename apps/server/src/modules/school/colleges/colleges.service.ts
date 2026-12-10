@@ -65,34 +65,32 @@ export class CollegesService {
           throw new ApiException(90004);
         let canCreateCollege = false,
           canCreateMajor = false;
-        if (this.repository.isLocal(school)) {
-          try {
-            const creation = await this.scopes.resolveStructure(
-              actor.identityId,
-              "school:college:create",
-              schoolId,
-            );
-            const selection = creation.selection;
-            canCreateCollege =
-              selection.grades === undefined &&
-              selection.collegeIds === undefined &&
-              selection.classIds === undefined;
-            canCreateMajor =
-              !!collegeId &&
-              !!(await this.repository.visible(
-                school.db,
-                school,
-                creation,
-                "college",
-                collegeId,
-              ));
-          } catch (error) {
-            if (
-              !(error instanceof ApiException) ||
-              ![11101, 90004, 13001, 13002, 13003].includes(error.code)
-            )
-              throw error;
-          }
+        try {
+          const creation = await this.scopes.resolveStructure(
+            actor.identityId,
+            "school:college:create",
+            schoolId,
+          );
+          const selection = creation.selection;
+          canCreateCollege =
+            selection.grades === undefined &&
+            selection.collegeIds === undefined &&
+            selection.classIds === undefined;
+          canCreateMajor =
+            !!collegeId &&
+            !!(await this.repository.visible(
+              school.db,
+              school,
+              creation,
+              "college",
+              collegeId,
+            ));
+        } catch (error) {
+          if (
+            !(error instanceof ApiException) ||
+            ![11101, 90004, 13001, 13002, 13003].includes(error.code)
+          )
+            throw error;
         }
         if (await this.contexts.isCurrent(revision))
           return collegeCapabilitiesSchema.parse({
@@ -172,7 +170,7 @@ export class CollegesService {
           id?.toLowerCase(),
         );
         const actions = new Map<string, Set<string>>();
-        if (result.items.length && this.repository.isLocal(school))
+        if (result.items.length)
           for (const action of ["update", "delete"] as const) {
             try {
               const s = await this.scopes.resolveStructure(

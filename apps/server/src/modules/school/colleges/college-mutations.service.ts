@@ -93,13 +93,15 @@ export class CollegeMutationsService {
     const { kind, action, input } = request;
     const schoolId = request.schoolId.toLowerCase(),
       id = request.id?.toLowerCase();
-    return this.repository.transaction(async (tx) => {
-      const tenant = await this.repository.lock(tx, schoolId);
-      if (tenant?.status !== "active") throw new ApiException(90004);
-      if (tenant.datasource !== "default")
-        throw new ServiceUnavailableException(
-          "独立数据源的院系写入尚待审计事件投递接入",
-        );
+    const known = await this.tenants.forSchool(schoolId);
+    return this.repository.transactionFor(known.datasourceKey, async (tx) => {
+      const tenant = await this.repository.lockFor(
+        known.datasourceKey,
+        tx,
+        schoolId,
+      );
+      if (known.datasourceKey === "default" && tenant?.status !== "active")
+        throw new ApiException(90004);
       const { context: fresh, revision } = await this.contexts.loadSnapshot(
         actor.identityId,
         actor.client,
@@ -115,8 +117,6 @@ export class CollegeMutationsService {
         schoolId,
       );
       const school = await this.tenants.forSchool(schoolId);
-      if (!this.repository.isLocal(school))
-        throw new ServiceUnavailableException("学校数据源已变化，请重试");
       const visible = id
         ? await this.repository.visible(tx, school, scope, kind, id)
         : undefined;
@@ -215,7 +215,7 @@ export class CollegeMutationsService {
         kind === "college"
           ? ["name", "sort", "deletedAt"]
           : ["name", "collegeId", "deletedAt"];
-      await this.repository.audit(tx, {
+      await this.repository.auditWrite(tx, known.datasourceKey, {
         userId: actor.userId,
         identityId: actor.identityId,
         orgId: fresh.orgId,

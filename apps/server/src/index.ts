@@ -15,6 +15,7 @@ export {
 } from "./infra/tenant/provision-job.js";
 export { createJobExecutions } from "./modules/foundation/jobs/job-execution.module.js";
 export { EmailMessagesDao } from "./modules/foundation/notifications/index.js";
+export { AuditOutboxConsumer } from "./modules/foundation/outbox/audit-outbox-consumer.service.js";
 export {
   createOutboxServices,
   OutboxConsumerService,

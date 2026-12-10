@@ -308,9 +308,20 @@ export async function roleManagementFixture(
     | "S3_SECRET_ACCESS_KEY"
   >,
   schoolControllers: Type[] = [],
+  options: { remoteDatasource?: boolean } = {},
 ) {
   const postgres = await new PostgreSqlContainer(POSTGRES_IMAGE).start();
   const pool = new pg.Pool({ connectionString: postgres.getConnectionUri() });
+  let remotePool: pg.Pool | undefined;
+  let remoteUri: string | undefined;
+  if (options.remoteDatasource) {
+    await pool.query("CREATE DATABASE remote_school");
+    remoteUri = postgres
+      .getConnectionUri()
+      .replace(/\/[^/]+$/, "/remote_school");
+    remotePool = new pg.Pool({ connectionString: remoteUri });
+    await migrateOutbox(remotePool);
+  }
   await migratePublic(pool);
   await migrateOutbox(pool);
   await syncCatalog(pool);
@@ -388,7 +399,7 @@ export async function roleManagementFixture(
         useFactory: () =>
           new DataSourceRegistry({
             DATABASE_URL: postgres.getConnectionUri(),
-            EXTRA_DATASOURCES: {},
+            EXTRA_DATASOURCES: remoteUri ? { remote: remoteUri } : {},
           }),
       },
       OnboardingAdministratorService,
@@ -659,6 +670,7 @@ export async function roleManagementFixture(
     stop: async () => {
       await app.close();
       await security.stop();
+      await remotePool?.end();
       await pool.end();
       await postgres.stop();
     },

@@ -44,24 +44,22 @@ export class TeachingClassesService {
       query,
       actor,
       "school:teaching-class:view",
-      async (school) => {
+      async (_school) => {
         let canCreate = false;
-        if (this.repository.isLocal(school)) {
-          try {
-            await this.scopes.resolve(
-              actor.identityId,
-              "school:teaching-class:create",
-              schoolId,
-              query,
-            );
-            canCreate = true;
-          } catch (error) {
-            if (
-              !(error instanceof ApiException) ||
-              ![11101, 90004, 13001, 13002, 13003].includes(error.code)
-            )
-              throw error;
-          }
+        try {
+          await this.scopes.resolve(
+            actor.identityId,
+            "school:teaching-class:create",
+            schoolId,
+            query,
+          );
+          canCreate = true;
+        } catch (error) {
+          if (
+            !(error instanceof ApiException) ||
+            ![11101, 90004, 13001, 13002, 13003].includes(error.code)
+          )
+            throw error;
         }
         return teachingClassCapabilitiesSchema.parse({ canCreate });
       },
@@ -88,7 +86,7 @@ export class TeachingClassesService {
         );
         const ids = result.items.map((row) => row.id);
         const actions = new Map<string, Set<string>>();
-        if (ids.length && this.repository.isLocal(school)) {
+        if (ids.length) {
           for (const action of ["update", "delete"] as const) {
             try {
               const actionScope = await this.scopes.resolve(

@@ -3,8 +3,11 @@ import { v7 } from "uuid";
 import { roleManagementFixture } from "./role-management.js";
 import { seedSchoolService } from "./school-service.js";
 
-export async function scopeFixture(withAuth = false) {
-  const f = await roleManagementFixture(withAuth);
+export async function scopeFixture(
+  withAuth = false,
+  options: { remoteDatasource?: boolean } = {},
+) {
+  const f = await roleManagementFixture(withAuth, undefined, [], options);
   await f.pool.query(`
     INSERT INTO public.regions(code,name,level,parent_code,path) VALUES
     ('990100','市甲',2,'990000','990000.990100'),

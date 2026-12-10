@@ -16,7 +16,6 @@ import {
   IdentityContextService,
 } from "../../platform/identity-context/index.js";
 import { SchoolDataScopeService } from "../data-scope/index.js";
-import { ClassMutationsService } from "./class-mutations.service.js";
 import { ClassesRepository } from "./classes.repository.js";
 
 @Injectable()
@@ -28,8 +27,6 @@ export class ClassesService {
     private readonly scopes: SchoolDataScopeService,
     @Inject(IdentityContextService)
     private readonly contexts: IdentityContextService,
-    @Inject(ClassMutationsService)
-    private readonly mutations: ClassMutationsService,
   ) {}
   async read(
     schoolId: string,
@@ -106,7 +103,7 @@ export class ClassesService {
         );
         const ids = result.items.map((row) => row.id);
         const actions = new Map<string, Set<string>>();
-        if (ids.length && this.mutations.supports(school))
+        if (ids.length)
           for (const action of ["update", "delete"] as const) {
             try {
               const actionScope = await this.scopes.resolve(

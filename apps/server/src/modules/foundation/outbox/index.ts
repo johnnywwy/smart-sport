@@ -6,6 +6,7 @@ import {
   OutboxService,
 } from "./outbox.service.js";
 
+export { AuditOutboxConsumer } from "./audit-outbox-consumer.service.js";
 export {
   OutboxConsumerService,
   OutboxDispatcherService,

@@ -10,6 +10,7 @@ import { TenantRepository } from "./tenant.repository.js";
 export type SchoolDatabase = Readonly<{
   schoolId: string;
   db: NodePgDatabase;
+  datasourceKey: string;
   t: ReturnType<typeof createSchoolTables>;
 }>;
 
@@ -56,6 +57,7 @@ export class TenantService {
     const value = Object.freeze({
       schoolId: id,
       db: this.sources.get(datasource).db,
+      datasourceKey: datasource,
       t: createSchoolTables(schemaName),
     });
     // 有界缓存；版本失效后重新建表对象，不依赖进程间消息的投递时序。
@@ -67,22 +69,35 @@ export class TenantService {
     return value;
   }
 
-  /** 默认数据源写事务使用同一连接；独立数据源由调用方拒绝写入。 */
+  /**
+   * 写事务必须与登记的数据源一致：默认取平台连接，独立取其所属数据源连接。
+   * 跨数据源时调用方事务已在调用方数据源提交，登记不可见或键不一致直接拒绝，
+   * 禁止误用平台事务写独立库导致静默失败。
+   */
   async forSchoolTransaction(
     db: NodePgDatabase,
     schoolId: string,
   ): Promise<SchoolDatabase> {
     if (!validate(schoolId)) throw new ApiException(90004);
-    const snapshot = await this.repository.snapshotFrom(db, schoolId);
+    const snapshot = await this.repository.snapshot(schoolId);
     if (
       snapshot?.tenant?.status !== "active" ||
       snapshot.tenant.schemaName !== schoolSchemaName(schoolId)
     )
       throw new ApiException(90004);
-    if (snapshot.tenant.datasource !== "default") throw new ApiException(13004);
+    const datasource = snapshot.tenant.datasource;
+    // 事务可能来自同一连接池的另一 Drizzle 包装（测试夹具即如此），
+    // 通过注册表回溯事务所属数据源，与登记数据源不一致则拒绝。
+
+    if (
+      this.sources.keyOfDb(db) !== datasource &&
+      db !== this.sources.get(datasource).db
+    )
+      throw new ApiException(13004);
     return Object.freeze({
       schoolId: schoolId.toLowerCase(),
       db,
+      datasourceKey: datasource,
       t: createSchoolTables(snapshot.tenant.schemaName),
     });
   }

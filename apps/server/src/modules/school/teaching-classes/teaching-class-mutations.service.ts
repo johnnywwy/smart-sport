@@ -41,7 +41,6 @@ export class TeachingClassMutationsService {
       calendar,
     );
     const school = await this.tenants.forSchool(scope.schoolId);
-    if (!this.repository.isLocal(school)) throw new ApiException(13004);
     if (id) {
       const target = await this.repository.findScoped(
         school,
@@ -59,8 +58,8 @@ export class TeachingClassMutationsService {
     actor: IdentityContext,
     metadata: Metadata,
   ) {
-    return this.repository.transaction(async (tx) => {
-      await this.repository.lock(tx, schoolId);
+    return this.withTransaction(schoolId, async (tx, datasourceKey) => {
+      await this.repository.lockFor(datasourceKey, tx, schoolId);
       const scope = await this.scopes.resolve(
         actor.identityId,
         "school:teaching-class:create",
@@ -82,7 +81,7 @@ export class TeachingClassMutationsService {
         updatedBy: actor.userId,
       });
       if (!created) throw new ApiException(90004);
-      await this.repository.audit(tx, {
+      await this.auditWrite(tx, datasourceKey, school, {
         orgId: scope.schoolId,
         schoolId: scope.schoolId,
         userId: actor.userId,
@@ -116,8 +115,8 @@ export class TeachingClassMutationsService {
     metadata: Metadata,
   ) {
     const targetId = id.toLowerCase();
-    return this.repository.transaction(async (tx) => {
-      await this.repository.lock(tx, schoolId);
+    return this.withTransaction(schoolId, async (tx, datasourceKey) => {
+      await this.repository.lockFor(datasourceKey, tx, schoolId);
       const scope = await this.scopes.resolve(
         actor.identityId,
         "school:teaching-class:update",
@@ -151,7 +150,7 @@ export class TeachingClassMutationsService {
         },
       );
       if (!updated) throw new ApiException(90002);
-      await this.repository.audit(tx, {
+      await this.auditWrite(tx, datasourceKey, school, {
         orgId: scope.schoolId,
         schoolId: scope.schoolId,
         userId: actor.userId,
@@ -190,8 +189,8 @@ export class TeachingClassMutationsService {
     metadata: Metadata,
   ) {
     const targetId = id.toLowerCase();
-    return this.repository.transaction(async (tx) => {
-      await this.repository.lock(tx, schoolId);
+    return this.withTransaction(schoolId, async (tx, datasourceKey) => {
+      await this.repository.lockFor(datasourceKey, tx, schoolId);
       const scope = await this.scopes.resolve(
         actor.identityId,
         "school:teaching-class:delete",
@@ -224,7 +223,7 @@ export class TeachingClassMutationsService {
         actor.userId,
       );
       if (!deleted) throw new ApiException(90002);
-      await this.repository.audit(tx, {
+      await this.auditWrite(tx, datasourceKey, school, {
         orgId: scope.schoolId,
         schoolId: scope.schoolId,
         userId: actor.userId,
@@ -255,8 +254,8 @@ export class TeachingClassMutationsService {
     const nextIds = input.studentIds.map((studentId) =>
       studentId.toLowerCase(),
     );
-    return this.repository.transaction(async (tx) => {
-      await this.repository.lock(tx, schoolId);
+    return this.withTransaction(schoolId, async (tx, datasourceKey) => {
+      await this.repository.lockFor(datasourceKey, tx, schoolId);
       const scope = await this.scopes.resolve(
         actor.identityId,
         "school:teaching-class:update",
@@ -307,7 +306,7 @@ export class TeachingClassMutationsService {
         {},
       );
       if (!updated) throw new ApiException(90002);
-      await this.repository.audit(tx, {
+      await this.auditWrite(tx, datasourceKey, school, {
         orgId: scope.schoolId,
         schoolId: scope.schoolId,
         userId: actor.userId,
@@ -331,5 +330,32 @@ export class TeachingClassMutationsService {
         studentCount: nextIds.length,
       });
     });
+  }
+  /** 按登记数据源开事务：默认同平台事务；独立数据源开本地事务并把审计写入本地 outbox。 */
+  private withTransaction<T>(
+    schoolId: string,
+    run: (
+      tx: Parameters<Parameters<typeof this.repository.transaction>[0]>[0],
+      datasourceKey: string,
+    ) => Promise<T>,
+  ): Promise<T> {
+    const nativeId = schoolId.toLowerCase();
+    return (async () => {
+      const school = await this.tenants.forSchool(nativeId);
+      return this.repository.transactionFor(school.datasourceKey, (tx) =>
+        run(tx, school.datasourceKey),
+      );
+    })();
+  }
+
+  private auditWrite(
+    tx: Parameters<Parameters<typeof this.repository.transaction>[0]>[0],
+    datasourceKey: string,
+    school: Awaited<ReturnType<TenantService["forSchoolTransaction"]>>,
+    input: Parameters<typeof this.repository.audit>[1],
+  ) {
+    void school;
+    if (datasourceKey === "default") return this.repository.audit(tx, input);
+    return this.repository.auditRemote(tx, input);
   }
 }
