@@ -1,0 +1,83 @@
+.tenant-lifecycle-panel {
+  border: 1px solid var(--color-border-secondary, #e6e8eb);
+  border-radius: 12px;
+  padding: 16px;
+  background: var(--color-surface, #fff);
+}
+
+.tenant-lifecycle-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.tenant-lifecycle-header h2 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.tenant-lifecycle-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.tenant-lifecycle-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px 24px;
+  margin: 0;
+}
+
+.tenant-lifecycle-grid dt {
+  font-size: 12px;
+  color: var(--color-text-tertiary, #8b909a);
+}
+
+.tenant-lifecycle-grid dd {
+  margin: 4px 0 0;
+  font-size: 14px;
+}
+
+.tenant-lifecycle-status {
+  font-weight: 600;
+}
+
+.tenant-lifecycle-status[data-status="active"] {
+  color: #047857;
+}
+
+.tenant-lifecycle-status[data-status="provisioning"],
+.tenant-lifecycle-status[data-status="failed"] {
+  color: #b45309;
+}
+
+.tenant-lifecycle-status[data-status="archived"] {
+  color: var(--color-text-secondary, #5a5f6a);
+}
+
+.tenant-lifecycle-status[data-status="destroyed"] {
+  color: #b91c1c;
+}
+
+.tenant-lifecycle-hint {
+  margin: 10px 0 0;
+  font-size: 12px;
+  color: var(--color-text-tertiary, #8b909a);
+}
+
+.tenant-lifecycle-state {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  color: var(--color-text-secondary, #5a5f6a);
+}
+
+.tenant-lifecycle-state p {
+  margin: 0;
+}

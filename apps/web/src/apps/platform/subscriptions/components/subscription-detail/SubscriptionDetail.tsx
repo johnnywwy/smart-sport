@@ -3,6 +3,7 @@ import type {
   SubscriptionDetail as SubscriptionDetailData,
   SubscriptionRequest,
   SubscriptionRequestOptions,
+  Tenant,
 } from "@smart-sport/contracts";
 import {
   formatShanghaiDate,
@@ -11,6 +12,7 @@ import {
   subscriptionRequestTypeNames,
   subscriptionStatusNames,
 } from "../../subscription-state";
+import { TenantLifecyclePanel } from "../tenant-lifecycle/TenantLifecyclePanel";
 import "./SubscriptionDetail.css";
 
 const logActionNames: Record<string, string> = {
@@ -20,6 +22,7 @@ const logActionNames: Record<string, string> = {
 };
 
 export function SubscriptionDetail({
+  identityId,
   schoolId,
   detail,
   requests,
@@ -29,7 +32,12 @@ export function SubscriptionDetail({
   onRequest,
   onApprove,
   onReject,
+  tenant,
+  tenantLoading,
+  tenantError,
+  onTenantRetry,
 }: {
+  identityId: string;
   schoolId: string;
   detail: SubscriptionDetailData;
   requests: readonly SubscriptionRequest[];
@@ -39,6 +47,10 @@ export function SubscriptionDetail({
   onRequest: (type: "renew" | "change") => void;
   onApprove: (row: SubscriptionRequest) => void;
   onReject: (row: SubscriptionRequest) => void;
+  tenant: Tenant | undefined;
+  tenantLoading: boolean;
+  tenantError: boolean;
+  onTenantRetry: () => void;
 }) {
   return (
     <div className="subscription-detail">
@@ -95,6 +107,15 @@ export function SubscriptionDetail({
           </div>
         </dl>
       </section>
+
+      <TenantLifecyclePanel
+        identityId={identityId}
+        schoolId={schoolId}
+        tenant={tenant}
+        loading={tenantLoading}
+        error={tenantError}
+        onRetry={onTenantRetry}
+      />
 
       <section className="subscription-detail-panel">
         <h2>已开通应用</h2>

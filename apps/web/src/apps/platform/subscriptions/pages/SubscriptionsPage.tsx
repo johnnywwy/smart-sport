@@ -1,11 +1,13 @@
 import { Button, Spinner } from "@heroui/react";
 import type { SubscriptionRequest } from "@smart-sport/contracts";
+import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { SubscriptionApprovalDialog } from "../components/subscription-approval-dialog/SubscriptionApprovalDialog";
 import { SubscriptionDetail } from "../components/subscription-detail/SubscriptionDetail";
 import { SubscriptionList } from "../components/subscription-list/SubscriptionList";
 import { SubscriptionPendingDetail } from "../components/subscription-pending-detail/SubscriptionPendingDetail";
 import { SubscriptionRequestForm } from "../components/subscription-request-form/SubscriptionRequestForm";
+import { tenantDetailOptions } from "../hooks/tenant-requests";
 import { useSubscriptionMutations } from "../hooks/use-subscription-mutations";
 import { useSubscriptions } from "../hooks/use-subscriptions";
 import "./SubscriptionsPage.css";
@@ -21,6 +23,7 @@ export function SubscriptionsPage({ identityId }: { identityId: string }) {
     row: SubscriptionRequest;
   } | null>(null);
   const schoolId = data.schoolId;
+  const tenantQuery = useQuery(tenantDetailOptions(identityId, schoolId));
 
   if (schoolId) {
     if (data.detail.isPending || data.requests.isPending)
@@ -101,7 +104,14 @@ export function SubscriptionsPage({ identityId }: { identityId: string }) {
     return (
       <>
         <SubscriptionDetail
+          identityId={identityId}
           schoolId={schoolId}
+          tenant={tenantQuery.data}
+          tenantLoading={tenantQuery.isPending}
+          tenantError={tenantQuery.isError}
+          onTenantRetry={() => {
+            void tenantQuery.refetch();
+          }}
           detail={data.detail.data}
           requests={data.requests.data?.items ?? []}
           options={data.capabilities.data}
