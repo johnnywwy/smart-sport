@@ -10,6 +10,7 @@ export * from "./class-mutations.js";
 export * from "./class-options.js";
 export * from "./class-workspace.js";
 export * from "./classes.js";
+export * from "./client-errors.js";
 export * from "./college-capabilities.js";
 export * from "./colleges.js";
 export * from "./common.js";
