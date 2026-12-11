@@ -183,6 +183,9 @@ jobs:
           path: |
             test-results/
             playwright-report/
+            /tmp/smart-sport-e2e-server.log
+            /tmp/smart-sport-e2e-worker.log
+            /tmp/smart-sport-e2e-web.log
 
   image-scan:
     name: 后端镜像漏洞扫描（高危及以上阻断）

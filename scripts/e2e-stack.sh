@@ -32,7 +32,8 @@ cleanup() {
 trap cleanup EXIT INT TERM
 
 # 随机凭据只在进程内生成，不写仓库 .env、不进日志。
-secret() { head -c 32 /dev/urandom | base64 | tr -d '\n'; }
+# 用十六进制而非 base64：base64 含 /、+、=，直接拼进 DATABASE_URL/REDIS_URL 会让 URL 解析失败（约一半概率）。
+secret() { head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n'; }
 PG_PASS="$(secret)"
 REDIS_PASS="$(secret)"
 MINIO_PASS="$(secret)"
