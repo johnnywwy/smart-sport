@@ -35,7 +35,10 @@ export class PortalService {
     private readonly schoolScopes: SchoolDataScopeService,
   ) {}
 
-  async kpis(actor: IdentityContext, module: "base" | "platform-admin") {
+  async kpis(
+    actor: IdentityContext,
+    module: "base" | "platform-admin" | "rope",
+  ) {
     for (let attempt = 0; attempt < 3; attempt++) {
       const { context, revision } = await this.contexts.loadSnapshot(
         actor.identityId,
@@ -53,9 +56,14 @@ export class PortalService {
 
   private async build(
     actor: IdentityContext,
-    module: "base" | "platform-admin",
+    module: "base" | "platform-admin" | "rope",
   ): Promise<PortalKpis> {
     const today = shanghaiDate(new Date());
+    if (module === "rope") {
+      // 跳绳工作台在 T-234/T-236 前没有真实聚合来源；按已接通的空口径返回，
+      // 不伪造设备数或场次趋势。权限由菜单存在性兜底，未开通时前端不进入本模块。
+      return { module, items: [] };
+    }
     if (module === "platform-admin") {
       if (actor.identityType !== "company") throw new ApiException(90004);
       const scope = await this.tryResolve(actor, "platform:subscription:view");

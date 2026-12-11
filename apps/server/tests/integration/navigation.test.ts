@@ -434,6 +434,20 @@ describe("新版模块导航", () => {
     expect(
       groups.flatMap(({ children }) => children).map(({ name }) => name),
     ).toEqual(["班级管理", "学生管理", "运动任务", "成绩管理"]);
+    // T-230：测试学校只开通 school/org，未订阅 rope 时跳绳模块与菜单均不返回。
+    const ropeAvailable = await request("modules/available", teacherToken);
+    expect(
+      successResponseSchema(availableModulesSchema)
+        .parse(await ropeAvailable.json())
+        .data.map(({ code }) => code),
+    ).not.toContain("rope");
+    const ropeMenus = await request("menus/current?module=rope", teacherToken);
+    expect(ropeMenus.status).toBe(200);
+    expect(
+      successResponseSchema(moduleMenusSchema).parse(await ropeMenus.json())
+        .data,
+    ).toEqual([]);
+    expect(await menus("rope", teacherToken)).toEqual([]);
     const denied = await request(
       "menus/current?module=platform-admin",
       teacherToken,

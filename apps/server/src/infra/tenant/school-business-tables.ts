@@ -1,5 +1,6 @@
 import type { PgSchema } from "drizzle-orm/pg-core";
 import { createSchoolClassTables } from "./school-class-tables.js";
+import { createSchoolRopeTables } from "./school-rope-tables.js";
 import { createSchoolScoreTables } from "./school-score-tables.js";
 import { createSchoolSportTables } from "./school-sport-tables.js";
 import { createSchoolStudentTables } from "./school-student-tables.js";
@@ -15,5 +16,6 @@ export function createSchoolBusinessTables(schema: PgSchema) {
     ...createSchoolTeacherTables(schema),
     ...createSchoolSportTables(schema, students),
     ...createSchoolScoreTables(schema, students),
+    ...createSchoolRopeTables(schema, students),
   };
 }
