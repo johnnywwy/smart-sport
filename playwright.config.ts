@@ -39,7 +39,7 @@ export default defineConfig({
         webServer: {
           command: "sh scripts/e2e-stack.sh",
           url: "http://127.0.0.1:15173",
-          timeout: 600_000,
+          timeout: 1_200_000,
           reuseExistingServer: false,
         },
       }

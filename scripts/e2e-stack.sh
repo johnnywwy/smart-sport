@@ -54,7 +54,12 @@ export JWT_KEY_ID=e2e-v1 WORKER_QUEUE_PREFIX=smart-sport-e2e
 export INIT_ADMIN_USERNAME=admin INIT_ADMIN_PASSWORD=123456 INIT_ADMIN_NAME=超级管理员
 
 echo "启动隔离依赖（Postgres/Redis/MinIO）..."
-docker compose -p "$PROJECT" -f deploy/compose.e2e.yaml up -d --wait
+if ! docker compose -p "$PROJECT" -f deploy/compose.e2e.yaml up -d --wait; then
+  echo "隔离依赖启动失败，容器状态与日志：" >&2
+  docker compose -p "$PROJECT" -f deploy/compose.e2e.yaml ps >&2 || true
+  docker compose -p "$PROJECT" -f deploy/compose.e2e.yaml logs --tail=60 >&2 || true
+  exit 1
+fi
 
 echo "构建后端与前端产物（如未构建）..."
 # 不走 turbo：其 env 过滤会剥掉本脚本导出的隔离变量，导致构建后的校验读到空 DATABASE_URL。
@@ -66,7 +71,11 @@ pnpm --filter @smart-sport/worker build
 pnpm --filter @smart-sport/web build
 
 echo "隔离空库初始化（迁移、目录、区划、超管、当前学年）..."
-node apps/server/dist/init-cli.js
+if ! node apps/server/dist/init-cli.js; then
+  echo "隔离空库初始化失败，服务日志：" >&2
+  tail -n 60 /tmp/smart-sport-e2e-server.log /tmp/smart-sport-e2e-worker.log >&2 || true
+  exit 1
+fi
 
 echo "启动 API / worker / 前端预览..."
 node apps/server/dist/main.js > /tmp/smart-sport-e2e-server.log 2>&1 &
@@ -79,14 +88,19 @@ WEB_PID=$!
 
 echo "等待前端可用（http://127.0.0.1:${WEB_PORT}）..."
 i=0
-while [ "$i" -lt 120 ]; do
+while [ "$i" -lt 300 ]; do
   if curl -fsS "http://127.0.0.1:${WEB_PORT}/" >/dev/null 2>&1; then
     echo "隔离栈就绪。"
     break
   fi
+  if ! kill -0 "$SERVER_PID" 2>/dev/null || ! kill -0 "$WEB_PID" 2>/dev/null; then
+    echo "隔离栈进程提前退出，服务日志：" >&2
+    tail -n 60 /tmp/smart-sport-e2e-web.log /tmp/smart-sport-e2e-server.log >&2 || true
+    exit 1
+  fi
   i=$((i + 1))
   sleep 2
-  if [ "$i" -eq 120 ]; then
+  if [ "$i" -eq 300 ]; then
     echo "前端未就绪，日志尾部：" >&2
     tail -n 60 /tmp/smart-sport-e2e-web.log /tmp/smart-sport-e2e-server.log >&2 || true
     exit 1
