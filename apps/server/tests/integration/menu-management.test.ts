@@ -63,12 +63,13 @@ async function snapshot() {
   ).rows;
 }
 it("按模块查询声明目录与真实能力，分页、查询和工作台排除", async () => {
-  expect((await list()).total).toBe(13);
+  expect((await list()).total).toBe(15);
   expect((await list("platform-admin")).total).toBe(12);
   expect(
     (await list()).items.every((r) => r.allowedActions.includes("update")),
   ).toBe(true);
   expect((await list()).items.some((r) => r.key === "colleges")).toBe(true);
+  expect((await list()).items.some((r) => r.key === "scores")).toBe(true);
   expect((await list("base", undefined, "&keyword=院系")).total).toBe(1);
   expect((await list("base", undefined, "&keyword=%25")).total).toBe(0);
   const response = await f.request(
@@ -78,7 +79,7 @@ it("按模块查询声明目录与真实能力，分页、查询和工作台排�
     successResponseSchema(menuOverrideListSchema).parse(await response.json())
       .data,
   ).toMatchObject({
-    total: 13,
+    total: 15,
     page: 2,
     pageSize: 2,
     items: expect.any(Array),

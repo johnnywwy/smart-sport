@@ -97,12 +97,12 @@ async function actor(actions: string[]) {
   ]);
   return { ...person, roleId };
 }
-it("迁移与内置同步幂等，完整预置七类字典、56民族及18年级", async () => {
+it("迁移与内置同步幂等，完整预置八类字典、56民族及18年级", async () => {
   expect(await migratePublic(f.pool)).toEqual([]);
   const types = await f.request("/dict-types");
   expect(
     successResponseSchema(dictTypesSchema).parse(await types.json()).data,
-  ).toHaveLength(7);
+  ).toHaveLength(8);
   expect((await list("ethnicity", "?pageSize=100")).total).toBe(56);
   expect((await list("grade")).total).toBe(18);
   for (const d of dictDefinitions) {

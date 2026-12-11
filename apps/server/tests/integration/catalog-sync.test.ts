@@ -29,8 +29,8 @@ describe("应用目录与内置角色同步", () => {
     expect(first).toEqual(second);
     expect(first).toEqual({
       apps: 5,
-      features: 30,
-      menus: 36,
+      features: 31,
+      menus: 37,
       roles: 18,
       grants: expect.any(Number),
     });
