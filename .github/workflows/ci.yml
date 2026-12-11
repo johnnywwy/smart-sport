@@ -196,14 +196,20 @@ jobs:
           docker build -f deploy/production/Dockerfile.backend --target server --tag smart-sport-server:ci .
           docker build -f deploy/production/Dockerfile.backend --target worker --tag smart-sport-worker:ci .
 
-      - name: 安装 Trivy
-        env:
-          TRIVY_VERSION: "0.58.2"
-        run: |
-          curl -fsSL "https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz" | tar -xzf - -C /tmp trivy
-          sudo install -m 0755 /tmp/trivy /usr/local/bin/trivy
-
       - name: 扫描后端镜像（高危及以上阻断）
-        run: |
-          trivy image --severity HIGH,CRITICAL --exit-code 1 --ignore-unfixed smart-sport-server:ci
-          trivy image --severity HIGH,CRITICAL --exit-code 1 --ignore-unfixed smart-sport-worker:ci
+        uses: aquasecurity/trivy-action@0.24.0
+        with:
+          image-ref: smart-sport-server:ci
+          severity: HIGH,CRITICAL
+          exit-code: "1"
+          ignore-unfixed: true
+          format: table
+
+      - name: 扫描 worker 镜像（高危及以上阻断）
+        uses: aquasecurity/trivy-action@0.24.0
+        with:
+          image-ref: smart-sport-worker:ci
+          severity: HIGH,CRITICAL
+          exit-code: "1"
+          ignore-unfixed: true
+          format: table
