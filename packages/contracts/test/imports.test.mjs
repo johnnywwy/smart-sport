@@ -92,3 +92,8 @@ test("导入批次确认、撤销必须携带版本且只暴露允许动作", ()
     importBatchSchema.parse({ ...batch, filePath: "/tmp/secret.xlsx" }),
   );
 });
+
+test("成绩导入属于导入功能白名单", () => {
+  const query = importCapabilitiesQuerySchema.parse({ feature: "score" });
+  assert.equal(query.feature, "score");
+});

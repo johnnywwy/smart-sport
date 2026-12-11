@@ -14,6 +14,7 @@ export const importFeatureSchema = z.enum([
   "teaching-class",
   "college",
   "major",
+  "score",
 ]);
 export const importBatchStatusSchema = z.enum([
   "previewed",

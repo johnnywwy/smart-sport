@@ -22,6 +22,7 @@ test("导出功能白名单固定为当前已接入的七个列表", () => {
     "teaching-class",
     "college",
     "major",
+    "score",
     "agent-grant-overview",
   ]);
   assert.throws(() => exportOptionsQuerySchema.parse({ feature: "member" }));
@@ -112,6 +113,28 @@ test("平台授权总览导出复用总览查询且不接受敏感开关", () =>
     exportRequestSchema.parse({
       feature: "agent-grant-overview",
       query: { page: 1, pageSize: 100, deleted: true },
+    }),
+  );
+});
+
+test("成绩导出复用成绩列表筛选且不接受明文开关", () => {
+  const request = exportRequestSchema.parse({
+    feature: "score",
+    query: {
+      page: 1,
+      pageSize: 20,
+      academicYearId: "01900000-0000-7000-8000-000000000001",
+      published: "true",
+    },
+  });
+  assert.equal(request.feature, "score");
+  assert.throws(() =>
+    exportRequestSchema.parse({
+      feature: "score",
+      includeSensitive: true,
+      query: {
+        academicYearId: "01900000-0000-7000-8000-000000000001",
+      },
     }),
   );
 });

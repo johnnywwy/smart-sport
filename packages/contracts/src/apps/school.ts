@@ -63,7 +63,7 @@ export const schoolApp = defineApp({
     },
     score: {
       name: "成绩",
-      actions: ["view", "create", "update", "publish"],
+      actions: ["view", "create", "update", "publish", "import", "export"],
     },
   },
   menus: [

@@ -2,6 +2,7 @@ import { z } from "zod";
 import { agentGrantOverviewQuerySchema } from "./agent-grant-overview.js";
 import { classWorkspaceListQuerySchema } from "./class-workspace.js";
 import { collegeListQuerySchema, majorListQuerySchema } from "./colleges.js";
+import { scoreRecordListQuerySchema } from "./scores.js";
 import { studentListQuerySchema } from "./students.js";
 import { taskSchema } from "./tasks.js";
 import { teacherListQuerySchema } from "./teachers.js";
@@ -18,6 +19,7 @@ export const exportFeatureSchema = z.enum([
   "teaching-class",
   "college",
   "major",
+  "score",
   "agent-grant-overview",
 ]);
 export type ExportFeature = z.infer<typeof exportFeatureSchema>;
@@ -70,6 +72,10 @@ export const exportRequestSchema = z.discriminatedUnion("feature", [
   z.strictObject({
     feature: z.literal("major"),
     query: majorListQuerySchema,
+  }),
+  z.strictObject({
+    feature: z.literal("score"),
+    query: scoreRecordListQuerySchema,
   }),
 ]);
 export type ExportRequest = z.infer<typeof exportRequestSchema>;
