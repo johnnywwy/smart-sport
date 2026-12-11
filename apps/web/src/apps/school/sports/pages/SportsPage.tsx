@@ -114,7 +114,7 @@ function SportsWorkspace({
       <SportTaskList
         scopeKey={JSON.stringify(scope)}
         headingAccessory={undefined}
-        data={page as never}
+        data={page}
         query={query}
         onQueryChange={setQuery}
         status={{
