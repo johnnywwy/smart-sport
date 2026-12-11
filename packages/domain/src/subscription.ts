@@ -43,8 +43,8 @@ export function isSchoolAdministrator(
 ): boolean {
   return (
     identityType === "school" &&
-    ["member", "role"].every((feature) => {
-      const definition = appRegistry.org.features[feature as "member" | "role"];
+    (["member", "role"] as const).every((feature) => {
+      const definition = appRegistry.org.features[feature];
       return definition.actions.every((action) =>
         permissions.has(`org:${feature}:${action}`),
       );

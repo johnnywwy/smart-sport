@@ -10,7 +10,7 @@
     "dev": "pnpm --filter @smart-sport/web dev",
     "build": "turbo run build",
     "typecheck": "turbo run typecheck",
-    "lint": "biome check . && node scripts/check-ui.mjs",
+    "lint": "biome check . && node scripts/check-ui.mjs && node scripts/check-invariants.mjs",
     "format": "biome check --write .",
     "setup:hero": "node scripts/setup-hero.mjs",
     "check:backend-deps": "turbo run build --filter=@smart-sport/config --filter=@smart-sport/contracts && node scripts/check-backend-deps.mjs",

@@ -8,6 +8,7 @@ import {
 } from "@smart-sport/contracts";
 import { v7 } from "uuid";
 import { ApiException } from "../../../api-response.js";
+import { isPgUniqueViolation } from "../../../database/pg-error.js";
 import { MemberCredentials } from "../../../infra/crypto/member-credentials.js";
 import { TenantService } from "../../../infra/tenant/index.js";
 import type { StudentIndexStatus } from "../../../schema/student-index.js";
@@ -29,13 +30,7 @@ function mapStudentStatusToIndex(
 }
 
 function isUniqueViolation(error: unknown, constraint: string) {
-  const cause = (error as { cause?: unknown })?.cause ?? error;
-  return (
-    typeof cause === "object" &&
-    cause !== null &&
-    (cause as { code?: string }).code === "23505" &&
-    (cause as { constraint?: string }).constraint === constraint
-  );
+  return isPgUniqueViolation(error, constraint);
 }
 
 @Injectable()

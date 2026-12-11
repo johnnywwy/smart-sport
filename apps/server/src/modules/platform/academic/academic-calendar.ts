@@ -1,11 +1,10 @@
 import type { UpdateSemester } from "@smart-sport/contracts";
+import { shanghaiDate, shanghaiInstant } from "@smart-sport/domain";
 
 const year = (value: number) => String(value).padStart(4, "0");
 /** 日历日期只在边界处转换，避免主机时区改变学年和学期日期。 */
-export const academicInstant = (value: string) =>
-  new Date(`${value}T00:00:00+08:00`);
-export const academicDate = (value: Date) =>
-  new Date(value.getTime() + 8 * 60 * 60 * 1000).toISOString().slice(0, 10);
+export const academicInstant = shanghaiInstant;
+export const academicDate = shanghaiDate;
 
 export function defaultAcademicYear(startYear: number) {
   const start = year(startYear),

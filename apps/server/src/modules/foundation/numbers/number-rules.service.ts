@@ -5,6 +5,7 @@ import {
   type UpdateNumberRule,
 } from "@smart-sport/contracts";
 import { ApiException } from "../../../api-response.js";
+import { isPgUniqueViolation } from "../../../database/pg-error.js";
 import {
   type IdentityContext,
   IdentityContextService,
@@ -79,13 +80,7 @@ export class NumberRulesService {
         );
       });
     } catch (error) {
-      const cause = (
-        error as { cause?: { code?: string; constraint?: string } }
-      ).cause;
-      if (
-        cause?.code === "23505" &&
-        cause.constraint === "number_rules_prefix_active_unique"
-      )
+      if (isPgUniqueViolation(error, "number_rules_prefix_active_unique"))
         throw new ApiException(30002);
       throw error;
     }

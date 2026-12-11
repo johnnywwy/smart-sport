@@ -19,6 +19,7 @@ import {
   type SchoolTransaction,
   SchoolWriteRepository,
 } from "../../../infra/tenant/school-write.repository.js";
+import { dictItems } from "../../../schema/public.js";
 
 export type SportDeliveryWithTask = {
   deliveryId: string;
@@ -49,25 +50,35 @@ export class SportsRepository extends SchoolWriteRepository {
   /** 本校启用的运动项目字典（sport_item 类型）；不存在时调用方报错。 */
   async enabledSportItem(schoolId: string, code: string) {
     void schoolId;
-    const rows = await this.sources.get().db.execute(sql`
-        SELECT value, label FROM public.dict_items
-        WHERE type_code = 'sport_item' AND value = ${code}
-          AND enabled = true AND deleted_at IS NULL
-        LIMIT 1`);
-    const row = ((
-      rows as unknown as { rows?: Array<{ value: string; label: string }> }
-    ).rows ?? (rows as unknown as Array<{ value: string; label: string }>))[0];
-    return row ?? null;
+    const rows = await this.sources
+      .get()
+      .db.select({ value: dictItems.value, label: dictItems.label })
+      .from(dictItems)
+      .where(
+        and(
+          eq(dictItems.typeCode, "sport_item"),
+          eq(dictItems.value, code),
+          eq(dictItems.enabled, true),
+          isNull(dictItems.deletedAt),
+        ),
+      )
+      .limit(1);
+    return rows[0] ?? null;
   }
 
   async allSportItems() {
-    const rows = await this.sources.get().db.execute(sql`
-        SELECT value, label FROM public.dict_items
-        WHERE type_code = 'sport_item' AND enabled = true AND deleted_at IS NULL
-        ORDER BY sort ASC, value ASC`);
-    const list =
-      (rows as unknown as { rows?: Array<{ value: string; label: string }> })
-        .rows ?? (rows as unknown as Array<{ value: string; label: string }>);
+    const list = await this.sources
+      .get()
+      .db.select({ value: dictItems.value, label: dictItems.label })
+      .from(dictItems)
+      .where(
+        and(
+          eq(dictItems.typeCode, "sport_item"),
+          eq(dictItems.enabled, true),
+          isNull(dictItems.deletedAt),
+        ),
+      )
+      .orderBy(asc(dictItems.sort), asc(dictItems.value));
     return list.map((r) => ({
       code: r.value,
       name: r.label,
@@ -79,15 +90,17 @@ export class SportsRepository extends SchoolWriteRepository {
   async sportItemNames(codes: readonly string[]) {
     const unique = [...new Set(codes)].filter(Boolean);
     if (!unique.length) return new Map<string, string>();
-    const rows = await this.sources.get().db.execute(sql`
-        SELECT value, label FROM public.dict_items
-        WHERE type_code = 'sport_item' AND value IN (${sql.join(
-          unique.map((code) => sql`${code}`),
-          sql`, `,
-        )}) AND deleted_at IS NULL`);
-    const list =
-      (rows as unknown as { rows?: Array<{ value: string; label: string }> })
-        .rows ?? (rows as unknown as Array<{ value: string; label: string }>);
+    const list = await this.sources
+      .get()
+      .db.select({ value: dictItems.value, label: dictItems.label })
+      .from(dictItems)
+      .where(
+        and(
+          eq(dictItems.typeCode, "sport_item"),
+          inArray(dictItems.value, unique),
+          isNull(dictItems.deletedAt),
+        ),
+      );
     return new Map(list.map((r) => [r.value, r.label]));
   }
 

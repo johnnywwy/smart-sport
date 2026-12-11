@@ -9,6 +9,7 @@ import {
 } from "@smart-sport/contracts";
 import { v7 } from "uuid";
 import { ApiException } from "../../../api-response.js";
+import { isPgUniqueViolation } from "../../../database/pg-error.js";
 import {
   type IdentityContext,
   IdentityContextService,
@@ -203,13 +204,7 @@ export class DictsService implements OnModuleInit {
         return action(tx, fresh);
       });
     } catch (error) {
-      const cause = (
-        error as { cause?: { code?: string; constraint?: string } }
-      ).cause;
-      if (
-        cause?.code === "23505" &&
-        cause.constraint === "dict_items_label_active_unique"
-      )
+      if (isPgUniqueViolation(error, "dict_items_label_active_unique"))
         throw new ApiException(30013);
       throw error;
     }

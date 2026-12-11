@@ -1,6 +1,7 @@
 import {
   Inject,
   Injectable,
+  Optional,
   ServiceUnavailableException,
 } from "@nestjs/common";
 import {
@@ -76,8 +77,9 @@ export class TodosService {
   constructor(
     @Inject(TodosRepository)
     private readonly repository: TodosRepository,
+    @Optional()
     @Inject(IdentityContextService)
-    private readonly contexts: IdentityContextService,
+    private readonly contexts: IdentityContextService | undefined,
     @Inject(NumbersService) private readonly numbers: NumbersService,
     @Inject(NotificationsService)
     private readonly notifications: NotificationsService,
@@ -269,6 +271,8 @@ export class TodosService {
   }
 
   private async snapshot(actor: IdentityContext) {
+    if (!this.contexts)
+      throw new ServiceUnavailableException("当前上下文不支持待办查询");
     const snapshot = await this.contexts.loadSnapshot(
       actor.identityId,
       actor.client,
@@ -282,7 +286,7 @@ export class TodosService {
   }
 
   private async current(revision: string) {
-    if (!(await this.contexts.isCurrent(revision)))
+    if (!this.contexts || !(await this.contexts.isCurrent(revision)))
       throw new ServiceUnavailableException("身份权限正在变更，请重试");
   }
 }

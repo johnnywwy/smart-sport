@@ -14,6 +14,7 @@ import {
 } from "@smart-sport/contracts";
 import { v7 } from "uuid";
 import { ApiException } from "../../../api-response.js";
+import { isPgUniqueViolation } from "../../../database/pg-error.js";
 import { TenantService } from "../../../infra/tenant/index.js";
 import type { SchoolStructureScope } from "../../../infra/tenant/scope-filter.js";
 import {
@@ -61,13 +62,11 @@ export class CollegeMutationsService {
     try {
       return await this.run(request, actor, metadata);
     } catch (error) {
-      const cause = (error as { cause?: unknown }).cause ?? error;
       if (
-        (cause as { code?: string }).code === "23505" &&
-        [
+        isPgUniqueViolation(error, [
           "colleges_name_active_unique",
           "majors_college_name_active_unique",
-        ].includes((cause as { constraint?: string }).constraint ?? "")
+        ])
       )
         throw new ApiException(90001, {
           fields: {
