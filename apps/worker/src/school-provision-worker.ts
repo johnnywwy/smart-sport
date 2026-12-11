@@ -14,6 +14,7 @@ import { pino } from "pino";
 /** 仅消费内部开通队列；生产入口待T-142向导授权后投递。 */
 export class SchoolProvisionWorker {
   private readonly sources: DataSourceRegistry;
+  private readonly ownsSources: boolean;
   private readonly connection: Redis;
   private readonly logger: ReturnType<typeof pino>;
   private worker?: Worker;
@@ -22,8 +23,10 @@ export class SchoolProvisionWorker {
   constructor(
     private readonly config: WorkerConfig,
     database: DatabaseConfig,
+    sharedSources?: DataSourceRegistry,
   ) {
-    this.sources = new DataSourceRegistry(database);
+    this.ownsSources = !sharedSources;
+    this.sources = sharedSources ?? new DataSourceRegistry(database);
     this.logger = pino(
       createLoggerOptions(
         config.NODE_ENV,
@@ -101,7 +104,7 @@ export class SchoolProvisionWorker {
       await this.worker?.close();
     } finally {
       this.connection.disconnect();
-      await this.sources.onApplicationShutdown();
+      if (this.ownsSources) await this.sources.onApplicationShutdown();
     }
   }
 }

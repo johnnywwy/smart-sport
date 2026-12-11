@@ -1,5 +1,8 @@
 import type { DatabaseConfig, WorkerConfig } from "@smart-sport/config/env";
-import { AuditOutboxConsumer } from "@smart-sport/server";
+import {
+  AuditOutboxConsumer,
+  type DataSourceRegistry,
+} from "@smart-sport/server";
 import { OutboxConsumerWorker } from "./outbox-consumer-worker.js";
 
 /**
@@ -10,13 +13,22 @@ export class AuditOutboxWorker {
   private readonly consumer: OutboxConsumerWorker;
   private readonly handler = new AuditOutboxConsumer();
 
-  constructor(config: WorkerConfig, database: DatabaseConfig) {
-    this.consumer = new OutboxConsumerWorker(config, database, {
-      topic: "audit.recorded",
-      consumer: "audit.platform",
-      targetDatasource: "default",
-      effect: (tx, event) => this.handler.handle(tx, event),
-    });
+  constructor(
+    config: WorkerConfig,
+    database: DatabaseConfig,
+    sharedSources?: DataSourceRegistry,
+  ) {
+    this.consumer = new OutboxConsumerWorker(
+      config,
+      database,
+      {
+        topic: "audit.recorded",
+        consumer: "audit.platform",
+        targetDatasource: "default",
+        effect: (tx, event) => this.handler.handle(tx, event),
+      },
+      sharedSources,
+    );
   }
 
   start() {

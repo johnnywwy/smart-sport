@@ -20,6 +20,7 @@ import {
 } from "@smart-sport/contracts";
 import { ClsService } from "nestjs-cls";
 import { map } from "rxjs";
+import { ZodError } from "zod";
 
 const RAW_RESPONSE = Symbol("RAW_RESPONSE");
 export const RawResponse = () => SetMetadata(RAW_RESPONSE, true);
@@ -121,17 +122,23 @@ export class ApiExceptionFilter implements ExceptionFilter {
       return;
     }
     const request = http.getRequest<IncomingMessage & { id: string }>();
+    const normalized =
+      error instanceof ZodError ? invalidRequest(error.issues) : error;
     const tooLarge =
-      typeof error === "object" &&
-      error !== null &&
-      "type" in error &&
-      error.type === "entity.too.large";
+      typeof normalized === "object" &&
+      normalized !== null &&
+      "type" in normalized &&
+      normalized.type === "entity.too.large";
     const status =
-      error instanceof HttpException ? error.getStatus() : tooLarge ? 413 : 500;
+      normalized instanceof HttpException
+        ? normalized.getStatus()
+        : tooLarge
+          ? 413
+          : 500;
     httpAdapter.reply(
       response,
       {
-        ...errorBody(error, status),
+        ...errorBody(normalized, status),
         traceId: this.cls.getId() ?? request.id,
       },
       status,

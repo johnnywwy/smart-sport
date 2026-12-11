@@ -17,6 +17,7 @@ import { pino } from "pino";
 /** 每主题一个逻辑处理器，可水平扩容；业务写入仅使用传入的目标事务。 */
 export class OutboxConsumerWorker {
   private readonly sources: DataSourceRegistry;
+  private readonly ownsSources: boolean;
   private readonly connection: Redis;
   private readonly logger: ReturnType<typeof pino>;
   private worker?: Worker;
@@ -30,9 +31,11 @@ export class OutboxConsumerWorker {
       targetDatasource: string;
       effect: (tx: OutboxTransaction, event: OutboxEvent) => Promise<unknown>;
     },
+    sharedSources?: DataSourceRegistry,
   ) {
     outboxTopicSchema.parse(handler.topic);
-    this.sources = new DataSourceRegistry(database);
+    this.ownsSources = !sharedSources;
+    this.sources = sharedSources ?? new DataSourceRegistry(database);
     this.sources.get(handler.targetDatasource);
     this.logger = pino(
       createLoggerOptions(
@@ -111,7 +114,7 @@ export class OutboxConsumerWorker {
       await this.worker?.close();
     } finally {
       this.connection.disconnect();
-      await this.sources.onApplicationShutdown();
+      if (this.ownsSources) await this.sources.onApplicationShutdown();
     }
   }
 }

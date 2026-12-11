@@ -16,24 +16,38 @@ export class MobileLoginSyncWorker {
   private readonly consumer: OutboxConsumerWorker;
   private readonly handler: MobileLoginSyncConsumer;
 
-  constructor(config: WorkerConfig, database: DatabaseConfig) {
-    const sources = new DataSourceRegistry(database);
-    const tenantRepository = new TenantRepository(sources.get().db);
-    const tenants = new TenantService(tenantRepository, sources);
-    this.handler = new MobileLoginSyncConsumer(tenants, sources.get().db);
-    this.consumer = new OutboxConsumerWorker(config, database, {
-      topic: "school.student.no_changed",
-      consumer: "mobile.student-login-sync",
-      targetDatasource: "default",
-      effect: (tx, event) => this.handler.handle(tx, event),
-    });
+  private readonly ownsSources: boolean;
+  private readonly sources: DataSourceRegistry;
+
+  constructor(
+    config: WorkerConfig,
+    database: DatabaseConfig,
+    sharedSources?: DataSourceRegistry,
+  ) {
+    this.ownsSources = !sharedSources;
+    this.sources = sharedSources ?? new DataSourceRegistry(database);
+    const tenantRepository = new TenantRepository(this.sources.get().db);
+    const tenants = new TenantService(tenantRepository, this.sources);
+    this.handler = new MobileLoginSyncConsumer(tenants, this.sources.get().db);
+    this.consumer = new OutboxConsumerWorker(
+      config,
+      database,
+      {
+        topic: "school.student.no_changed",
+        consumer: "mobile.student-login-sync",
+        targetDatasource: "default",
+        effect: (tx, event) => this.handler.handle(tx, event),
+      },
+      this.sources,
+    );
   }
 
   start() {
     return this.consumer.start();
   }
 
-  beforeApplicationShutdown() {
-    return this.consumer.beforeApplicationShutdown();
+  async beforeApplicationShutdown() {
+    await this.consumer.beforeApplicationShutdown();
+    if (this.ownsSources) await this.sources.onApplicationShutdown();
   }
 }

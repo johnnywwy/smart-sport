@@ -13,6 +13,7 @@ import { pino } from "pino";
 /** 只消费已提交开通事件的引用，学校与发起人取自数据库。 */
 export class OnboardingProvisionWorker {
   private readonly sources: DataSourceRegistry;
+  private readonly ownsSources: boolean;
   private readonly connection: Redis;
   private readonly logger: ReturnType<typeof pino>;
   private worker?: Worker;
@@ -21,8 +22,10 @@ export class OnboardingProvisionWorker {
   constructor(
     private readonly config: WorkerConfig,
     database: DatabaseConfig,
+    sharedSources?: DataSourceRegistry,
   ) {
-    this.sources = new DataSourceRegistry(database);
+    this.ownsSources = !sharedSources;
+    this.sources = sharedSources ?? new DataSourceRegistry(database);
     this.logger = pino(
       createLoggerOptions(
         config.NODE_ENV,
@@ -97,7 +100,7 @@ export class OnboardingProvisionWorker {
       await this.worker?.close();
     } finally {
       this.connection.disconnect();
-      await this.sources.onApplicationShutdown();
+      if (this.ownsSources) await this.sources.onApplicationShutdown();
     }
   }
 }

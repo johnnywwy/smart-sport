@@ -11,6 +11,7 @@ export const subscriptionStatusQueue = "subscription-status";
 /** 每日上海01:00重算，启动补算；多实例由数据库锁确保同一状态只记一次。 */
 export class SubscriptionStatusWorker {
   private readonly sources: DataSourceRegistry;
+  private readonly ownsSources: boolean;
   private readonly lifecycle: ReturnType<typeof createSubscriptionLifecycle>;
   private readonly connection: Redis;
   private readonly logger: ReturnType<typeof pino>;
@@ -21,8 +22,10 @@ export class SubscriptionStatusWorker {
   constructor(
     private readonly config: WorkerConfig,
     database: DatabaseConfig,
+    sharedSources?: DataSourceRegistry,
   ) {
-    this.sources = new DataSourceRegistry(database);
+    this.ownsSources = !sharedSources;
+    this.sources = sharedSources ?? new DataSourceRegistry(database);
     this.lifecycle = createSubscriptionLifecycle(this.sources);
     this.connection = new Redis(config.REDIS_URL, {
       lazyConnect: true,
@@ -96,7 +99,7 @@ export class SubscriptionStatusWorker {
       await this.queue?.close();
     } finally {
       this.connection.disconnect();
-      await this.sources.onApplicationShutdown();
+      if (this.ownsSources) await this.sources.onApplicationShutdown();
     }
   }
 }

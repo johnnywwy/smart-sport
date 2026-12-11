@@ -111,21 +111,13 @@ export class PermissionGuard implements CanActivate {
       )
     )
       throw new ApiException(11101);
+    const schoolId = context
+      .switchToHttp()
+      .getRequest<{ params?: { schoolId?: string } }>().params?.schoolId;
     if (identity && this.toggles) {
-      const schoolId = context
-        .switchToHttp()
-        .getRequest<{ params?: { schoolId?: string } }>().params?.schoolId;
-      const permissions = [
-        ...(required ?? []),
-        ...(alternatives[0] ?? []),
-      ] as DeclaredPermissionCode[];
-      if (permissions.length)
-        await this.toggles.assertEnabled(identity, permissions, schoolId);
+      await this.checkToggles(identity, required ?? [], alternatives, schoolId);
     }
     if (identity && this.services) {
-      const schoolId = context
-        .switchToHttp()
-        .getRequest<{ params?: { schoolId?: string } }>().params?.schoolId;
       return this.checkService(
         identity,
         required ?? [],
@@ -134,6 +126,35 @@ export class PermissionGuard implements CanActivate {
       );
     }
     return true;
+  }
+  private async checkToggles(
+    identity: Parameters<FeatureTogglePolicyContract["assertEnabled"]>[0] & {
+      permissions: ReadonlyMap<string, DataScopeOption>;
+    },
+    required: DeclaredPermissionCode[],
+    alternatives: DeclaredPermissionCode[][],
+    schoolId?: string,
+  ) {
+    if (!this.toggles) return;
+    if (required.length) {
+      await this.toggles.assertEnabled(identity, required, schoolId);
+    }
+    for (const group of alternatives) {
+      const candidates = group.filter((code) => identity.permissions.has(code));
+      let last: unknown;
+      for (const code of candidates) {
+        try {
+          await this.toggles.assertEnabled(identity, [code], schoolId);
+          last = undefined;
+          break;
+        } catch (error) {
+          if (!(error instanceof ApiException) || error.code !== 13007)
+            throw error;
+          last = error;
+        }
+      }
+      if (last) throw last;
+    }
   }
   private async checkService(
     identity: Parameters<SchoolServicePolicy["ownError"]>[0],

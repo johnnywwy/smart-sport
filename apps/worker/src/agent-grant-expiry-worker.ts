@@ -12,6 +12,7 @@ export const agentGrantExpiryQueue = "agent-grant-expiry";
 /** 每日上海 02:15 处理代理商授权到期提醒与审计；启动补算，失败抛错由 BullMQ 重试。 */
 export class AgentGrantExpiryWorker {
   private readonly sources: DataSourceRegistry;
+  private readonly ownsSources: boolean;
   private readonly service: ReturnType<typeof createAgentGrantExpiryService>;
   private readonly connection: Redis;
   private readonly logger: ReturnType<typeof pino>;
@@ -23,8 +24,10 @@ export class AgentGrantExpiryWorker {
   constructor(
     private readonly config: WorkerConfig,
     database: DatabaseConfig,
+    sharedSources?: DataSourceRegistry,
   ) {
-    this.sources = new DataSourceRegistry(database);
+    this.ownsSources = !sharedSources;
+    this.sources = sharedSources ?? new DataSourceRegistry(database);
     this.service = createAgentGrantExpiryService(this.sources);
     this.connection = new Redis(config.REDIS_URL, {
       lazyConnect: true,
@@ -98,7 +101,7 @@ export class AgentGrantExpiryWorker {
       await this.queue?.close();
     } finally {
       this.connection.disconnect();
-      await this.sources.onApplicationShutdown();
+      if (this.ownsSources) await this.sources.onApplicationShutdown();
     }
   }
 }

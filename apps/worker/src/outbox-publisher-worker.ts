@@ -14,6 +14,7 @@ import { pino } from "pino";
 /** 只负责已提交事件入队；业务消费者在各模块接入时注册。 */
 export class OutboxPublisherWorker {
   private readonly sources: DataSourceRegistry;
+  private readonly ownsSources: boolean;
   private readonly services: ReturnType<typeof createOutboxServices>;
   private readonly connection: Redis;
   private readonly queues = new Map<string, Queue>();
@@ -25,8 +26,10 @@ export class OutboxPublisherWorker {
   constructor(
     private readonly config: WorkerConfig,
     database: DatabaseConfig,
+    sharedSources?: DataSourceRegistry,
   ) {
-    this.sources = new DataSourceRegistry(database);
+    this.ownsSources = !sharedSources;
+    this.sources = sharedSources ?? new DataSourceRegistry(database);
     this.services = createOutboxServices(this.sources);
     this.logger = pino(
       createLoggerOptions(
@@ -120,7 +123,7 @@ export class OutboxPublisherWorker {
       );
     } finally {
       this.connection.disconnect();
-      await this.sources.onApplicationShutdown();
+      if (this.ownsSources) await this.sources.onApplicationShutdown();
     }
   }
 }

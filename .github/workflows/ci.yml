@@ -54,7 +54,7 @@ jobs:
         run: pnpm build
 
       - name: 依赖方向与规则验收
-        run: pnpm check:deps && pnpm test:deps
+        run: pnpm check:deps && pnpm test:deps && pnpm check:backend-deps
 
       - name: 类型检查
         run: pnpm typecheck

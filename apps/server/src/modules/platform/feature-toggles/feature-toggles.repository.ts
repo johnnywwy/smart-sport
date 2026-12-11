@@ -77,15 +77,32 @@ export class FeatureTogglesRepository {
       );
   }
 
+  async byId(id: string, tx?: SchoolTransaction) {
+    const db = tx ?? this.db;
+    return (
+      (
+        await db
+          .select()
+          .from(featureToggles)
+          .where(
+            and(eq(featureToggles.id, id), isNull(featureToggles.deletedAt)),
+          )
+          .limit(1)
+      )[0] ?? null
+    );
+  }
+
   async byScope(
     scope: FeatureToggleRow["scope"],
     targetId: string | null,
     appCode: string,
     featureCode: string,
+    tx?: SchoolTransaction,
   ) {
+    const db = tx ?? this.db;
     return (
       (
-        await this.db
+        await db
           .select()
           .from(featureToggles)
           .where(
@@ -116,8 +133,13 @@ export class FeatureTogglesRepository {
     );
   }
 
-  insert(tx: SchoolTransaction, values: typeof featureToggles.$inferInsert) {
-    return tx.insert(featureToggles).values(values);
+  async insert(
+    tx: SchoolTransaction,
+    values: typeof featureToggles.$inferInsert,
+  ) {
+    return (
+      (await tx.insert(featureToggles).values(values).returning())[0] ?? null
+    );
   }
 
   update(
