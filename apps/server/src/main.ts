@@ -317,10 +317,14 @@ import {
   RolloverService,
 } from "./modules/school/rollover/index.js";
 import {
+  FaceRecognitionProvider,
   RopeController,
   RopeMutationsService,
   RopeRepository,
   RopeService,
+  RopeSessionBroadcastService,
+  RopeSessionRepository,
+  RopeSessionService,
 } from "./modules/school/rope/index.js";
 import {
   ScoresController,
@@ -611,6 +615,10 @@ const databaseConfig = loadDatabaseConfig();
     RopeRepository,
     RopeService,
     RopeMutationsService,
+    RopeSessionRepository,
+    RopeSessionService,
+    RopeSessionBroadcastService,
+    FaceRecognitionProvider,
     StudentIndexRepository,
     StudentIndexService,
     StudentsRepository,

@@ -1,0 +1,80 @@
+import {
+  Inject,
+  Injectable,
+  Logger,
+  type OnModuleDestroy,
+} from "@nestjs/common";
+import type { ServerConfig } from "@smart-sport/config/env";
+import type { RopeStreamEvent } from "@smart-sport/contracts";
+import { Redis } from "ioredis";
+import { type Observable, Subject } from "rxjs";
+import { SERVER_CONFIG } from "../../../server-config.js";
+
+/**
+ * 场次实时广播：进程内 Subject 负责本实例 SSE 订阅者，
+ * Redis Pub/Sub 负责跨实例转发。发布失败只记日志，不回滚已提交的业务事务；
+ * SSE 连接建立时会先发 snapshot，短暂漏消息可由快照与后续事件补齐。
+ */
+@Injectable()
+export class RopeSessionBroadcastService implements OnModuleDestroy {
+  private readonly logger = new Logger(RopeSessionBroadcastService.name);
+  private readonly publisher: Redis;
+  private readonly subscriber: Redis;
+  private readonly subjects = new Map<string, Subject<RopeStreamEvent>>();
+  private readonly pattern = /^rope:session:[0-9a-f-]{36}:[0-9a-f-]{36}$/;
+
+  constructor(@Inject(SERVER_CONFIG) config: ServerConfig) {
+    this.publisher = new Redis(config.REDIS_URL, {
+      lazyConnect: true,
+      connectTimeout: 2000,
+      commandTimeout: 2000,
+      maxRetriesPerRequest: 0,
+    });
+    this.subscriber = this.publisher.duplicate();
+    this.publisher.on("error", () => {});
+    this.subscriber.on("error", () => {});
+    this.subscriber.on("pmessage", (_pattern, channel, message) => {
+      if (!this.pattern.test(channel)) return;
+      try {
+        const event = JSON.parse(message) as RopeStreamEvent;
+        this.subjects.get(channel)?.next(event);
+      } catch {
+        this.logger.warn("跳绳场次广播消息解析失败");
+      }
+    });
+    void this.subscriber.psubscribe("rope:session:*").catch(() => {
+      this.logger.warn("跳绳场次广播订阅失败，本实例直连订阅仍可用");
+    });
+  }
+
+  channel(schoolId: string, sessionId: string) {
+    return `rope:session:${schoolId.toLowerCase()}:${sessionId.toLowerCase()}`;
+  }
+
+  stream(schoolId: string, sessionId: string): Observable<RopeStreamEvent> {
+    const key = this.channel(schoolId, sessionId);
+    let subject = this.subjects.get(key);
+    if (!subject) {
+      subject = new Subject<RopeStreamEvent>();
+      this.subjects.set(key, subject);
+    }
+    return subject.asObservable();
+  }
+
+  async publish(event: RopeStreamEvent) {
+    const key = this.channel(event.schoolId, event.sessionId);
+    this.subjects.get(key)?.next(event);
+    try {
+      await this.publisher.publish(key, JSON.stringify(event));
+    } catch {
+      this.logger.warn("跳绳场次广播发布失败，本实例订阅者已收到");
+    }
+  }
+
+  onModuleDestroy() {
+    for (const subject of this.subjects.values()) subject.complete();
+    this.subjects.clear();
+    this.subscriber.disconnect();
+    this.publisher.disconnect();
+  }
+}

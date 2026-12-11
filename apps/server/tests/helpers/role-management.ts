@@ -304,10 +304,14 @@ import {
   RolloverService,
 } from "../../src/modules/school/rollover/index.js";
 import {
+  FaceRecognitionProvider,
   RopeController,
   RopeMutationsService,
   RopeRepository,
   RopeService,
+  RopeSessionBroadcastService,
+  RopeSessionRepository,
+  RopeSessionService,
 } from "../../src/modules/school/rope/index.js";
 import {
   ScoresController,
@@ -596,6 +600,30 @@ export async function roleManagementFixture(
       RopeRepository,
       RopeService,
       RopeMutationsService,
+      RopeSessionRepository,
+      RopeSessionService,
+      RopeSessionBroadcastService,
+      FaceRecognitionProvider,
+      // 未配置真实存储时，为会话拍照考勤的归属校验提供内存假存储，避免无 MinIO 的集成夹具无法解析 FilesService。
+      // 配置了真实存储配置时，沿用上面的 ObjectStorage 真实实现，保证文件与导入导出测试不被假实现覆盖。
+      ...(storage
+        ? []
+        : [
+            {
+              provide: ObjectStorage,
+              useValue: {
+                put: async () => {},
+                remove: async () => {},
+                read: async () => Buffer.alloc(0),
+                download: async () => "http://127.0.0.1/test-file",
+                onModuleInit: async () => {},
+                onApplicationShutdown: () => {},
+              },
+            },
+            FileAccessService,
+            FilesRepository,
+            FilesService,
+          ]),
       TransfersRepository,
       TransfersService,
       PromotionTransfersRepository,

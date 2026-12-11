@@ -1,4 +1,5 @@
 import type { IncomingMessage } from "node:http";
+import type { MessageEvent } from "@nestjs/common";
 import {
   Controller,
   Delete,
@@ -8,6 +9,8 @@ import {
   Patch,
   Post,
   Req,
+  Sse,
+  SseSignal,
 } from "@nestjs/common";
 import {
   type AutoRopeLease,
@@ -15,9 +18,11 @@ import {
   type CreateRopeBox,
   type CreateRopeDevice,
   type CreateRopeLease,
+  type CreateRopeSession,
   createRopeBoxSchema,
   createRopeDeviceSchema,
   createRopeLeaseSchema,
+  createRopeSessionSchema,
   type DockRopeDevice,
   deleteRopeDeviceSchema,
   dockRopeDeviceSchema,
@@ -25,11 +30,18 @@ import {
   personalBindRopeDeviceSchema,
   type ReleaseRopeLease,
   type RopeBoxListQuery,
+  type RopeControl,
+  type RopeSessionListQuery,
+  type RopeTelemetry,
   releaseRopeLeaseSchema,
+  ropeAttendanceListSchema,
+  ropeAttendanceMutationResultSchema,
   ropeBoxListQuerySchema,
   ropeBoxListSchema,
   ropeBoxMutationResultSchema,
   ropeBoxSchema,
+  ropeControlResultSchema,
+  ropeControlSchema,
   ropeDeviceListQuerySchema,
   ropeDeviceListSchema,
   ropeDeviceMutationResultSchema,
@@ -38,17 +50,30 @@ import {
   ropeLeaseParamsSchema,
   ropeLeaseSchema,
   ropeParamsSchema,
+  ropeRecordListQuerySchema,
+  ropeRecordListSchema,
+  ropeRecordSchema,
   ropeSchoolParamsSchema,
+  ropeSessionListQuerySchema,
+  ropeSessionListSchema,
+  ropeSessionMutationResultSchema,
   ropeSessionParamsSchema,
+  ropeSessionSchema,
+  ropeTelemetrySchema,
+  type SubmitRopeAttendance,
+  submitRopeAttendanceSchema,
   successResponseSchema,
   type UnbindRopeDevice,
   type UpdateRopeBox,
   type UpdateRopeDevice,
+  type UpdateRopeSession,
   unbindRopeDeviceSchema,
   updateRopeBoxSchema,
   updateRopeDeviceSchema,
+  updateRopeSessionSchema,
 } from "@smart-sport/contracts";
 import { ClsService } from "nestjs-cls";
+import { concat, Observable } from "rxjs";
 import {
   RequireAnyPermissions,
   RequirePermissions,
@@ -59,6 +84,7 @@ import { ApiZodResponse, ZodRequest } from "../../../zod-route.js";
 import type { IdentityContext } from "../../platform/identity-context/index.js";
 import { RopeService } from "./rope.service.js";
 import { RopeMutationsService } from "./rope-mutations.service.js";
+import { RopeSessionService } from "./rope-session.service.js";
 
 const idem =
   (prefix: string) =>
@@ -74,6 +100,21 @@ const idem =
     return `${prefix}:${r.auth.identityId}:${r.params.schoolId.toLowerCase()}:${r.params.id?.toLowerCase() ?? "new"}`;
   };
 
+const sessionIdem =
+  (prefix: string) =>
+  (context: {
+    switchToHttp: () => {
+      getRequest: () => {
+        auth: { identityId: string };
+        params: { schoolId: string; sessionId?: string; id?: string };
+      };
+    };
+  }) => {
+    const r = context.switchToHttp().getRequest();
+    const target = (r.params.sessionId ?? r.params.id ?? "new").toLowerCase();
+    return `${prefix}:${r.auth.identityId}:${r.params.schoolId.toLowerCase()}:${target}`;
+  };
+
 @Controller("api/v1/schools/:schoolId/rope")
 @SchoolScoped()
 export class RopeController {
@@ -81,6 +122,8 @@ export class RopeController {
     @Inject(RopeService) private readonly service: RopeService,
     @Inject(RopeMutationsService)
     private readonly mutations: RopeMutationsService,
+    @Inject(RopeSessionService)
+    private readonly sessions: RopeSessionService,
     @Inject(ClsService) private readonly cls: ClsService,
   ) {}
   private actor() {
@@ -373,5 +416,239 @@ export class RopeController {
       this.actor(),
       this.meta(req),
     );
+  }
+
+  @Get("sessions")
+  @RequirePermissions("rope:session:view")
+  @ApiZodResponse(
+    200,
+    successResponseSchema(ropeSessionListSchema),
+    "跳绳场次列表",
+  )
+  sessionList(
+    @ZodRequest("params", ropeSchoolParamsSchema) p: { schoolId: string },
+    @ZodRequest("query", ropeSessionListQuerySchema) q: RopeSessionListQuery,
+  ) {
+    return this.sessions.list(p.schoolId, q, this.actor());
+  }
+  @Get("sessions/:sessionId")
+  @RequirePermissions("rope:session:view")
+  @ApiZodResponse(200, successResponseSchema(ropeSessionSchema), "跳绳场次详情")
+  sessionRead(
+    @ZodRequest("params", ropeSessionParamsSchema) p: {
+      schoolId: string;
+      sessionId: string;
+    },
+  ) {
+    return this.sessions.read(p.schoolId, p.sessionId, this.actor());
+  }
+  @Post("sessions")
+  @HttpCode(201)
+  @RequirePermissions("rope:session:create")
+  @Idempotent("rope.session.create", sessionIdem("rope.session.create"))
+  @ApiZodResponse(
+    201,
+    successResponseSchema(ropeSessionMutationResultSchema),
+    "新建跳绳场次",
+  )
+  sessionCreate(
+    @ZodRequest("params", ropeSchoolParamsSchema) p: { schoolId: string },
+    @ZodRequest("body", createRopeSessionSchema) input: CreateRopeSession,
+    @Req() req: IncomingMessage,
+  ) {
+    return this.sessions.create(
+      p.schoolId,
+      input,
+      this.actor(),
+      this.meta(req),
+    );
+  }
+  @Patch("sessions/:sessionId")
+  @RequirePermissions("rope:session:update")
+  @Idempotent("rope.session.update", sessionIdem("rope.session.update"))
+  @ApiZodResponse(
+    200,
+    successResponseSchema(ropeSessionMutationResultSchema),
+    "修改跳绳场次",
+  )
+  sessionUpdate(
+    @ZodRequest("params", ropeSessionParamsSchema) p: {
+      schoolId: string;
+      sessionId: string;
+    },
+    @ZodRequest("body", updateRopeSessionSchema) input: UpdateRopeSession,
+    @Req() req: IncomingMessage,
+  ) {
+    return this.sessions.update(
+      p.schoolId,
+      p.sessionId,
+      input,
+      this.actor(),
+      this.meta(req),
+    );
+  }
+
+  @Get("sessions/:sessionId/attendance")
+  @RequirePermissions("rope:session:view")
+  @ApiZodResponse(
+    200,
+    successResponseSchema(ropeAttendanceListSchema),
+    "场次考勤列表",
+  )
+  attendanceList(
+    @ZodRequest("params", ropeSessionParamsSchema) p: {
+      schoolId: string;
+      sessionId: string;
+    },
+    @ZodRequest("query", ropeRecordListQuerySchema) q: {
+      page: number;
+      pageSize: number;
+    },
+  ) {
+    return this.sessions.attendanceList(
+      p.schoolId,
+      p.sessionId,
+      q,
+      this.actor(),
+    );
+  }
+  @Post("sessions/:sessionId/attendance")
+  @HttpCode(201)
+  @RequirePermissions("rope:session:update")
+  @Idempotent("rope.attendance.create", sessionIdem("rope.attendance.create"))
+  @ApiZodResponse(
+    201,
+    successResponseSchema(ropeAttendanceMutationResultSchema),
+    "提交场次考勤",
+  )
+  attendanceSubmit(
+    @ZodRequest("params", ropeSessionParamsSchema) p: {
+      schoolId: string;
+      sessionId: string;
+    },
+    @ZodRequest("body", submitRopeAttendanceSchema)
+    input: SubmitRopeAttendance,
+    @Req() req: IncomingMessage,
+  ) {
+    return this.sessions.attendance(
+      p.schoolId,
+      p.sessionId,
+      input,
+      this.actor(),
+      this.meta(req),
+    );
+  }
+
+  @Post("sessions/:sessionId/control")
+  @HttpCode(200)
+  @RequirePermissions("rope:session:control")
+  @Idempotent("rope.session.control", sessionIdem("rope.session.control"))
+  @ApiZodResponse(
+    200,
+    successResponseSchema(ropeControlResultSchema),
+    "课堂群控发令",
+  )
+  sessionControl(
+    @ZodRequest("params", ropeSessionParamsSchema) p: {
+      schoolId: string;
+      sessionId: string;
+    },
+    @ZodRequest("body", ropeControlSchema) input: RopeControl,
+    @Req() req: IncomingMessage,
+  ) {
+    return this.sessions.control(
+      p.schoolId,
+      p.sessionId,
+      input,
+      this.actor(),
+      this.meta(req),
+    );
+  }
+
+  @Sse("sessions/:sessionId/stream")
+  @RequireAnyPermissions("rope:session:view", "rope:session:control")
+  async sessionStream(
+    @ZodRequest("params", ropeSessionParamsSchema) p: {
+      schoolId: string;
+      sessionId: string;
+    },
+    @SseSignal() signal: AbortSignal,
+  ): Promise<MessageEvent[]> {
+    // 入口先按 view 解析并生成快照（越界/跨校在建流前抛 404），
+    // 再把快照与后续广播合并；粗粒度入口放行两种身份，精确范围仍由 snapshot 的 resolveRope 裁决。
+    const snapshot = await this.sessions.snapshot(
+      p.schoolId,
+      p.sessionId,
+      this.actor(),
+    );
+    const live = new Observable<MessageEvent>((subscriber) => {
+      if (signal.aborted) {
+        subscriber.complete();
+        return;
+      }
+      const onAbort = () => subscriber.complete();
+      signal.addEventListener("abort", onAbort, { once: true });
+      const inner = this.sessions
+        .sessionStream(p.schoolId, p.sessionId)
+        .subscribe({
+          next: (event) =>
+            subscriber.next({
+              data: event,
+              type: event.type,
+            } as MessageEvent),
+          error: (err) => subscriber.error(err),
+          complete: () => subscriber.complete(),
+        });
+      return () => {
+        signal.removeEventListener("abort", onAbort);
+        inner.unsubscribe();
+      };
+    });
+    return concat(
+      [{ data: snapshot, type: "snapshot" } as MessageEvent],
+      live,
+    ) as unknown as MessageEvent[];
+  }
+
+  @Post("sessions/:sessionId/telemetry")
+  @HttpCode(200)
+  @RequireAnyPermissions("rope:session:control", "rope:session:view")
+  @ApiZodResponse(200, successResponseSchema(ropeRecordSchema), "计数上报")
+  telemetry(
+    @ZodRequest("params", ropeSessionParamsSchema) p: {
+      schoolId: string;
+      sessionId: string;
+    },
+    @ZodRequest("body", ropeTelemetrySchema) input: RopeTelemetry,
+    @Req() req: IncomingMessage,
+  ) {
+    return this.sessions.telemetry(
+      p.schoolId,
+      p.sessionId,
+      input,
+      this.actor(),
+      this.meta(req),
+    );
+  }
+
+  @Get("sessions/:sessionId/records")
+  @RequirePermissions("rope:session:view")
+  @ApiZodResponse(
+    200,
+    successResponseSchema(ropeRecordListSchema),
+    "场次成绩列表",
+  )
+  recordList(
+    @ZodRequest("params", ropeSessionParamsSchema) p: {
+      schoolId: string;
+      sessionId: string;
+    },
+    @ZodRequest("query", ropeRecordListQuerySchema) q: {
+      page: number;
+      pageSize: number;
+      keyword?: string;
+    },
+  ) {
+    return this.sessions.recordList(p.schoolId, p.sessionId, q, this.actor());
   }
 }
