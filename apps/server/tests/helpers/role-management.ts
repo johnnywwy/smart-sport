@@ -366,6 +366,9 @@ export async function roleManagementFixture(
 ) {
   const postgres = await new PostgreSqlContainer(POSTGRES_IMAGE).start();
   const pool = new pg.Pool({ connectionString: postgres.getConnectionUri() });
+  // 容器回收时空闲连接被终止会冒错误事件；与生产池一致挂监听，避免收尾误报未处理异常。
+  const swallowPoolError = () => {};
+  pool.on("error", swallowPoolError);
   let remotePool: pg.Pool | undefined;
   let remoteUri: string | undefined;
   if (options.remoteDatasource) {
@@ -374,6 +377,7 @@ export async function roleManagementFixture(
       .getConnectionUri()
       .replace(/\/[^/]+$/, "/remote_school");
     remotePool = new pg.Pool({ connectionString: remoteUri });
+    remotePool.on("error", swallowPoolError);
     await migrateOutbox(remotePool);
   }
   await migratePublic(pool);
