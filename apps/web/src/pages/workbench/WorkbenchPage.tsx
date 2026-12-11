@@ -46,9 +46,9 @@ import {
 } from "../../shared/hooks/use-modules";
 import { useSession } from "../../shared/stores/session";
 import { useWorkspaceTabs } from "../../shared/stores/workspace-tabs";
-import { PortalKpiGroup } from "../portal/components/portal-kpi-group/PortalKpiGroup";
-import { RecentTodos } from "../portal/components/recent-todos/RecentTodos";
-import { WelcomePanel } from "../portal/components/welcome-panel/WelcomePanel";
+import { PortalKpiGroup } from "./components/portal-kpi-group/PortalKpiGroup";
+import { RecentTodos } from "./components/recent-todos/RecentTodos";
+import { WelcomePanel } from "./components/welcome-panel/WelcomePanel";
 import { WorkbenchRecentVisits } from "./components/workbench-recent-visits/WorkbenchRecentVisits";
 import "./WorkbenchPage.css";
 export function WorkbenchPage() {

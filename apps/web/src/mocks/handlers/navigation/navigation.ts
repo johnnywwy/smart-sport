@@ -1,5 +1,4 @@
 import {
-  availableAppsSchema,
   availableModulesSchema,
   currentMenusSchema,
   moduleMenusSchema,
@@ -11,24 +10,13 @@ import { http } from "msw/http";
 import { mockResponse } from "../../response";
 
 /**
- * 导航只读接口 Mock（T-198）：应用/模块可用列表与当前菜单，
+ * 导航只读接口 Mock（T-198）：模块可用列表与当前菜单（旧可用应用接口已下线），
  * 数据直接复用契约示例（navigationExamples/moduleNavigationExamples），
  * 后端就绪后按前缀从 VITE_MOCK 移除即切回真实接口。
  */
 export function createNavigationMocks(origin: string) {
   const url = (path: string) => new URL(`/api/v1/${path}`, origin).href;
   return [
-    {
-      path: "/api/v1/apps/available",
-      handler: http.get(url("apps/available"), () =>
-        mockResponse(
-          200,
-          0,
-          "ok",
-          availableAppsSchema.parse(navigationExamples.apps),
-        ),
-      ),
-    },
     {
       path: "/api/v1/modules/available",
       handler: http.get(url("modules/available"), () =>

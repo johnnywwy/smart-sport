@@ -1,5 +1,4 @@
 import {
-  availableAppsSchema,
   availableModulesSchema,
   currentMenusSchema,
   moduleMenusSchema,
@@ -22,16 +21,6 @@ beforeEach(() =>
 afterAll(() => server.close());
 
 describe("按契约模拟导航只读接口", () => {
-  it("可用应用响应通过契约校验并带 Mock 标记", async () => {
-    const response = await fetch(`${origin}/api/v1/apps/available`);
-    expect(response.status).toBe(200);
-    expect(response.headers.get("X-Mock-Response")).toBe("true");
-    const data = successResponseSchema(availableAppsSchema).parse(
-      await response.json(),
-    ).data;
-    expect(data).toEqual(navigationExamples.apps);
-  });
-
   it("可用模块响应通过契约校验", async () => {
     const response = await fetch(`${origin}/api/v1/modules/available`);
     const data = successResponseSchema(availableModulesSchema).parse(

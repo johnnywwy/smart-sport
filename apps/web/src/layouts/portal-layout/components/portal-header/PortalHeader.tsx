@@ -4,7 +4,7 @@ import "./PortalHeader.css";
 import { Avatar, Button } from "@heroui/react";
 import type { IdentitySummary } from "@smart-sport/contracts";
 import { useNavigate } from "react-router";
-import { useSignOut } from "../../../login/hooks/use-sign-out";
+import { useSignOut } from "../../../../pages/login/hooks/use-sign-out";
 export function PortalHeader({ identity }: { identity: IdentitySummary }) {
   const navigate = useNavigate();
   const { pending, signOut } = useSignOut();

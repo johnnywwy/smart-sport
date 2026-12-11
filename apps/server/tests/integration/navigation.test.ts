@@ -9,7 +9,6 @@ import { Test } from "@nestjs/testing";
 import type { ServerConfig } from "@smart-sport/config/env";
 import {
   apiResponseSchema,
-  availableAppsSchema,
   availableModulesSchema,
   currentMenusSchema,
   moduleMenusSchema,
@@ -165,10 +164,12 @@ const request = (path: string, token = companyToken) =>
     headers: token ? { Authorization: `Bearer ${token}` } : {},
   });
 async function apps(token = companyToken) {
-  const result = await request("apps/available", token);
+  // 旧可用应用 HTTP 接口已下线（R-08）：兼容判断改走模块可用列表验证状态。
+  const result = await request("modules/available", token);
   expect(result.status).toBe(200);
-  return successResponseSchema(availableAppsSchema).parse(await result.json())
-    .data;
+  return successResponseSchema(availableModulesSchema).parse(
+    await result.json(),
+  ).data;
 }
 async function menus(code: string, token = companyToken) {
   const result = await request(`menus/current?app=${code}`, token);
@@ -203,16 +204,14 @@ describe("当前身份的可用应用与菜单", () => {
 
   it("账号级令牌和未登录均不能读取导航", async () => {
     for (const token of [accountToken, ""])
-      for (const path of ["apps/available", "menus/current?app=system"]) {
+      for (const path of ["modules/available", "menus/current?app=system"]) {
         expect((await request(path, token)).status).toBe(401);
       }
   });
   it("研发仅看到已授权应用，不返回组织权限菜单", async () => {
     expect((await apps()).map(({ code }) => code)).toEqual([
-      "system",
-      "platform",
-      "ops",
-      "school",
+      "base",
+      "platform-admin",
     ]);
     expect((await menus("platform")).map(({ key }) => key)).toEqual([
       "org",
@@ -225,11 +224,11 @@ describe("当前身份的可用应用与菜单", () => {
   it("无角色身份返回空应用和空菜单，不沿用前一个身份权限", async () => {
     expect(await apps(emptyToken)).toEqual([]);
     expect(await menus("system", emptyToken)).toEqual([]);
-    expect((await apps()).length).toBe(4);
+    expect((await apps()).length).toBe(2);
   });
   it("教师只能看到学校应用和获授模块", async () => {
     expect((await apps(teacherToken)).map(({ code }) => code)).toEqual([
-      "school",
+      "base",
     ]);
     expect(
       (await menus("school", teacherToken)).map(({ key }) => key).sort(),
@@ -242,7 +241,7 @@ describe("当前身份的可用应用与菜单", () => {
     );
     try {
       expect((await apps(teacherToken)).map(({ code }) => code)).toEqual([
-        "school",
+        "base",
       ]);
       expect(await menus("system", teacherToken)).toEqual([]);
     } finally {
@@ -277,8 +276,7 @@ describe("当前身份的可用应用与菜单", () => {
       await pool.query("DELETE FROM public.menu_overrides");
     }
   });
-  it("下线应用、功能和菜单不返回，隐藏父节点也隐藏其后代", async () => {
-    await pool.query("UPDATE public.apps SET status=0 WHERE code='system'");
+  it("下线功能和菜单不返回，隐藏父节点也隐藏其后代", async () => {
     await pool.query(
       "UPDATE public.features SET status=0 WHERE app_code='platform' AND code='org'",
     );
@@ -289,8 +287,6 @@ describe("当前身份的可用应用与菜单", () => {
       "UPDATE public.menus SET parent_key='org' WHERE app_code='platform' AND key='subscription'",
     );
     try {
-      expect((await apps()).some(({ code }) => code === "system")).toBe(false);
-      expect(await menus("system")).toEqual([]);
       expect((await menus("platform")).map(({ key }) => key)).toEqual([
         "onboarding",
       ]);
@@ -299,7 +295,7 @@ describe("当前身份的可用应用与菜单", () => {
     }
   });
   it("已缓存身份的角色变更后，下一次请求不再返回旧应用与菜单", async () => {
-    expect((await apps()).length).toBe(4);
+    expect((await apps()).length).toBe(2);
     await pool.query("DELETE FROM public.identity_roles WHERE identity_id=$1", [
       companyIdentity,
     ]);
