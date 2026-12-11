@@ -122,6 +122,7 @@ describe("用户表 PostgreSQL 18.6 迁移与约束", () => {
       "0060_create_client_errors.sql",
       "0061_allow_agent_grant_renewal_todo.sql",
       "0062_create_mobile_login_tables.sql",
+      "0063_import_export_score.sql",
     ]);
     expect(await migratePublic(pool)).toEqual([]);
   });

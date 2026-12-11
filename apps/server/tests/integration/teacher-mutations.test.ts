@@ -23,8 +23,9 @@ async function grantCreate(
   roleId: string,
   pool: typeof f.pool,
 ) {
+  // 操作人同时需要能分配体育教师角色，其权限包含运动任务与成绩的编辑档。
   await pool.query(
-    "UPDATE public.role_grants SET level='manage' WHERE role_id=$1 AND app_code='school' AND feature_code='teacher'",
+    "UPDATE public.role_grants SET level='manage' WHERE role_id=$1 AND app_code='school' AND feature_code IN ('teacher','sport-task','score')",
     [roleId],
   );
   return identityId;
