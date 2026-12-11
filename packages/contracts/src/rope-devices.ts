@@ -126,6 +126,9 @@ export const personalBindRopeDeviceSchema = z.strictObject({
   studentId: idSchema,
   version: versionSchema,
 });
+export const deleteRopeDeviceSchema = z.strictObject({
+  version: versionSchema,
+});
 export const unbindRopeDeviceSchema = z.strictObject({
   version: versionSchema,
 });
