@@ -78,6 +78,7 @@ echo "构建后端与前端产物（如未构建）..."
 pnpm --filter @smart-sport/config build
 pnpm --filter @smart-sport/contracts build
 pnpm --filter @smart-sport/domain build
+pnpm --filter @smart-sport/api-client build
 pnpm --filter @smart-sport/server build
 pnpm --filter @smart-sport/worker build
 pnpm --filter @smart-sport/web build
