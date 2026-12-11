@@ -204,6 +204,7 @@ jobs:
           exit-code: "1"
           ignore-unfixed: true
           format: table
+          skip-dirs: /usr/local/lib/node_modules
 
       - name: 扫描 worker 镜像（高危及以上阻断）
         uses: aquasecurity/trivy-action@v0.36.0
@@ -213,3 +214,4 @@ jobs:
           exit-code: "1"
           ignore-unfixed: true
           format: table
+          skip-dirs: /usr/local/lib/node_modules

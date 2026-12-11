@@ -36,7 +36,9 @@ RUN pnpm --filter @smart-sport/config build \
 FROM node:24.22.2-bookworm-slim AS server
 WORKDIR /app/apps/server
 ENV NODE_ENV=production HOST=0.0.0.0 PORT=3000
-RUN groupadd --system app && useradd --system --gid app --home-dir /app app \
+RUN apt-get update && apt-get -y upgrade \
+  && rm -rf /var/lib/apt/lists/* \
+  && groupadd --system app && useradd --system --gid app --home-dir /app app \
   && mkdir -p /app/apps/server /app/deploy \
   && chown -R app:app /app
 COPY --from=build --chown=app:app /out/server/ /app/apps/server/
@@ -50,7 +52,9 @@ CMD ["node", "dist/main.js"]
 FROM node:24.22.2-bookworm-slim AS worker
 WORKDIR /app/apps/worker
 ENV NODE_ENV=production
-RUN groupadd --system app && useradd --system --gid app --home-dir /app app \
+RUN apt-get update && apt-get -y upgrade \
+  && rm -rf /var/lib/apt/lists/* \
+  && groupadd --system app && useradd --system --gid app --home-dir /app app \
   && mkdir -p /app/apps/worker /app/deploy \
   && chown -R app:app /app
 COPY --from=build --chown=app:app /out/worker/ /app/apps/worker/
