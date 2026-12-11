@@ -22,6 +22,8 @@ function calendarParams(calendar: Calendar) {
  */
 export function useTeacherClasses(kind?: "admin" | "teaching") {
   const generation = useSession((s) => s.generation);
+  const identityId = useSession((s) => s.currentIdentity?.id);
+  const orgId = useSession((s) => s.currentIdentity?.orgId);
   const calendarQuery = useCurrentCalendar();
   const academicYear = calendarQuery.data?.academicYear;
   const semester = calendarQuery.data?.semester;
@@ -33,19 +35,24 @@ export function useTeacherClasses(kind?: "admin" | "teaching") {
     queryKey: [
       "mobile",
       generation,
+      identityId,
+      orgId,
       "teacher-classes",
       calendar?.academicYearId,
       calendar?.semesterId,
       kind ?? "all",
     ],
-    enabled: calendar !== null,
+    enabled: Boolean(calendar && identityId && orgId),
     queryFn: ({ signal }) => {
-      const params = calendarParams(calendar as Calendar);
+      if (!calendar || !orgId) {
+        throw new Error("missing calendar or schoolId");
+      }
+      const params = calendarParams(calendar);
       params.set("page", "1");
       params.set("pageSize", "100");
       if (kind) params.set("classKind", kind);
       return apiClient.request(
-        `/api/v1/schools/${useSession.getState().currentIdentity?.orgId}/assignments?${params}`,
+        `/api/v1/schools/${orgId}/assignments?${params}`,
         assignmentListSchema,
         { signal },
       );
@@ -62,11 +69,14 @@ export function useClassStudents(
   keyword = "",
 ) {
   const generation = useSession((s) => s.generation);
+  const identityId = useSession((s) => s.currentIdentity?.id);
   const orgId = useSession((s) => s.currentIdentity?.orgId);
   return useQuery({
     queryKey: [
       "mobile",
       generation,
+      identityId,
+      orgId,
       "class-students",
       classKind,
       classId,
@@ -74,16 +84,19 @@ export function useClassStudents(
       calendar?.semesterId,
       keyword,
     ],
-    enabled: Boolean(classId && calendar && orgId),
+    enabled: Boolean(classId && calendar && orgId && identityId),
     queryFn: ({ signal }) => {
+      if (!classId || !calendar || !orgId) {
+        throw new Error("missing classId, calendar or schoolId");
+      }
       const params = new URLSearchParams({
-        academicYearId: (calendar as Calendar).academicYearId,
-        semesterId: (calendar as Calendar).semesterId,
+        academicYearId: calendar.academicYearId,
+        semesterId: calendar.semesterId,
         page: "1",
         pageSize: "100",
       });
-      if (classKind === "admin") params.set("classId", classId as string);
-      else params.set("teachingClassId", classId as string);
+      if (classKind === "admin") params.set("classId", classId);
+      else params.set("teachingClassId", classId);
       if (keyword.trim()) params.set("keyword", keyword.trim());
       return apiClient.request(
         `/api/v1/schools/${orgId}/students?${params}`,

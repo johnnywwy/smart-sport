@@ -28,8 +28,10 @@ export async function refreshFeatureToggles(
   await client.invalidateQueries({
     queryKey: featureToggleQueryKey(identityId),
   });
-  await client.invalidateQueries({ queryKey: ["menus"] });
-  await client.invalidateQueries({ queryKey: ["navigation"] });
+  await client.invalidateQueries({
+    queryKey: [identityId, "available-modules"],
+  });
+  await client.invalidateQueries({ queryKey: [identityId, "module-menus"] });
 }
 
 export function setFeatureToggle(

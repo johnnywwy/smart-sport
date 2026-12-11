@@ -14,14 +14,21 @@ import { useSession } from "../../stores/session";
 const PAGE_SIZE = 20;
 
 export function notificationsKey() {
-  return ["mobile", useSession.getState().generation, "notifications"] as const;
+  const state = useSession.getState();
+  return [
+    "mobile",
+    state.generation,
+    state.currentIdentity?.id,
+    "notifications",
+  ] as const;
 }
 
 /** 消息列表分页（每页 20 条，与后台口径一致）。 */
 export function useNotificationsInfinite() {
   const generation = useSession((s) => s.generation);
+  const identityId = useSession((s) => s.currentIdentity?.id);
   return useInfiniteQuery({
-    queryKey: ["mobile", generation, "notifications"],
+    queryKey: ["mobile", generation, identityId, "notifications"],
     initialPageParam: 1,
     queryFn: ({ pageParam, signal }) =>
       apiClient.request(
@@ -40,9 +47,10 @@ export function useNotificationsInfinite() {
 /** 未读数角标：跟列表同一数据源，任意分页下可取。 */
 export function useUnreadCount() {
   const generation = useSession((s) => s.generation);
+  const identityId = useSession((s) => s.currentIdentity?.id);
   const query = useQueryClient().getQueryData<{
     pages: { unreadCount: number }[];
-  }>(["mobile", generation, "notifications"]);
+  }>(["mobile", generation, identityId, "notifications"]);
   return query?.pages[0]?.unreadCount ?? 0;
 }
 

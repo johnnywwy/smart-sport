@@ -18,10 +18,11 @@ function schoolId() {
 /** 本校已启用体测项目：与后台成绩项目同一接口，录入页只展示服务端返回项。 */
 export function useScoreItems() {
   const generation = useSession((s) => s.generation);
+  const identityId = useSession((s) => s.currentIdentity?.id);
   const orgId = useSession((s) => s.currentIdentity?.orgId);
   return useQuery({
-    queryKey: ["mobile", generation, "score-items", orgId],
-    enabled: Boolean(orgId),
+    queryKey: ["mobile", generation, identityId, "score-items", orgId],
+    enabled: Boolean(identityId && orgId),
     queryFn: ({ signal }) =>
       apiClient.request(
         `/api/v1/schools/${orgId}/scores/items`,
@@ -61,6 +62,7 @@ export function useTeacherClassScores(
   classId: string | null,
 ) {
   const generation = useSession((s) => s.generation);
+  const identityId = useSession((s) => s.currentIdentity?.id);
   const orgId = useSession((s) => s.currentIdentity?.orgId);
   const calendarQuery = useCurrentCalendar();
   const academicYearId = calendarQuery.data?.academicYear?.id;
@@ -69,6 +71,7 @@ export function useTeacherClassScores(
     queryKey: [
       "mobile",
       generation,
+      identityId,
       "teacher-class-scores",
       orgId,
       classKind,
@@ -76,14 +79,17 @@ export function useTeacherClassScores(
       academicYearId,
       semesterId,
     ],
-    enabled: Boolean(orgId && classId && academicYearId),
+    enabled: Boolean(identityId && orgId && classId && academicYearId),
     queryFn: ({ signal }) => {
+      if (!academicYearId || !classId || !orgId) {
+        throw new Error("missing academicYearId, classId or schoolId");
+      }
       const params = new URLSearchParams({
         page: "1",
         pageSize: "100",
-        academicYearId: academicYearId as string,
+        academicYearId,
         classKind,
-        classId: classId as string,
+        classId,
       });
       if (semesterId) params.set("semesterId", semesterId);
       return apiClient.request(
