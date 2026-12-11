@@ -14,7 +14,7 @@ export type ImportFeatureMeta = {
   templateColumns: readonly string[];
   optionalColumns: readonly string[];
   rules: readonly string[];
-  /** 教学班与学生、行政班导入必须带学年学期上下文。 */
+  /** 学生、行政班、教学班与成绩导入必须带学年学期上下文。 */
   requiresCalendar: boolean;
 };
 
@@ -86,6 +86,20 @@ export const importFeatureMeta: Record<ImportFeature, ImportFeatureMeta> = {
     optionalColumns: ["排序"],
     rules: ["学院名称在本校内不能重复，排序留空时默认为 0。"],
     requiresCalendar: false,
+  },
+  score: {
+    key: "score",
+    title: "批量导入成绩",
+    permission: "school:score:import",
+    templateColumns: ["学号", "姓名", "项目编码", "原始成绩"],
+    optionalColumns: ["是否发布"],
+    rules: [
+      "按学号定位学生并核对姓名，姓名不一致整行失败。",
+      "必须填写当前学年学期；同一学生同一项目在文件内不能重复。",
+      "原始成绩必须为非负数；是否发布只能填“是”或“否”，留空按未发布。",
+      "导入复用任教、启用项目与评分标准算分，非任教学生整行失败。",
+    ],
+    requiresCalendar: true,
   },
   major: {
     key: "major",

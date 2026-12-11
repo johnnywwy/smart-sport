@@ -5,10 +5,18 @@ import { type ScoreTarget, scoreLevelLabel } from "../../score-state";
 import "./ScoreList.css";
 
 export function ScoreList({
+  canImport,
+  canExport,
   onOpen,
+  onImport,
+  onExport,
   ...table
 }: Omit<DataTableProps<ScoreRecordListItem>, "config"> & {
+  canImport: boolean;
+  canExport: boolean;
   onOpen: (target: ScoreTarget) => void;
+  onImport: () => void;
+  onExport: () => void;
 }) {
   return (
     <div className="score-list">
@@ -19,7 +27,11 @@ export function ScoreList({
           description: "按任教范围录入与发布成绩；得分由服务端按评分标准计算",
           searchPlaceholder: "学生姓名",
           searchMaxLength: 100,
-          permissions: ["school:score:create"],
+          permissions: [
+            "school:score:create",
+            ...(canImport ? ["school:score:import" as const] : []),
+            ...(canExport ? ["school:score:export" as const] : []),
+          ],
           filters: [
             {
               id: "published",
@@ -31,6 +43,26 @@ export function ScoreList({
             },
           ],
           actions: [
+            ...(canImport
+              ? [
+                  {
+                    id: "import" as const,
+                    label: "导入",
+                    permission: "school:score:import" as const,
+                    onPress: onImport,
+                  },
+                ]
+              : []),
+            ...(canExport
+              ? [
+                  {
+                    id: "export" as const,
+                    label: "导出",
+                    permission: "school:score:export" as const,
+                    onPress: onExport,
+                  },
+                ]
+              : []),
             {
               id: "create",
               label: "录入成绩",

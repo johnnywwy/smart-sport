@@ -3,6 +3,7 @@ import {
   type CreateScoreStandard,
   createScoreRecordSchema,
   createScoreStandardSchema,
+  type ExportRequest,
   type PublishScoreRecord,
   publishScoreRecordSchema,
   scoreItemsSchema,
@@ -67,8 +68,8 @@ export function scoreStandardsOptions(scope: ScoreScope) {
   });
 }
 
-export function scoreRecordsOptions(scope: ScoreScope, query: TableQuery) {
-  const input = scoreRecordListQuerySchema.parse({
+function scoreRecordListInput(scope: ScoreScope, query: TableQuery) {
+  return scoreRecordListQuerySchema.parse({
     ...scope.period,
     page: query.page,
     pageSize: query.pageSize,
@@ -80,6 +81,21 @@ export function scoreRecordsOptions(scope: ScoreScope, query: TableQuery) {
       ? { published: query.filters.published }
       : {}),
   });
+}
+
+/** 导出复用成绩列表当前筛选（学年学期、关键字、发布状态、项目），口径与列表一致。 */
+export function scoreExportRequest(
+  scope: ScoreScope,
+  query: TableQuery,
+): ExportRequest {
+  return {
+    feature: "score",
+    query: scoreRecordListInput(scope, query),
+  };
+}
+
+export function scoreRecordsOptions(scope: ScoreScope, query: TableQuery) {
+  const input = scoreRecordListInput(scope, query);
   return queryOptions({
     ...defaults,
     queryKey: [...scoreKey(scope), "records", input],
