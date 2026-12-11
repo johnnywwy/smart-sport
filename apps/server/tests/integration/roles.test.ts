@@ -44,6 +44,21 @@ describe("角色最终档位", () => {
     expect(
       grants.map(({ app, feature, grant }) => ({ app, feature, grant })),
     ).toEqual([
+      {
+        app: "rope",
+        feature: "competition",
+        grant: { level: "manage" },
+      },
+      {
+        app: "rope",
+        feature: "device",
+        grant: { actions: ["view", "bind"], level: "custom" },
+      },
+      {
+        app: "rope",
+        feature: "session",
+        grant: { level: "manage" },
+      },
       { app: "school", feature: "class", grant: { level: "view" } },
       { app: "school", feature: "score", grant: { level: "edit" } },
       { app: "school", feature: "sport-task", grant: { level: "edit" } },
