@@ -12,7 +12,9 @@ export function ModuleIcon({ code }: { code: ModuleCode }) {
         strokeLinecap="round"
         strokeLinejoin="round"
       >
-        {code === "base" ? (
+        {code === "rope" ? (
+          <path d="M4 20c3-6 5-10 8-10s5 4 8 10M12 10V4M8 4h8" />
+        ) : code === "base" ? (
           <path d="m2 9 10-6 10 6-10 6zM6 12v6c4 3 8 3 12 0v-6M22 9v7" />
         ) : (
           <>

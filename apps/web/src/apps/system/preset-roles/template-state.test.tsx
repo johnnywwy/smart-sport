@@ -203,11 +203,24 @@ describe("角色模板草稿和预览", () => {
       ),
     );
     const applicable = role.grants.filter((feature) =>
-      ["org", "school"].includes(feature.app),
+      ["org", "school", "rope"].includes(feature.app),
     );
     expect(new Set(keys).size).toBe(applicable.length);
     expect(keys).toHaveLength(applicable.length);
     expect(groups.some((group) => group.name === "其他功能")).toBe(false);
+    // T-230：跳绳三个菜单必须出现在配置树中并引用各自功能。
+    for (const [name, feature] of [
+      ["设备台账", "device"],
+      ["课堂群控", "session"],
+      ["跳绳 PK", "competition"],
+    ] as const) {
+      const menu = groups
+        .flatMap((group) => group.items)
+        .find((item) => item.name === name);
+      expect(
+        menu?.features.map((entry) => `${entry.app}:${entry.feature}`),
+      ).toEqual([`rope:${feature}`]);
+    }
     expect(
       savePresetRoleSchema.parse(templateValues(role)).grants,
     ).toHaveLength(role.grants.length);

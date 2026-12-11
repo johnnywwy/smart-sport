@@ -37,6 +37,9 @@ export const actionLabels: Record<Action, string> = {
   "reset-password": "重置密码",
   submit: "提交打卡",
   publish: "发布成绩",
+  bind: "领绳绑定",
+  control: "控场",
+  sync_score: "转存成绩",
 };
 
 export function declaredActions(
