@@ -247,6 +247,52 @@ export class SchoolDataScopeService {
     }
     throw new ServiceUnavailableException("院系访问范围正在变更，请重试");
   }
+  /**
+   * 跳绳范围不随学年变化：沿用结构范围口径，但接受 rope 前缀。
+   * own 判断只认 school/teacher 本校；学生/家长由调用方另行按学生行收窄，
+   * 公司/教育局/代理商仍走学校可见性与订阅校验，未订阅返回 13001。
+   */
+  async resolveRope(
+    identityId: string,
+    permission: DeclaredPermissionCode,
+    schoolId: string,
+  ): Promise<Pick<SchoolRowScope, "schoolId" | "stageYears" | "selection">> {
+    if (!idSchema.safeParse(schoolId).success) throw new ApiException(90004);
+    schoolId = schoolId.toLowerCase();
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const { context: actor, revision } =
+        await this.contexts.loadSnapshot(identityId);
+      const option = actor.permissions.get(permission);
+      if (!option || !permission.startsWith("rope:"))
+        throw new ApiException(11101);
+      const own =
+        actor.orgType === "school" &&
+        ["school", "teacher", "student", "parent"].includes(
+          actor.identityType,
+        ) &&
+        actor.orgId === schoolId;
+      if (!own) {
+        if (actor.identityType === "agent") {
+          await this.requireAgentGrant(actor, permission, schoolId);
+        } else if (["company", "bureau"].includes(actor.identityType)) {
+          await this.scopes.requireSchool(identityId, permission, schoolId);
+        } else {
+          throw new ApiException(90004);
+        }
+      }
+      await this.subscriptions.requireAccess(schoolId, permission, actor);
+      const school = await this.tenants.forSchool(schoolId);
+      const profile = await this.repository.profile(schoolId);
+      if (!profile) throw new ApiException(90004);
+      const stageYears = schoolStageYearsSchema.parse(profile.stageYears);
+      const { selection } = own
+        ? await this.ownScope(actor, option, school, stageYears)
+        : { selection: { kind: "school" as const, schoolId } };
+      if (await this.contexts.isCurrent(revision))
+        return { schoolId, stageYears, selection };
+    }
+    throw new ServiceUnavailableException("跳绳访问范围正在变更，请重试");
+  }
   /** 代理商必须命中未撤销且在有效期内的授权，且所需动作在授权上限内。 */
   private async requireAgentGrant(
     actor: IdentityContext,
