@@ -26,6 +26,10 @@ import {
   MembersRepository,
 } from "../../platform/members/index.js";
 import {
+  GuardianLinksRepository,
+  MobileLoginRepository,
+} from "../../platform/mobile/index.js";
+import {
   ParamsRepository,
   ParamsService,
 } from "../../platform/params/index.js";
@@ -65,6 +69,8 @@ import {
   RolloverPlanner,
   RolloverRepository,
 } from "../../school/rollover/index.js";
+import { ScoresRepository, ScoresService } from "../../school/scores/index.js";
+import { SportsRepository } from "../../school/sports/index.js";
 import {
   StudentIndexRepository,
   StudentIndexService,
@@ -226,6 +232,11 @@ export async function createJobExecutions(input: {
         TeachingClassesRepository,
         TeachingClassesService,
         TeachingClassMutationsService,
+        ScoresRepository,
+        ScoresService,
+        SportsRepository,
+        MobileLoginRepository,
+        GuardianLinksRepository,
         StudentIndexRepository,
         StudentIndexService,
         StudentsRepository,

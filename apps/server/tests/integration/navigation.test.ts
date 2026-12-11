@@ -232,7 +232,7 @@ describe("当前身份的可用应用与菜单", () => {
     ]);
     expect(
       (await menus("school", teacherToken)).map(({ key }) => key).sort(),
-    ).toEqual(["class", "sports", "student", "teaching-class"]);
+    ).toEqual(["class", "scores", "sports", "student", "teaching-class"]);
     expect(await menus("system", teacherToken)).toEqual([]);
   });
   it("身份类型限制不因错误配置的跨应用授权而放宽", async () => {
@@ -388,7 +388,7 @@ describe("新版模块导航", () => {
       ).data;
       expect(
         remaining.flatMap(({ children }) => children).map(({ key }) => key),
-      ).toEqual(["students", "sports"]);
+      ).toEqual(["students", "sports", "scores"]);
     } finally {
       await pool.query("DELETE FROM public.menu_overrides");
       await syncCatalog(pool);
@@ -433,7 +433,7 @@ describe("新版模块导航", () => {
     ).data;
     expect(
       groups.flatMap(({ children }) => children).map(({ name }) => name),
-    ).toEqual(["班级管理", "学生管理", "运动任务"]);
+    ).toEqual(["班级管理", "学生管理", "运动任务", "成绩管理"]);
     const denied = await request(
       "menus/current?module=platform-admin",
       teacherToken,
@@ -485,8 +485,14 @@ describe("新版模块导航", () => {
     try {
       const after = await menusOf(teacherMobileToken);
       expect(after.map((item) => item.key)).not.toContain("m-sports");
-      expect(after.map((item) => item.key)).not.toContain("m-scores");
+      expect(after.map((item) => item.key)).toContain("m-scores");
       expect(after.map((item) => item.key)).toContain("m-home");
+      await pool.query(
+        "UPDATE public.features SET status=0 WHERE app_code='school' AND code='score'",
+      );
+      const withoutScores = await menusOf(teacherMobileToken);
+      expect(withoutScores.map((item) => item.key)).not.toContain("m-scores");
+      expect(withoutScores.map((item) => item.key)).toContain("m-home");
     } finally {
       await syncCatalog(pool);
     }
