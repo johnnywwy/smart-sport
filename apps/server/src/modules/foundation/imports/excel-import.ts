@@ -13,6 +13,7 @@ const requiredHeaders: Record<ImportFeature, readonly string[]> = {
   "teaching-class": ["教学班名称"],
   college: ["学院名称"],
   major: ["专业名称", "所属学院"],
+  score: ["学号", "姓名", "项目编码", "原始成绩"],
 };
 
 const duplicateHeader: Partial<Record<ImportFeature, string>> = {
@@ -22,6 +23,8 @@ const duplicateHeader: Partial<Record<ImportFeature, string>> = {
   "teaching-class": "教学班名称",
   college: "学院名称",
   major: "专业名称",
+  // 成绩防重按“学号+项目编码”组合：同一学生不同项目合法，文件名内重复才拦。
+  score: "学号\u0001项目编码",
 };
 
 function text(value: unknown) {
@@ -90,12 +93,24 @@ export async function parseImportWorkbook(
       );
       if (!byName && !byParts) errors.push("班级信息不能为空");
     }
+    if (feature === "score") {
+      const raw = values.原始成绩 ?? "";
+      if (raw !== "" && (!Number.isFinite(Number(raw)) || Number(raw) < 0))
+        errors.push("原始成绩必须是非负数");
+      const published = values.是否发布 ?? "";
+      if (published !== "" && published !== "是" && published !== "否")
+        errors.push("是否发布只能填是或否");
+    }
     const duplicateValue = duplicateColumn
-      ? (values[duplicateColumn] ?? "")
+      ? duplicateColumn
+          .split("\u0001")
+          .map((header) => values[header] ?? "")
+          .join("\u0001")
       : "";
     const duplicate =
       duplicateValue !== "" && seen.has(duplicateValue.toLowerCase());
-    if (duplicate) errors.push(`${duplicateColumn}在文件内重复`);
+    if (duplicate && duplicateColumn)
+      errors.push(`${duplicateColumn.split("\u0001").join("+")}在文件内重复`);
     if (duplicateValue !== "") seen.add(duplicateValue.toLowerCase());
     return {
       row: index + 2,

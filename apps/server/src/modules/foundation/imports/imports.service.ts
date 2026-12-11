@@ -125,7 +125,8 @@ export class ImportsService {
     const requiresCalendar =
       feature === "class" ||
       feature === "student" ||
-      feature === "teaching-class";
+      feature === "teaching-class" ||
+      feature === "score";
     if (requiresCalendar && (!input.academicYearId || !input.semesterId))
       throw new ApiException(90001, {
         fields: { academicYearId: ["导入必须指定学年和学期"] },

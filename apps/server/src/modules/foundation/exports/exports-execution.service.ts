@@ -13,6 +13,7 @@ import {
 import { SubscriptionStateService } from "../../platform/subscription/index.js";
 import { ClassesService } from "../../school/classes/index.js";
 import { CollegesService } from "../../school/colleges/index.js";
+import { ScoresService } from "../../school/scores/index.js";
 import { StudentsService } from "../../school/students/index.js";
 import { TeachersService } from "../../school/teachers/index.js";
 import { TeachingClassesService } from "../../school/teaching-classes/index.js";
@@ -101,6 +102,7 @@ export class ExportsExecutionService {
     @Inject(TeachingClassesService)
     private readonly teachingClasses: TeachingClassesService,
     @Inject(CollegesService) private readonly colleges: CollegesService,
+    @Inject(ScoresService) private readonly scores: ScoresService,
     @Inject(AgentGrantOverviewService)
     private readonly overview: AgentGrantOverviewService,
     @Inject(OutboxConsumerService)
@@ -464,6 +466,66 @@ export class ExportsExecutionService {
           sheetName: "专业",
           headers: ["专业名称", "所属学院"],
           rows: source.map((row) => [row.name, row.collegeName]),
+        };
+      }
+      case "score": {
+        const source = await this.collectPages((page) =>
+          this.scores.listRecords(
+            schoolId as string,
+            {
+              page,
+              pageSize: 100,
+              academicYearId: input.query.academicYearId,
+              ...(input.query.keyword !== undefined
+                ? { keyword: input.query.keyword }
+                : {}),
+              ...(input.query.semesterId !== undefined
+                ? { semesterId: input.query.semesterId }
+                : {}),
+              ...(input.query.classKind !== undefined
+                ? { classKind: input.query.classKind }
+                : {}),
+              ...(input.query.classId !== undefined
+                ? { classId: input.query.classId }
+                : {}),
+              ...(input.query.sportItemCode !== undefined
+                ? { sportItemCode: input.query.sportItemCode }
+                : {}),
+              ...(input.query.published !== undefined
+                ? { published: input.query.published }
+                : {}),
+            },
+            actor,
+          ),
+        );
+        return {
+          sheetName: "成绩",
+          headers: [
+            "学号",
+            "姓名",
+            "班级",
+            "项目编码",
+            "项目名称",
+            "原始成绩",
+            "单位",
+            "得分",
+            "等级",
+            "发布状态",
+            "录入时间",
+          ],
+          rows: source.map((row) => [
+            row.studentNo,
+            row.studentName,
+            row.className,
+            row.sportItemCode,
+            row.sportItemName,
+            row.rawValue,
+            row.unit,
+            row.score ?? "",
+            row.level ?? "",
+            row.published ? "已发布" : "未发布",
+            row.createdAt,
+          ]),
         };
       }
       case "teaching-class": {

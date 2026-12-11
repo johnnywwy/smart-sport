@@ -191,6 +191,27 @@ export class ScoresRepository extends SchoolWriteRepository {
     return rows[0] ?? null;
   }
 
+  /** 导入按学号定位学生：只输出学号与姓名核对所需字段，不带敏感信息。 */
+  async findStudentByNo(school: SchoolDatabase, studentNo: string) {
+    const rows = await school.db
+      .select({
+        id: school.t.students.id,
+        studentNo: school.t.students.studentNo,
+        name: school.t.students.name,
+        status: school.t.students.status,
+        deletedAt: school.t.students.deletedAt,
+      })
+      .from(school.t.students)
+      .where(
+        and(
+          eq(school.t.students.studentNo, studentNo),
+          isNull(school.t.students.deletedAt),
+        ),
+      )
+      .limit(1);
+    return rows[0] ?? null;
+  }
+
   async findStudentByIndex(school: SchoolDatabase, studentIndexId: string) {
     const rows = await school.db
       .select({

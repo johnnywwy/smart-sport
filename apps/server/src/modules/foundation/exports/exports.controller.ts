@@ -33,6 +33,8 @@ export class ExportsController {
     "school:student:export",
     "school:teacher:export",
     "school:teaching-class:export",
+    "school:college:export",
+    "school:score:export",
   )
   @ApiZodResponse(
     200,
@@ -55,6 +57,8 @@ export class ExportsController {
     "school:student:export",
     "school:teacher:export",
     "school:teaching-class:export",
+    "school:college:export",
+    "school:score:export",
   )
   @Idempotent("school.export.create", (context) => {
     const request = context.switchToHttp().getRequest<{

@@ -89,6 +89,15 @@ export class ImportUndoApplier {
           skipped,
         );
         break;
+      case "score":
+        undoneCount += await this.undoScores(
+          tx,
+          school,
+          created.scoreRecords ?? [],
+          actor,
+          skipped,
+        );
+        break;
       case "teacher":
         undoneCount += await this.undoTeachers(
           tx,
@@ -379,6 +388,40 @@ export class ImportUndoApplier {
           updatedBy: actor.userId,
         })
         .where(and(eq(m.id, row.id), isNull(m.deletedAt)));
+      undone += 1;
+    }
+    return undone;
+  }
+  /** 撤销本批新增成绩：直接软删（成绩不被后续业务引用，已发布也随撤销回收）；已删记录跳过。 */
+  private async undoScores(
+    tx: ImportTransaction,
+    school: Awaited<ReturnType<TenantService["forSchool"]>>,
+    ids: string[],
+    actor: IdentityContext,
+    skipped: ImportSkippedRow[],
+  ) {
+    const wanted = unique(ids);
+    if (wanted.length === 0) return 0;
+    const r = school.t.scoreRecords;
+    const rows = await tx
+      .select({ id: r.id })
+      .from(r)
+      .where(and(inArray(r.id, wanted), isNull(r.deletedAt)))
+      .for("update");
+    const found = new Set(rows.map((row) => row.id));
+    for (const id of wanted)
+      if (!found.has(id)) skipped.push({ id, reason: "记录不存在或已删除" });
+    let undone = 0;
+    for (const row of rows) {
+      await tx
+        .update(r)
+        .set({
+          deletedAt: new Date(),
+          version: sql`${r.version} + 1`,
+          updatedAt: new Date(),
+          updatedBy: actor.userId,
+        })
+        .where(and(eq(r.id, row.id), isNull(r.deletedAt)));
       undone += 1;
     }
     return undone;

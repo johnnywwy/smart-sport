@@ -8,6 +8,7 @@ import {
   importMutationResultSchema,
   importPreviewSchema,
   majorListSchema,
+  scoreRecordListSchema,
   storedFileSchema,
   successResponseSchema,
   taskListSchema,
@@ -690,7 +691,8 @@ it("学院导入确认写入真实数据并可撤销，仍有专业时撤销跳�
     await listed.json(),
   ).data;
   expect(colleges.items.map((item) => item.name)).toContain("体育学院");
-  const collegeId = colleges.items[0]!.id;
+  const collegeId = colleges.items[0]?.id;
+  expect(collegeId).toBeTruthy();
 
   // 学院下已有专业时，撤销应跳过该学院而不是误删。
   await f.request(
@@ -792,4 +794,183 @@ it("专业导入按学院名称匹配，学院不存在时该行失败", async (
   ).data;
   expect(majors.items.map((item) => item.name)).toContain("体育教育");
   expect(majors.items.map((item) => item.name)).not.toContain("新专业");
+});
+
+async function scoreWorkbook(rows: Array<Record<string, string>>) {
+  return writeXlsxFile([
+    {
+      sheet: "成绩",
+      data: [
+        Object.keys(rows[0] ?? {}),
+        ...rows.map((row) => Object.values(row).map((c) => String(c))),
+      ],
+    },
+  ]).toBuffer();
+}
+
+/**
+ * 为成绩导入准备一所已开通学校：建班挂学生、种成绩标准。
+ * 学生行直接写学校库（真实结构与生产一致），导入走真实接口链路。
+ */
+it("成绩导入按学号姓名核对并复用算分，姓名不符与非数字整行失败，撤销回收本批", async () => {
+  const school = await f.seed("school", "school-admin");
+  await provisionSchool(f, school.orgId);
+  const term = await seedCalendar(f, 2033);
+  const { rows: tenantRows } = await f.pool.query(
+    "SELECT schema_name FROM public.school_tenants WHERE school_id=$1",
+    [school.orgId],
+  );
+  const schemaName = String(tenantRows[0]?.schema_name ?? "");
+  expect(schemaName).not.toBe("");
+  const q = (name: string) => `"${schemaName.replaceAll('"', '""')}"."${name}"`;
+  const classId = v7();
+  const studentId = v7();
+  const studentIndexId = v7();
+  await f.pool.query(
+    `INSERT INTO ${q("classes")}(id,stage,entry_year,class_no,status) VALUES($1,2,2030,1,1)`,
+    [classId],
+  );
+  await f.pool.query(
+    `INSERT INTO ${q("students")}(id,student_no,name,gender,birthday,id_type,id_card_enc,id_card_hash,class_id,status,student_index_id)
+     VALUES($1,'S-SCORE-1','王小明',1,'2014-01-02T00:00:00+08:00','居民身份证','enc-test-hash',repeat('a',64),$2,'studying',$3)`,
+    [studentId, classId, studentIndexId],
+  );
+  await f.pool.query(
+    `INSERT INTO ${q("score_standards")}(id,sport_item_code,gender,stage_label,segments)
+     VALUES($1,'rope-skipping',0,'初中段','[{"minRaw":100,"maxRaw":null,"score":90},{"minRaw":60,"maxRaw":100,"score":70},{"minRaw":0,"maxRaw":60,"score":40}]'::jsonb)`,
+    [v7()],
+  );
+  await f.pool.query(
+    `INSERT INTO public.dict_types(id,code,name) VALUES($1,'sport_item','运动项目') ON CONFLICT (code) DO NOTHING`,
+    [v7()],
+  );
+  await f.pool.query(
+    `INSERT INTO public.dict_items(id,type_code,value,label,sort,enabled,is_system)
+     VALUES($1,'sport_item','rope-skipping','跳绳',1,true,true) ON CONFLICT (type_code,value) DO NOTHING`,
+    [v7()],
+  );
+
+  const file = await uploadBuffer(
+    school.token,
+    school.orgId,
+    await scoreWorkbook([
+      {
+        学号: "S-SCORE-1",
+        姓名: "王小明",
+        项目编码: "rope-skipping",
+        原始成绩: "120",
+        是否发布: "是",
+      },
+      {
+        学号: "S-SCORE-1",
+        姓名: "李小红",
+        项目编码: "long-jump",
+        原始成绩: "200",
+        是否发布: "否",
+      },
+      {
+        学号: "S-SCORE-1",
+        姓名: "王小明",
+        项目编码: "sit-and-reach",
+        原始成绩: "abc",
+        是否发布: "否",
+      },
+    ]),
+    "成绩.xlsx",
+  );
+  const preview = await f.request(
+    `/schools/${school.orgId}/imports/preview?feature=score&fileId=${file.id}`,
+    "GET",
+    undefined,
+    school.token,
+  );
+  expect(preview.status).toBe(200);
+  const previewData = successResponseSchema(importPreviewSchema).parse(
+    await preview.json(),
+  ).data;
+  // 原始成绩非数字行在预览阶段即 invalid；另两行进确认后核对。
+  expect(previewData.invalid).toBe(1);
+
+  // 确认接口对含 invalid 的文件直接拒绝（90001），先改文件再确认。
+  const confirmBad = await f.request(
+    `/schools/${school.orgId}/imports/confirm`,
+    "POST",
+    { feature: "score", fileId: file.id, ...term, version: 0 },
+    school.token,
+  );
+  expect(confirmBad.status).toBe(400);
+
+  const goodFile = await uploadBuffer(
+    school.token,
+    school.orgId,
+    await scoreWorkbook([
+      {
+        学号: "S-SCORE-1",
+        姓名: "王小明",
+        项目编码: "rope-skipping",
+        原始成绩: "120",
+        是否发布: "是",
+      },
+      {
+        学号: "S-SCORE-1",
+        姓名: "李小红",
+        项目编码: "long-jump",
+        原始成绩: "80",
+        是否发布: "否",
+      },
+    ]),
+    "成绩2.xlsx",
+  );
+  const confirm = await f.request(
+    `/schools/${school.orgId}/imports/confirm`,
+    "POST",
+    { feature: "score", fileId: goodFile.id, ...term, version: 0 },
+    school.token,
+  );
+  const confirmBody = await confirm.json();
+  expect(confirm.status, JSON.stringify(confirmBody)).toBe(201);
+  const batch = successResponseSchema(importMutationResultSchema).parse(
+    confirmBody,
+  ).data;
+  const detail = await runImport(school.token, school.orgId, batch.id);
+  expect(detail.status).toBe("done");
+  // 姓名一致行 1 条落库，姓名不符行整行失败并生成失败行文件。
+  expect(detail.createdCount).toBe(1);
+  expect(detail.skippedCount).toBe(1);
+  expect(detail.resultFileId).not.toBeNull();
+
+  const listed = await f.request(
+    `/schools/${school.orgId}/scores/records?page=1&pageSize=20&academicYearId=${term.academicYearId}`,
+    "GET",
+    undefined,
+    school.token,
+  );
+  expect(listed.status).toBe(200);
+  const body = await listed.json();
+  const { data } = successResponseSchema(scoreRecordListSchema).parse(body);
+  expect(data.total).toBe(1);
+  expect(data.items[0]?.score).toBe(90);
+  expect(data.items[0]?.published).toBe(true);
+
+  // 撤销本批：已发布的成绩随撤销软删回收。
+  const undo = await f.request(
+    `/schools/${school.orgId}/imports/${batch.id}/undo`,
+    "POST",
+    { version: detail.version },
+    school.token,
+  );
+  expect(undo.status).toBe(201);
+  const undone = await runUndo(school.token, school.orgId, batch.id);
+  expect(undone.status).toBe("undone");
+  expect(undone.undoneCount).toBe(1);
+  const after = await f.request(
+    `/schools/${school.orgId}/scores/records?page=1&pageSize=20&academicYearId=${term.academicYearId}`,
+    "GET",
+    undefined,
+    school.token,
+  );
+  const afterData = successResponseSchema(scoreRecordListSchema).parse(
+    await after.json(),
+  ).data;
+  expect(afterData.total).toBe(0);
 });

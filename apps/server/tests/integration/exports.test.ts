@@ -411,6 +411,122 @@ it("导出能力与敏感权限分别校验，缺少导出权限返回403", asyn
   );
 });
 
+it("成绩导出复用记录筛选口径并写审计，水印行在表头前", async () => {
+  const school = await f.seed("school", "school-admin");
+  await provisionSchool(f, school.orgId);
+  const term = await seedCalendar(f, 2032);
+  const { rows: tenantRows } = await f.pool.query(
+    "SELECT schema_name FROM public.school_tenants WHERE school_id=$1",
+    [school.orgId],
+  );
+  const schemaName = String(tenantRows[0]?.schema_name ?? "");
+  expect(schemaName).not.toBe("");
+  const q = (name: string) => `"${schemaName.replaceAll('"', '""')}"."${name}"`;
+  const classId = v7();
+  const studentId = v7();
+  await f.pool.query(
+    `INSERT INTO ${q("classes")}(id,stage,entry_year,class_no,status) VALUES($1,2,2030,1,1)`,
+    [classId],
+  );
+  await f.pool.query(
+    `INSERT INTO ${q("students")}(id,student_no,name,gender,birthday,id_type,id_card_enc,id_card_hash,class_id,status,student_index_id)
+     VALUES($1,'S-SCORE-EXP','导出学生',1,'2014-01-02T00:00:00+08:00','居民身份证','enc-test-hash',repeat('b',64),$2,'studying',$3)`,
+    [studentId, classId, v7()],
+  );
+  await f.pool.query(
+    `INSERT INTO public.dict_types(id,code,name) VALUES($1,'sport_item','运动项目') ON CONFLICT (code) DO NOTHING`,
+    [v7()],
+  );
+  await f.pool.query(
+    `INSERT INTO public.dict_items(id,type_code,value,label,description,sort,enabled,is_system)
+     VALUES($1,'sport_item','rope-skipping','跳绳','',1,true,true) ON CONFLICT (type_code,value) DO NOTHING`,
+    [v7()],
+  );
+  await f.pool.query(
+    `INSERT INTO ${q("score_standards")}(id,sport_item_code,gender,stage_label,segments)
+     VALUES($1,'rope-skipping',0,'初中段','[{"minRaw":100,"maxRaw":null,"score":90},{"minRaw":60,"maxRaw":100,"score":70},{"minRaw":0,"maxRaw":60,"score":40}]'::jsonb)`,
+    [v7()],
+  );
+  const record = await f.request(
+    `/schools/${school.orgId}/scores/records`,
+    "POST",
+    {
+      studentId,
+      academicYearId: term.academicYearId,
+      semesterId: term.semesterId,
+      sportItemCode: "rope-skipping",
+      rawValue: 120,
+      published: true,
+    },
+    school.token,
+    v7(),
+  );
+  const recordBody = await record.json();
+  expect(record.status, JSON.stringify(recordBody)).toBe(201);
+
+  const options = await f.request(
+    `/schools/${school.orgId}/exports/options?feature=score`,
+    "GET",
+    undefined,
+    school.token,
+  );
+  expect(options.status).toBe(200);
+  expect(
+    successResponseSchema(exportOptionsSchema).parse(await options.json()).data,
+  ).toEqual({ canExport: true, canViewSensitive: false });
+
+  const response = await f.request(
+    `/schools/${school.orgId}/exports`,
+    "POST",
+    {
+      feature: "score",
+      query: { ...term, page: 1, pageSize: 20, published: "true" },
+    },
+    school.token,
+    v7(),
+  );
+  const body = await response.json();
+  expect(response.status, JSON.stringify(body)).toBe(201);
+  const result = successResponseSchema(exportResultSchema).parse(body).data;
+  expect(result.task.status).toBe("queued");
+  const finished = await runExport(school.token, result.task.id);
+  expect(finished.rowCount).toBe(1);
+
+  const aoa = await downloadWorkbook(
+    school.token,
+    school.orgId,
+    finished.fileId,
+  );
+  expect(String(aoa[0]?.[0])).toContain("导出身份");
+  expect(String(aoa[0]?.[0])).toContain(school.orgId.toLowerCase());
+  expect(aoa[3]).toEqual([
+    "学号",
+    "姓名",
+    "班级",
+    "项目编码",
+    "项目名称",
+    "原始成绩",
+    "单位",
+    "得分",
+    "等级",
+    "发布状态",
+    "录入时间",
+  ]);
+  expect(aoa[4]?.[0]).toBe("S-SCORE-EXP");
+  expect(aoa[4]?.[1]).toBe("导出学生");
+  expect(aoa[4]?.[3]).toBe("rope-skipping");
+  expect(aoa[4]?.[4]).toBe("跳绳");
+  expect(Number(aoa[4]?.[5])).toBe(120);
+  expect(aoa[4]?.[9]).toBe("已发布");
+
+  const audits = await f.pool.query(
+    "SELECT changes FROM public.audit_logs WHERE action='export.create' AND school_id=$1 AND changes->>'feature'='score'",
+    [school.orgId],
+  );
+  expect(audits.rows).toHaveLength(1);
+  expect(audits.rows[0].changes.rowCount).toBe(1);
+});
+
 it("到期清理删除对象与元数据，下载随即失效", async () => {
   const school = await f.seed("school", "school-admin");
   await provisionSchool(f, school.orgId);

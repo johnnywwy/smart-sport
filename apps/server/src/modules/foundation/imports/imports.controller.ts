@@ -41,6 +41,8 @@ export class ImportsController {
     "school:student:import",
     "school:teacher:import",
     "school:teaching-class:import",
+    "school:college:import",
+    "school:score:import",
   )
   @ApiZodResponse(
     200,
@@ -63,6 +65,8 @@ export class ImportsController {
     "school:student:import",
     "school:teacher:import",
     "school:teaching-class:import",
+    "school:college:import",
+    "school:score:import",
   )
   @ApiZodResponse(
     200,
@@ -90,6 +94,8 @@ export class ImportsController {
     "school:student:import",
     "school:teacher:import",
     "school:teaching-class:import",
+    "school:college:import",
+    "school:score:import",
   )
   @ApiZodResponse(200, successResponseSchema(importBatchSchema), "导入批次详情")
   detail(
@@ -111,6 +117,8 @@ export class ImportsController {
     "school:student:import",
     "school:teacher:import",
     "school:teaching-class:import",
+    "school:college:import",
+    "school:score:import",
   )
   @Idempotent("school.import.confirm", (context) => {
     const request = context.switchToHttp().getRequest<{
@@ -142,6 +150,8 @@ export class ImportsController {
     "school:student:import",
     "school:teacher:import",
     "school:teaching-class:import",
+    "school:college:import",
+    "school:score:import",
   )
   @Idempotent("school.import.undo", (context) => {
     const request = context.switchToHttp().getRequest<{

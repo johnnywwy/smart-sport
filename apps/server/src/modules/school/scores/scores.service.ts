@@ -395,6 +395,54 @@ export class ScoresService {
     });
   }
 
+  /**
+   * 成绩导入单行入口（T-226）：按学号定位学生并核对姓名，两者不一致整行失败；
+   * 其余校验（任教、启用项目、算分、重复）全部复用 createRecord，不另建通道。
+   * 审计与失败原因不回显原始成绩数值之外的学生敏感信息。
+   */
+  async importRecordRow(
+    schoolId: string,
+    input: {
+      studentNo: string;
+      studentName: string;
+      academicYearId: string;
+      semesterId: string;
+      sportItemCode: string;
+      rawValue: number;
+      published: boolean;
+    },
+    actor: IdentityContext,
+    metadata: Metadata,
+  ) {
+    this.requireStaff(actor, "school:score:import");
+    const sid = schoolId.toLowerCase();
+    const school = await this.tenants.forSchool(sid);
+    const student = await this.repository.findStudentByNo(
+      school,
+      input.studentNo.trim(),
+    );
+    if (!student || student.deletedAt || student.status !== "studying")
+      throw new ApiException(90004);
+    if (student.name !== input.studentName.trim())
+      throw new ApiException(90004);
+    // 导入权限已在上行单独校验；createRecord 还会要求 create 动作。
+    // 两层权限同时满足才放行（教师预置 edit 档含 create，导入专属custom
+    // 角色须同时授予 import 与 create，缺一整行失败），不借 import 推断 create。
+    return this.createRecord(
+      sid,
+      {
+        studentId: student.id,
+        academicYearId: input.academicYearId,
+        semesterId: input.semesterId,
+        sportItemCode: input.sportItemCode,
+        rawValue: input.rawValue,
+        published: input.published,
+      },
+      actor,
+      metadata,
+    );
+  }
+
   async listRecords(
     schoolId: string,
     query: {

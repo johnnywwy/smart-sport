@@ -15,6 +15,7 @@ import {
   CollegeMutationsService,
   CollegesService,
 } from "../../school/colleges/index.js";
+import { ScoresService } from "../../school/scores/index.js";
 import { StudentMutationsService } from "../../school/students/index.js";
 import { TeacherMutationsService } from "../../school/teachers/index.js";
 import { TeachingClassMutationsService } from "../../school/teaching-classes/index.js";
@@ -58,6 +59,7 @@ export class ImportsExecutionService {
     @Inject(CollegeMutationsService)
     private readonly collegeMutations: CollegeMutationsService,
     @Inject(CollegesService) private readonly colleges: CollegesService,
+    @Inject(ScoresService) private readonly scores: ScoresService,
     @Inject(OutboxConsumerService)
     private readonly consumer: OutboxConsumerService,
   ) {}
@@ -226,6 +228,28 @@ export class ImportsExecutionService {
           );
           if (!result) throw new ApiException(90500);
           resultId = result.id;
+        } else if (batch.feature === "score") {
+          // 成绩导入：按学号+姓名核对学生后复用全部校验（任教/算分/重复），
+          // 原始成绩解析失败已在预览阶段标记 invalid，不会进入这里。
+          const rawValue = Number(values.原始成绩 ?? "");
+          if (!Number.isFinite(rawValue) || rawValue < 0)
+            throw new ApiException(90001);
+          const publishedText = values.是否发布 ?? "";
+          const result = await this.scores.importRecordRow(
+            schoolId,
+            {
+              studentNo: values.学号 ?? "",
+              studentName: values.姓名 ?? "",
+              academicYearId: calendar.academicYearId,
+              semesterId: calendar.semesterId,
+              sportItemCode: values.项目编码 ?? "",
+              rawValue,
+              published: publishedText === "是",
+            },
+            actor,
+            metadata,
+          );
+          resultId = result.id;
         } else if (batch.feature === "teaching-class") {
           const result = await this.teachingClassMutations.create(
             schoolId,
@@ -296,10 +320,12 @@ export class ImportsExecutionService {
                 ? { colleges: createdIds }
                 : batch.feature === "major"
                   ? { majors: createdIds }
-                  : {
-                      teacherProfiles: createdIds,
-                      teacherIdentities: createdIdentities,
-                    },
+                  : batch.feature === "score"
+                    ? { scoreRecords: createdIds }
+                    : {
+                        teacherProfiles: createdIds,
+                        teacherIdentities: createdIdentities,
+                      },
       createdCount: createdIds.length,
       skippedCount,
       resultFileId,
