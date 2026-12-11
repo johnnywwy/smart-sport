@@ -72,6 +72,24 @@ pnpm --filter @smart-sport/worker build
 pnpm --filter @smart-sport/web build
 
 echo "隔离空库初始化（迁移、目录、区划、超管、当前学年）..."
+# pg_isready 只证明实例在监听，首次建库期间密码尚未生效时真实连接会被拒。
+# 初始化前用 server 的 pg 驱动做一次真实连接探针（select 1），有界等待 60 秒。
+if ! node --input-type=module -e '
+import pg from "./apps/server/node_modules/pg/lib/index.js";
+const deadline = Date.now() + 60000;
+for (;;) {
+  const client = new pg.Client({ connectionString: process.env.DATABASE_URL });
+  try { await client.connect(); await client.query("select 1"); await client.end(); break; }
+  catch (e) {
+    await client.end().catch(() => {});
+    if (Date.now() > deadline) { console.error(e.message); process.exit(1); }
+    await new Promise((r) => setTimeout(r, 1000));
+  }
+}
+'; then
+  echo "隔离数据库真实连接未就绪" >&2
+  exit 1
+fi
 if ! node apps/server/dist/init-cli.js; then
   echo "隔离空库初始化失败，服务日志：" >&2
   tail -n 60 /tmp/smart-sport-e2e-server.log /tmp/smart-sport-e2e-worker.log >&2 || true
