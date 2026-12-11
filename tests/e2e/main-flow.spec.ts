@@ -51,13 +51,16 @@ function residentIdNo() {
 }
 const studentIdNo = residentIdNo();
 
-function makeWorkbook(rows, sheetName) {
+async function makeWorkbook(rows, sheetName) {
   const headers = Object.keys(rows[0]);
   const data = [
     [...headers],
     ...rows.map((row) => headers.map((key) => row[key])),
   ];
-  return writeXlsxFile([{ sheet: sheetName, data }]).toBuffer();
+  // toBuffer() 返回标准 Buffer；必须 await 后再投递，Promise 本身会被序列化坏。
+  return Buffer.from(
+    await writeXlsxFile([{ sheet: sheetName, data }]).toBuffer(),
+  );
 }
 
 test.describe.configure({ mode: "serial" });
@@ -101,7 +104,7 @@ test("主流程：登录、开通学校、新管理员改密、导入班级与�
       name: filename,
       mimeType:
         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-      buffer: makeWorkbook(rows, sheetName),
+      buffer: await makeWorkbook(rows, sheetName),
     });
     await page.waitForTimeout(1200);
     const afterSelect = await page.locator("body").innerText();
