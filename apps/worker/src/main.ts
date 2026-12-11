@@ -15,6 +15,7 @@ import { PromotionTimeoutWorker } from "./promotion-timeout-worker.js";
 import { QueueWorker, WORKER_CONFIG } from "./queue-worker.js";
 import { RetentionWorker } from "./retention-worker.js";
 import { RolloverWorker } from "./rollover-worker.js";
+import { RopeLeaseTimeoutWorker } from "./rope-lease-timeout-worker.js";
 import { SchoolProvisionWorker } from "./school-provision-worker.js";
 import { SubscriptionStatusWorker } from "./subscription-status-worker.js";
 import { TransferTimeoutWorker } from "./transfer-timeout-worker.js";
@@ -36,6 +37,11 @@ const sharedSources = new DataSourceRegistry(database);
       provide: SubscriptionStatusWorker,
       useFactory: () =>
         new SubscriptionStatusWorker(config, database, sharedSources),
+    },
+    {
+      provide: RopeLeaseTimeoutWorker,
+      useFactory: () =>
+        new RopeLeaseTimeoutWorker(config, database, sharedSources),
     },
     {
       provide: TransferTimeoutWorker,
@@ -113,6 +119,7 @@ try {
   await app.get(MobileLoginSyncWorker).start();
   await app.get(SubscriptionStatusWorker).start();
   await app.get(TransferTimeoutWorker).start();
+  await app.get(RopeLeaseTimeoutWorker).start();
   await app.get(PromotionTimeoutWorker).start();
   await app.get(RetentionWorker).start();
   await app.get(FieldEncryptionWorker).start();
