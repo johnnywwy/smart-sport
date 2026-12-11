@@ -50,6 +50,7 @@ export * from "./region-management.js";
 export * from "./regions.js";
 export * from "./role-management.js";
 export * from "./rollover.js";
+export * from "./rope-devices.js";
 export * from "./school-accessors.js";
 export * from "./school-profiles.js";
 export * from "./scope.js";
