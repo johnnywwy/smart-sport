@@ -1,0 +1,13 @@
+.major-list {
+  min-width: 0;
+}
+.major-list .data-table-heading h1 {
+  font-size: 16px;
+}
+.major-list .data-table-grid .table__content {
+  min-width: 460px;
+}
+.major-list .table__cell strong {
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}

@@ -1,0 +1,25 @@
+.ops-page {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.ops-page-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.ops-page-header h1 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.ops-page-header p {
+  margin: 6px 0 0;
+  font-size: 13px;
+  color: var(--color-text-secondary, #5a5f6a);
+}

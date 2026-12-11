@@ -1,5 +1,6 @@
 import type {
   CreateDictItem,
+  DictItem,
   DictTypeCode,
   UpdateDictItem,
 } from "@smart-sport/contracts";
@@ -14,6 +15,7 @@ import {
   dictItemOptions,
   dictItemsOptions,
   dictTypesOptions,
+  restoreDictItem,
   saveDictItem,
 } from "./dict-requests";
 export function useDicts(
@@ -77,6 +79,11 @@ export function useDicts(
       write(
         () => deleteDictItem(id, version, context),
         `已删除选项“${label}”。`,
+      ),
+    restore: (row: DictItem, context: FormSubmissionContext) =>
+      write(
+        () => restoreDictItem(row.id, row.version, context),
+        `已恢复选项“${row.label}”。`,
       ),
     reload: (code: DictTypeCode, id: string) =>
       client.fetchQuery(dictItemOptions(identityId, code, id)),

@@ -55,7 +55,8 @@
 | 方法        | 路径                                                         | 权限                             | 说明                                          |
 | ----------- | ------------------------------------------------------------ | -------------------------------- | --------------------------------------------- |
 | GET         | `/regions?parent=`                                           | 登录                             | 区划树按级加载                                |
-| GET         | `/orgs?type&keyword&regionCode&page`                         | `platform:org:view`              | 组织列表（公司用）                            |
+| GET         | `/orgs?type&keyword&regionCode&page`                         | `platform:org:view`              | 机构列表（公司用，默认只返回教育局与代理商）  |
+| GET         | `/orgs/options`                                              | `platform:org:view`              | 新增/修改能力（`create` · `update`）          |
 | POST        | `/orgs`                                                      | `platform:org:create`            | 新建教育局、代理商；学校走开通向导（spec 14） |
 | PATCH       | `/orgs/:id`                                                  | `platform:org:update`            |                                               |
 | POST        | `/orgs/:id/toggle`                                           | `platform:org:update`            | 启用 / 停用                                   |
@@ -118,7 +119,7 @@
 
 ### 部门负责范围契约（T-034）
 
-- 与 T-050/T-051 的已确认阶段保持一致：当前 company、bureau 开放学校和区划，其他组织暂只允许空数组清空，非空配置或未开放的选项类型返回 422 / 12004。代理商授权、学校年级及学院数据就绪后再补齐，不返回未经校验的候选。
+- company、bureau 开放学校和区划；2026-11-19随T-054补齐学校年级/学院：有效学校档案按实际学制开放年级，含大学学段时开放本校学院。非本校、已删除及学制外选择拒绝；代理商暂只允许空数组清空，非空配置或不适用类型返回422/12004，不返回未经校验的候选。
 - `PUT /departments/:id/scopes` 接收 `{ version, scopes: [{ type, value }] }`，整体替换；使用部门版本，与改名、移动和删除共用乐观锁，成功递增一次。需要 `Idempotency-Key`，记录 `department.scopes.update` 审计，失败不修改版本、范围或审计。
 - GET、PUT 均返回 `{ departmentId, version, scopes, schoolCount, allowedTypes, allowedActions }`。每项范围包含 `type、value、name、available、parentValue`，名称由服务端获取；已停用、删除或超出当前外边界的已保存范围保留值，但使用通用的失效名称。`schoolCount` 是当前部门配置展开后的启用学校去重数，不包含下级部门、角色或成员的额外负责，也不等于成员最终实际可见数。
 - `/scope-options` 接收 `type、keyword?、parent?、page、pageSize、orgId?`，分页返回 `{ items, total, page, pageSize, allowedTypes }`，项目结构同上述范围。`parent` 仅区划可用；不传上级及关键字时，公司从省级开始、教育局从本级辖区开始；传上级逐级加载，关键字可在边界内搜索。学校仅返回启用、未删除且所在区划启用的候选。
@@ -132,3 +133,9 @@
 - 确认仅提交预览 fingerprint，并使用 Idempotency-Key。指纹绑定审核文件、全量现有区划及关联数据；变化返回90002，必须重新预览。确认事务串行化区划导入、锁定权限及关联数据后重查授权、影响和指纹，更新与审计共同提交。
 - 新增和同码改名可同步；撤销/改隶若涉及组织归属、上下级区域范围或教育局外边界，整批禁止执行，先人工处理关联并重新预览，不部分提交。停用旧区划但不物理删除，不自动迁移学校/教育局归属，也不修改已保存范围。没有影响的变更可以同步，应用后失效区划及范围缓存。
 - 审核文件与现有目录完全相同时，显示无变更并禁止提交。学校/教育局计数及关联均来自数据库，不生成设计稿示例数。
+
+### 机构管理接口约定（T-165，2026-12-04）
+
+- `GET /orgs` 不传 `type` 时默认只返回 `bureau` 与 `agent`，平台公司与学校组织不进“机构管理”；传真实 `type` 时按其筛选，前端机构类型筛选只开放教育局与代理商。
+- 新增 `GET /orgs/options`（`platform:org:view`），返回 `{ allowedActions }`，取值为 `create` / `update` 的子集。查看范围不推断新增或修改能力，前端“新增机构”与行内编辑/启停分别按该能力与行 `allowedActions` 决定，只读角色不出现点不开的按钮。
+- 教育局新增/修改必须带有效管辖区划，代理商区划可空；学校类型仍由开通向导创建，不通过 `/orgs` 新增。

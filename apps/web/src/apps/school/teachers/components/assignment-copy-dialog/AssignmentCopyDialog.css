@@ -1,0 +1,26 @@
+.assignment-copy-dialog {
+  max-width: 460px;
+}
+.assignment-copy-body {
+  display: grid;
+  gap: 12px;
+}
+.assignment-copy-hint {
+  margin: 0;
+  color: var(--color-text-secondary, #525866);
+  font-size: 13px;
+}
+.assignment-copy-modes {
+  display: grid;
+  gap: 8px;
+}
+.assignment-copy-error {
+  margin: 0;
+  color: var(--color-danger, #dc2626);
+  font-size: 13px;
+}
+.assignment-copy-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}

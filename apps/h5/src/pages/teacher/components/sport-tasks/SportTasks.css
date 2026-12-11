@@ -1,0 +1,34 @@
+.sport-tasks-state {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--muted, #667085);
+  font-size: 14px;
+}
+
+.sport-tasks-empty {
+  margin: 0;
+  color: var(--muted, #667085);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.sport-task-detail {
+  margin-top: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.sport-task-detail-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.sport-task-detail-subtitle {
+  margin: 6px 0 0;
+  color: var(--muted, #667085);
+  font-size: 13px;
+}

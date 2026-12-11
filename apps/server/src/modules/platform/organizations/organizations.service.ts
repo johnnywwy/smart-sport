@@ -1,7 +1,9 @@
 import { Inject, Injectable } from "@nestjs/common";
 import type {
   CreateOrganizationRequest,
+  OnboardingSchool,
   Organization,
+  OrganizationCapabilities,
   OrganizationListQuery,
   ToggleOrganizationRequest,
   UpdateOrganizationRequest,
@@ -29,13 +31,31 @@ export class OrganizationsService {
   ) {}
 
   async list(query: OrganizationListQuery) {
-    const result = await this.organizations.list(query);
+    // 机构管理只维护教育局与代理商，默认不返回平台公司与学校组织。
+    const result = await this.organizations.list({
+      types: query.type ? [query.type] : ["bureau", "agent"],
+      keyword: query.keyword,
+      regionCode: query.regionCode,
+      page: query.page,
+      pageSize: query.pageSize,
+    });
     return {
       items: result.items.map((row) => this.toContract(row)),
       total: result.total,
       page: query.page,
       pageSize: query.pageSize,
     };
+  }
+
+  /** 新增与修改能力独立下发，查看范围不推断写权限。 */
+  capabilities(): OrganizationCapabilities {
+    const permissions = this.cls.get<IdentityContext | undefined>(
+      "identityContext",
+    )?.permissions;
+    const allowedActions: OrganizationCapabilities["allowedActions"] = [];
+    if (permissions?.has("platform:org:create")) allowedActions.push("create");
+    if (permissions?.has("platform:org:update")) allowedActions.push("update");
+    return { allowedActions };
   }
 
   create(input: CreateOrganizationRequest, actor: Actor, metadata: Metadata) {
@@ -74,6 +94,36 @@ export class OrganizationsService {
     });
   }
 
+  /** 仅供已授权向导调用，学校组织与档案、服务、任务共用调用方事务。 */
+  async initializeSchool(
+    tx: Parameters<Parameters<OrganizationsRepository["transaction"]>[0]>[0],
+    input: OnboardingSchool,
+    actor: Actor,
+    traceId: string,
+  ) {
+    await this.ensureRegion("school", input.regionCode, tx);
+    const id = v7();
+    const [row] = await this.organizations.create(tx, {
+      id,
+      type: "school",
+      name: input.name,
+      code: `ORG_${id.replaceAll("-", "")}`,
+      regionCode: input.regionCode,
+      createdBy: actor.identityId,
+      updatedBy: actor.identityId,
+    });
+    if (!row) throw new Error("学校创建未返回记录");
+    await this.organizations.audit(tx, {
+      actor,
+      action: "organization.create",
+      targetId: id,
+      changes: { type: [null, "school"] },
+      traceId,
+      ip: "",
+      userAgent: "",
+    });
+    return row;
+  }
   update(
     id: string,
     input: UpdateOrganizationRequest,

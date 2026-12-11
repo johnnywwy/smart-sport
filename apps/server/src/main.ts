@@ -1,3 +1,12 @@
+import {
+  OnboardingAdministratorService,
+  OnboardingCompletionService,
+  OnboardingController,
+  OnboardingRepository,
+  OnboardingResourceGuard,
+  OnboardingService,
+  OnboardingSubmissionService,
+} from "./modules/platform/onboarding/index.js";
 import "reflect-metadata";
 import { Module } from "@nestjs/common";
 import {
@@ -18,7 +27,15 @@ import {
   AUTH_CONTEXT_LOADER,
   AuthenticatedGuard,
 } from "./core/authenticated.guard.js";
-import { PermissionGuard } from "./core/permission.guard.js";
+import {
+  FEATURE_TOGGLE_POLICY,
+  PermissionGuard,
+  SCHOOL_SERVICE_POLICY,
+} from "./core/permission.guard.js";
+import {
+  SCHOOL_ACCESS_POLICY,
+  SchoolAccessGuard,
+} from "./core/school-access.guard.js";
 import { DataSourceRegistry, DRIZZLE } from "./database/registry.js";
 import { HealthController } from "./health.js";
 import { IdempotencyInterceptor } from "./idempotency.js";
@@ -27,19 +44,50 @@ import { MemberCredentials } from "./infra/crypto/member-credentials.js";
 import { PasswordHasher } from "./infra/crypto/password-hasher.js";
 import { ObjectStorage } from "./infra/storage/object-storage.js";
 import {
+  TenantMigrator,
+  TenantRepository,
+  TenantService,
+} from "./infra/tenant/index.js";
+import {
+  ClientErrorsController,
+  ClientErrorsRepository,
+  ClientErrorsService,
+} from "./modules/foundation/client-errors/index.js";
+import {
+  ExportsController,
+  ExportsExecutionService,
+  ExportsRepository,
+  ExportsService,
+} from "./modules/foundation/exports/index.js";
+import {
   FileAccessService,
   FileBoundaryGuard,
   FilesController,
+  FilesExpiryService,
   FilesRepository,
   FilesService,
+  PlatformFilesController,
   SchoolFilesController,
 } from "./modules/foundation/files/index.js";
+import {
+  ImportsController,
+  ImportsExecutionService,
+  ImportsRepository,
+  ImportsService,
+  ImportsUndoService,
+} from "./modules/foundation/imports/index.js";
+import {
+  NotificationsController,
+  NotificationsRepository,
+  NotificationsService,
+} from "./modules/foundation/notifications/index.js";
 import {
   NumberRulesController,
   NumberRulesService,
   NumbersRepository,
   NumbersService,
 } from "./modules/foundation/numbers/index.js";
+import { outboxProviders } from "./modules/foundation/outbox/index.js";
 import {
   TaskExecutionService,
   TasksController,
@@ -47,10 +95,21 @@ import {
   TasksService,
 } from "./modules/foundation/tasks/index.js";
 import {
+  TodosController,
+  TodosRepository,
+  TodosService,
+} from "./modules/foundation/todos/index.js";
+import {
   AcademicController,
   AcademicRepository,
   AcademicService,
 } from "./modules/platform/academic/index.js";
+import { AgentGrantOverviewExportController } from "./modules/platform/agent-grant-overview/agent-grant-overview-export.controller.js";
+import {
+  AgentGrantOverviewController,
+  AgentGrantOverviewRepository,
+  AgentGrantOverviewService,
+} from "./modules/platform/agent-grant-overview/index.js";
 import {
   AuditPartitionsRepository,
   AuditPartitionsService,
@@ -61,6 +120,7 @@ import {
 import { AuthController } from "./modules/platform/auth/auth.controller.js";
 import { AuthRepository } from "./modules/platform/auth/auth.repository.js";
 import { AuthService } from "./modules/platform/auth/auth.service.js";
+import { EmailCodeStore } from "./modules/platform/auth/email-code.store.js";
 import {
   DepartmentOrganizationGuard,
   DepartmentPresetsService,
@@ -78,6 +138,12 @@ import {
   DictsRepository,
   DictsService,
 } from "./modules/platform/dicts/index.js";
+import {
+  FeatureTogglePolicy,
+  FeatureTogglesController,
+  FeatureTogglesRepository,
+  FeatureTogglesService,
+} from "./modules/platform/feature-toggles/index.js";
 import {
   IdentitiesController,
   IdentitiesRepository,
@@ -101,7 +167,20 @@ import {
   MembersController,
   MembersRepository,
   MembersService,
+  SchoolAdministratorService,
 } from "./modules/platform/members/index.js";
+import {
+  BindCodesRepository,
+  GuardianBindController,
+  GuardianBindFailureStore,
+  GuardianBindService,
+  GuardianLinksRepository,
+  MobileAuthController,
+  MobileAuthService,
+  MobileLoginRepository,
+  SchoolSearchRepository,
+  StudentLoginFailureStore,
+} from "./modules/platform/mobile/index.js";
 import {
   MenuManagementController,
   MenuManagementRepository,
@@ -111,6 +190,11 @@ import {
   NavigationRepository,
   NavigationService,
 } from "./modules/platform/navigation/index.js";
+import {
+  OpsController,
+  OpsRepository,
+  OpsService,
+} from "./modules/platform/ops/index.js";
 import {
   CompanyOrganizationGuard,
   OrganizationsController,
@@ -123,6 +207,11 @@ import {
   ParamsRepository,
   ParamsService,
 } from "./modules/platform/params/index.js";
+import {
+  PortalController,
+  PortalRepository,
+  PortalService,
+} from "./modules/platform/portal/index.js";
 import {
   PresetRolesController,
   PresetRolesRepository,
@@ -167,6 +256,111 @@ import {
   ScopeCandidatesService,
   ScopeOptionsRepository,
 } from "./modules/platform/scope-candidates/index.js";
+import {
+  SchoolAppsController,
+  SubscriptionLifecycleService,
+  SubscriptionRepository,
+  SubscriptionRequestsRepository,
+  SubscriptionRequestsService,
+  SubscriptionStateService,
+  SubscriptionsController,
+  SubscriptionsService,
+} from "./modules/platform/subscription/index.js";
+import {
+  TenantsController,
+  TenantsExecutionService,
+  TenantsRepository,
+  TenantsService,
+} from "./modules/platform/tenants/index.js";
+import { SchoolAccessService } from "./modules/school/access/index.js";
+import {
+  AccessorsController,
+  AccessorsRepository,
+  AccessorsService,
+} from "./modules/school/accessors/index.js";
+import {
+  AgentGrantsController,
+  AgentGrantsRepository,
+  AgentGrantsService,
+} from "./modules/school/agent-grants/index.js";
+import {
+  ClassesController,
+  ClassesRepository,
+  ClassesService,
+  ClassMutationsRepository,
+  ClassMutationsService,
+  ClassOptionsService,
+  ClassWriteGuard,
+} from "./modules/school/classes/index.js";
+import {
+  CollegeMutationsService,
+  CollegesController,
+  CollegesRepository,
+  CollegesService,
+  CollegeWriteGuard,
+  MajorsController,
+} from "./modules/school/colleges/index.js";
+import {
+  SchoolDataScopeRepository,
+  SchoolDataScopeService,
+} from "./modules/school/data-scope/index.js";
+import {
+  PromotionTransfersController,
+  PromotionTransfersRepository,
+  PromotionTransfersService,
+} from "./modules/school/promotion-transfers/index.js";
+import {
+  RolloverAdminController,
+  RolloverController,
+  RolloverPlanner,
+  RolloverRepository,
+  RolloverService,
+} from "./modules/school/rollover/index.js";
+import {
+  ScoresController,
+  ScoresRepository,
+  ScoresService,
+} from "./modules/school/scores/index.js";
+import {
+  SportsController,
+  SportsRepository,
+  SportsService,
+} from "./modules/school/sports/index.js";
+import {
+  StudentIndexController,
+  StudentIndexRepository,
+  StudentIndexService,
+} from "./modules/school/student-index/index.js";
+import {
+  StudentAccountService,
+  StudentMutationsService,
+  StudentsController,
+  StudentsRepository,
+  StudentsService,
+  StudentWriteGuard,
+} from "./modules/school/students/index.js";
+import {
+  AssignmentMutationsService,
+  AssignmentsRepository,
+  AssignmentWriteGuard,
+  TeacherMutationsService,
+  TeachersController,
+  TeachersRepository,
+  TeachersService,
+  TeacherWriteGuard,
+} from "./modules/school/teachers/index.js";
+import {
+  TeachingClassesController,
+  TeachingClassesRepository,
+  TeachingClassesService,
+  TeachingClassMutationsService,
+  TeachingClassWriteGuard,
+} from "./modules/school/teaching-classes/index.js";
+import {
+  TransfersController,
+  TransfersRepository,
+  TransfersService,
+} from "./modules/school/transfers/index.js";
 import { RateLimitGuard } from "./rate-limit.js";
 import { requestContextMiddleware } from "./request-context.js";
 import { SERVER_CONFIG } from "./server-config.js";
@@ -204,9 +398,32 @@ const databaseConfig = loadDatabaseConfig();
     }),
   ],
   controllers: [
+    AgentGrantsController,
+    AccessorsController,
+    CollegesController,
+    MajorsController,
+    ClassesController,
+    TeachersController,
+    TeachingClassesController,
+    SportsController,
+    ScoresController,
+    StudentIndexController,
+    TransfersController,
+    PromotionTransfersController,
+    RolloverAdminController,
+    RolloverController,
+    StudentsController,
+    OnboardingController,
     TasksController,
+    NotificationsController,
+    TodosController,
+    PortalController,
     FilesController,
     SchoolFilesController,
+    PlatformFilesController,
+    ImportsController,
+    ExportsController,
+    ClientErrorsController,
     AuditQueryController,
     MenuManagementController,
     ParamsController,
@@ -217,7 +434,16 @@ const databaseConfig = loadDatabaseConfig();
     IdentityScopesController,
     MembersController,
     HealthController,
+    SubscriptionsController,
+    TenantsController,
+    OpsController,
+    FeatureTogglesController,
+    AgentGrantOverviewController,
+    AgentGrantOverviewExportController,
+    SchoolAppsController,
     AuthController,
+    MobileAuthController,
+    GuardianBindController,
     RegionManagementController,
     RegionsController,
     OrganizationsController,
@@ -231,14 +457,62 @@ const databaseConfig = loadDatabaseConfig();
     ScopeQueryController,
   ],
   providers: [
+    AgentGrantsRepository,
+    AgentGrantsService,
+    AccessorsRepository,
+    AccessorsService,
+    AgentGrantOverviewRepository,
+    AgentGrantOverviewService,
+    OnboardingAdministratorService,
+    OnboardingCompletionService,
+    OnboardingRepository,
+    OnboardingService,
+    OnboardingSubmissionService,
+    OnboardingResourceGuard,
+    ...outboxProviders,
+    SubscriptionRepository,
+    SubscriptionStateService,
+    SubscriptionLifecycleService,
+    SubscriptionRequestsRepository,
+    SubscriptionRequestsService,
+    SubscriptionsService,
+    TenantsService,
+    OpsService,
+    OpsRepository,
+    FeatureTogglesService,
+    FeatureTogglesRepository,
+    FeatureTogglePolicy,
+    TenantsExecutionService,
+    TenantsRepository,
+    { provide: SCHOOL_SERVICE_POLICY, useExisting: SubscriptionStateService },
+    { provide: FEATURE_TOGGLE_POLICY, useExisting: FeatureTogglePolicy },
+    TenantRepository,
+    TenantService,
+    TenantMigrator,
     TasksRepository,
     TasksService,
+    NotificationsRepository,
+    NotificationsService,
+    TodosRepository,
+    TodosService,
+    PortalRepository,
+    PortalService,
     TaskExecutionService,
     ObjectStorage,
     FileAccessService,
     FileBoundaryGuard,
     FilesRepository,
     FilesService,
+    FilesExpiryService,
+    ImportsService,
+    ImportsExecutionService,
+    ImportsRepository,
+    ImportsUndoService,
+    ExportsService,
+    ExportsExecutionService,
+    ExportsRepository,
+    ClientErrorsRepository,
+    ClientErrorsService,
     AuditQueryRepository,
     AuditQueryService,
     AuditPartitionsRepository,
@@ -265,6 +539,8 @@ const databaseConfig = loadDatabaseConfig();
     ScopeQueryService,
     ScopeRepository,
     ScopeService,
+    SchoolDataScopeRepository,
+    SchoolDataScopeService,
     IdentityScopesRepository,
     IdentityScopesService,
     MembersRepository,
@@ -274,10 +550,20 @@ const databaseConfig = loadDatabaseConfig();
     MemberPolicy,
     MemberReader,
     MemberListRepository,
+    SchoolAdministratorService,
     MemberAccountService,
     MemberCredentials,
     AuthRepository,
+    EmailCodeStore,
     AuthService,
+    MobileLoginRepository,
+    SchoolSearchRepository,
+    StudentLoginFailureStore,
+    MobileAuthService,
+    BindCodesRepository,
+    GuardianLinksRepository,
+    GuardianBindFailureStore,
+    GuardianBindService,
     IdentitiesRepository,
     NavigationRepository,
     NavigationService,
@@ -287,6 +573,48 @@ const databaseConfig = loadDatabaseConfig();
     PasswordHasher,
     { provide: APP_GUARD, useClass: AuthenticatedGuard },
     { provide: APP_GUARD, useClass: PermissionGuard },
+    { provide: APP_GUARD, useClass: SchoolAccessGuard },
+    { provide: SCHOOL_ACCESS_POLICY, useExisting: SchoolAccessService },
+    SchoolAccessService,
+    ClassMutationsRepository,
+    ClassMutationsService,
+    CollegesService,
+    CollegesRepository,
+    CollegeMutationsService,
+    CollegeWriteGuard,
+    ClassWriteGuard,
+    ClassesRepository,
+    ClassesService,
+    ClassOptionsService,
+    AssignmentsRepository,
+    AssignmentMutationsService,
+    AssignmentWriteGuard,
+    TeachersRepository,
+    TeachersService,
+    TeacherMutationsService,
+    TeacherWriteGuard,
+    TeachingClassesRepository,
+    SportsRepository,
+    SportsService,
+    ScoresRepository,
+    ScoresService,
+    TeachingClassesService,
+    TeachingClassMutationsService,
+    TeachingClassWriteGuard,
+    StudentIndexRepository,
+    StudentIndexService,
+    StudentsRepository,
+    StudentsService,
+    TransfersRepository,
+    TransfersService,
+    PromotionTransfersRepository,
+    PromotionTransfersService,
+    RolloverRepository,
+    RolloverPlanner,
+    RolloverService,
+    StudentMutationsService,
+    StudentAccountService,
+    StudentWriteGuard,
     AuthContextService,
     { provide: AUTH_CONTEXT_LOADER, useExisting: AuthContextService },
     { provide: ACCESS_TOKEN_VERIFIER, useExisting: AccessTokenSigner },

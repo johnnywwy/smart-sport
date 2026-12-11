@@ -1,4 +1,6 @@
+import { eq } from "drizzle-orm";
 import { POSTGRES_IMAGE } from "../helpers/postgres-image.js";
+import { seedSchoolService } from "../helpers/school-service.js";
 import "reflect-metadata";
 import { generateKeyPairSync } from "node:crypto";
 import { Controller, Get, type INestApplication, Inject } from "@nestjs/common";
@@ -12,6 +14,7 @@ import {
   loginResponseSchema,
   selectIdentityResponseSchema,
   successResponseSchema,
+  userSessionsSchema,
 } from "@smart-sport/contracts";
 import {
   PostgreSqlContainer,
@@ -29,12 +32,19 @@ import {
   ApiResponseInterceptor,
 } from "../../src/api-response.js";
 import { migratePublic } from "../../src/database/migrate.js";
-import { DRIZZLE } from "../../src/database/registry.js";
+import { DataSourceRegistry, DRIZZLE } from "../../src/database/registry.js";
 import { AccessTokenSigner } from "../../src/infra/auth/access-token-signer.js";
 import { PasswordHasher } from "../../src/infra/crypto/password-hasher.js";
+import {
+  NotificationsRepository,
+  NotificationsService,
+} from "../../src/modules/foundation/notifications/index.js";
+import { OutboxService } from "../../src/modules/foundation/outbox/index.js";
+import { OutboxRepository } from "../../src/modules/foundation/outbox/outbox.repository.js";
 import { AuthController } from "../../src/modules/platform/auth/auth.controller.js";
 import { AuthRepository } from "../../src/modules/platform/auth/auth.repository.js";
 import { AuthService } from "../../src/modules/platform/auth/auth.service.js";
+import { EmailCodeStore } from "../../src/modules/platform/auth/email-code.store.js";
 import { syncCatalog } from "../../src/modules/platform/catalog/catalog-sync.js";
 import {
   IdentitiesController,
@@ -105,6 +115,11 @@ beforeAll(async () => {
     imports: [ClsModule.forRoot({ global: true })],
     controllers: [AuthController, IdentitiesController, ContextProbeController],
     providers: [
+      EmailCodeStore,
+      NotificationsRepository,
+      NotificationsService,
+      OutboxRepository,
+      OutboxService,
       AuthRepository,
       ParamsRepository,
       ParamsService,
@@ -113,6 +128,13 @@ beforeAll(async () => {
       IdentitiesService,
       PasswordHasher,
       AccessTokenSigner,
+      {
+        provide: DataSourceRegistry,
+        useValue: new DataSourceRegistry({
+          DATABASE_URL: pool.options.connectionString ?? "",
+          EXTRA_DATASOURCES: {},
+        }),
+      },
       ...security.providers,
       { provide: DRIZZLE, useValue: drizzle(pool) },
       { provide: SERVER_CONFIG, useValue: security.config },
@@ -172,6 +194,7 @@ async function seedAccount(
           : "330106",
       status: item.orgStatus ?? 1,
     });
+    if (item.orgType === "school") await seedSchoolService(pool, orgId);
     await db.insert(identities).values({
       id: identityId,
       userId,
@@ -337,6 +360,7 @@ describe("身份列表、自动选择与切换", () => {
     const [role] = await drizzle(pool)
       .select({ id: roles.id })
       .from(roles)
+      .where(eq(roles.code, "agent-admin"))
       .limit(1);
     const roleId = role?.id ?? "";
     await drizzle(pool)
@@ -657,5 +681,253 @@ describe("T-029 全局鉴权与身份上下文", () => {
       identityId: owner.identityIds[0] ?? "",
     });
     expect((await authRequest("context-probe", missing)).status).toBe(401);
+  });
+});
+it("停用学校教师不再可选择，学校管理员仍可进入，原教师令牌立即拒绝业务请求", async () => {
+  for (const type of ["teacher", "school"] as const) {
+    const name = `expired-${type}`;
+    const seeded = await seedAccount(name, [
+      { type, orgType: "school", orgName: "到期学校" },
+    ]);
+    const identityId = seeded.identityIds[0];
+    if (!identityId) throw new Error("缺少测试身份");
+    await pool.query(
+      "INSERT INTO public.identity_roles SELECT $1,id FROM public.roles WHERE code=$2",
+      [identityId, type === "teacher" ? "teacher-pe" : "school-admin"],
+    );
+    const initial = await login(name);
+    expect(initial.body.data.selectedIdentity?.id).toBe(identityId);
+    await pool.query(
+      "UPDATE public.school_subscriptions SET service_start=now()-interval '60 days',service_end=now()-interval '31 days',grace_days=30 WHERE school_id=(SELECT org_id FROM public.identities WHERE id=$1)",
+      [identityId],
+    );
+    const response = await authRequest(
+      "context-probe",
+      initial.body.data.accessToken,
+    );
+    expect(response.status).toBe(type === "teacher" ? 403 : 200);
+    const next = await login(name);
+    expect(next.body.data.identityCount).toBe(type === "teacher" ? 0 : 1);
+    const list = await authRequest("identities", next.body.data.accessToken);
+    const data = successResponseSchema(identityListSchema).parse(
+      await list.json(),
+    ).data;
+    expect(data.groups[0]?.items[0]?.available).toBe(type === "school");
+    if (type === "teacher") {
+      const denied = await authRequest(
+        "select-identity",
+        next.body.data.accessToken,
+        { method: "POST", body: JSON.stringify({ identityId }) },
+      );
+      expect(denied.status).toBe(403);
+      expect(apiResponseSchema.parse(await denied.json()).code).toBe(13003);
+    }
+  }
+});
+
+describe("我的会话列表与下线（T-026）", () => {
+  it("列出本人在线会话并标注当前会话，下线其他会话后该会话失效", async () => {
+    const seeded = await seedAccount("session-owner", [
+      { type: "company", orgType: "company", orgName: "平台公司" },
+    ]);
+    const first = await login("session-owner");
+    const firstSid = (
+      await jwtVerify(first.body.data.accessToken, pair.publicKey)
+    ).payload.sid as string;
+    const second = await login("session-owner");
+    const secondSid = (
+      await jwtVerify(second.body.data.accessToken, pair.publicKey)
+    ).payload.sid as string;
+    expect(firstSid).not.toBe(secondSid);
+
+    const list = await authRequest("sessions", first.body.data.accessToken);
+    expect(list.status).toBe(200);
+    const items = successResponseSchema(userSessionsSchema).parse(
+      await list.json(),
+    ).data.items;
+    expect(items).toHaveLength(2);
+    expect(items.find((item) => item.id === firstSid)?.current).toBe(true);
+    expect(items.find((item) => item.id === firstSid)?.allowedActions).toEqual(
+      [],
+    );
+    expect(items.find((item) => item.id === secondSid)?.allowedActions).toEqual(
+      ["revoke"],
+    );
+    expect(items.find((item) => item.id === firstSid)?.identity?.orgName).toBe(
+      "平台公司",
+    );
+
+    // 下线当前会话被拒绝（须用退出登录），字段错误码 90001。
+    const selfRevoke = await authRequest(
+      `sessions/${firstSid}`,
+      first.body.data.accessToken,
+      {
+        method: "DELETE",
+      },
+    );
+    expect(selfRevoke.status).toBe(400);
+    expect(apiResponseSchema.parse(await selfRevoke.json()).code).toBe(90001);
+
+    const revoked = await authRequest(
+      `sessions/${secondSid}`,
+      first.body.data.accessToken,
+      {
+        method: "DELETE",
+      },
+    );
+    expect(revoked.status).toBe(200);
+    const row = await pool.query(
+      "SELECT revoked_at FROM public.user_sessions WHERE id=$1",
+      [secondSid],
+    );
+    expect(row.rows[0]?.revoked_at).not.toBeNull();
+    void seeded;
+  });
+
+  it("他人会话下线返回 404，不泄漏归属", async () => {
+    const owner = await seedAccount("session-owner-2", [
+      { type: "company", orgType: "company", orgName: "平台公司" },
+    ]);
+    const other = await seedAccount("session-other", [
+      { type: "company", orgType: "company", orgName: "平台公司" },
+    ]);
+    const ownerLogin = await login("session-owner-2");
+    const otherLogin = await login("session-other");
+    const otherSid = (
+      await jwtVerify(otherLogin.body.data.accessToken, pair.publicKey)
+    ).payload.sid as string;
+    const response = await authRequest(
+      `sessions/${otherSid}`,
+      ownerLogin.body.data.accessToken,
+      {
+        method: "DELETE",
+      },
+    );
+    expect(response.status).toBe(404);
+    expect(apiResponseSchema.parse(await response.json()).code).toBe(90004);
+    void owner;
+    void other;
+  });
+
+  it("管理员按用户强制下线同组织成员全部会话成功，跨组织返回 404", async () => {
+    // 两个账号同属一个公司组织：管理员和成员各有 company 身份。
+    const orgId = v7();
+    await drizzle(pool)
+      .insert(organizations)
+      .values({
+        id: orgId,
+        type: "company",
+        name: "强制下线测试公司",
+        code: `ORG_${v7().replaceAll("-", "")}`,
+        regionCode: null,
+      });
+    const adminId = v7();
+    const memberId = v7();
+    const adminUser = v7();
+    const memberUser = v7();
+    await drizzle(pool)
+      .insert(users)
+      .values([
+        {
+          id: adminUser,
+          username: "force-admin",
+          realName: "管理员",
+          passwordHash: await hasher.hash("123456"),
+          mustChangePassword: false,
+        },
+        {
+          id: memberUser,
+          username: "force-member",
+          realName: "成员",
+          passwordHash: await hasher.hash("123456"),
+          mustChangePassword: false,
+        },
+      ]);
+    await drizzle(pool)
+      .insert(identities)
+      .values([
+        { id: adminId, userId: adminUser, orgId, type: "company" },
+        { id: memberId, userId: memberUser, orgId, type: "company" },
+      ]);
+    const [role] = await drizzle(pool)
+      .select({ id: roles.id })
+      .from(roles)
+      .where(eq(roles.code, "company-super-admin"))
+      .limit(1);
+    const roleId = role?.id;
+    if (!roleId) throw new Error("缺少 company-super-admin 角色");
+    await drizzle(pool)
+      .insert(identityRoles)
+      .values([
+        { identityId: adminId, roleId },
+        { identityId: memberId, roleId },
+      ]);
+    const adminLogin = await login("force-admin");
+    const memberLogin = await login("force-member");
+    const memberSid = (
+      await jwtVerify(memberLogin.body.data.accessToken, pair.publicKey)
+    ).payload.sid as string;
+
+    // 管理员必须是身份级令牌才能走权限守卫；若登录未自动选择则显式选择一次。
+    const adminClaims = (
+      await jwtVerify(adminLogin.body.data.accessToken, pair.publicKey)
+    ).payload;
+    let adminToken = adminLogin.body.data.accessToken;
+    if (adminClaims.stage !== "identity") {
+      const selected = await authRequest("select-identity", adminToken, {
+        method: "POST",
+        body: JSON.stringify({ identityId: adminId }),
+      });
+      expect(selected.status).toBe(201);
+      adminToken = selectIdentityResponseSchema.parse(
+        apiResponseSchema.parse(await selected.json()).data,
+      ).accessToken;
+    }
+    const forced = await authRequest(
+      `users/${memberUser}/force-logout`,
+      adminToken,
+      {
+        method: "POST",
+        body: JSON.stringify({ orgId }),
+      },
+    );
+    expect(
+      forced.status,
+      JSON.stringify(
+        await forced
+          .clone()
+          .json()
+          .catch(() => null),
+      ),
+    ).toBe(200);
+    const row = await pool.query(
+      "SELECT revoked_at FROM public.user_sessions WHERE id=$1",
+      [memberSid],
+    );
+    expect(row.rows[0]?.revoked_at).not.toBeNull();
+    const audit = await pool.query(
+      "SELECT action FROM public.audit_logs WHERE action='auth.force-logout' ORDER BY created_at DESC LIMIT 1",
+    );
+    expect(audit.rows[0]?.action).toBe("auth.force-logout");
+
+    // 跨组织：用管理员令牌伪造另一个 orgId 时返回 404，不吊销会话。
+    const memberLogin2 = await login("force-member");
+    const memberSid2 = (
+      await jwtVerify(memberLogin2.body.data.accessToken, pair.publicKey)
+    ).payload.sid as string;
+    const cross = await authRequest(
+      `users/${memberUser}/force-logout`,
+      adminToken,
+      {
+        method: "POST",
+        body: JSON.stringify({ orgId: v7() }),
+      },
+    );
+    expect(cross.status).toBe(404);
+    const stillActive = await pool.query(
+      "SELECT revoked_at FROM public.user_sessions WHERE id=$1",
+      [memberSid2],
+    );
+    expect(stillActive.rows[0]?.revoked_at).toBeNull();
   });
 });

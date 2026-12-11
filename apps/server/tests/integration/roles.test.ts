@@ -45,6 +45,8 @@ describe("角色最终档位", () => {
       grants.map(({ app, feature, grant }) => ({ app, feature, grant })),
     ).toEqual([
       { app: "school", feature: "class", grant: { level: "view" } },
+      { app: "school", feature: "score", grant: { level: "edit" } },
+      { app: "school", feature: "sport-task", grant: { level: "edit" } },
       { app: "school", feature: "student", grant: { level: "view" } },
       {
         app: "school",

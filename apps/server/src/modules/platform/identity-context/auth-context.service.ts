@@ -21,7 +21,7 @@ export class AuthContextService {
       row.user.deletedAt ||
       row.user.status !== 1 ||
       row.user.tokenVersion !== claims.tokenVersion ||
-      row.session.client !== "admin" ||
+      (row.session.client !== "admin" && row.session.client !== "mobile") ||
       row.session.revokedAt ||
       row.session.expiresAt <= new Date()
     )
@@ -30,7 +30,11 @@ export class AuthContextService {
     if (claims.stage === "account") return undefined;
     if (!claims.identityId || claims.identityId !== row.session.identityId)
       throw new ApiException(11005);
-    const context = await this.contexts.load(claims.identityId);
+    // 按会话端加载上下文：移动端菜单、student/parent 身份过滤均依赖 client。
+    const context = await this.contexts.load(
+      claims.identityId,
+      claims.client ?? row.session.client,
+    );
     if (
       context.userId !== claims.userId ||
       context.tokenVersion !== claims.tokenVersion

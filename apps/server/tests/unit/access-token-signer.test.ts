@@ -111,19 +111,26 @@ describe("后台令牌声明验证", () => {
   it("还原账号和身份阶段，只接受合法UUID和版本", async () => {
     expect(await signer.verify(await signer.signAccount(input))).toEqual({
       ...input,
+      client: "admin",
       stage: "account",
     });
     const identityId = v7();
     expect(
       await signer.verify(await signer.signIdentity({ ...input, identityId })),
-    ).toEqual({ ...input, identityId, stage: "identity" });
+    ).toEqual({ ...input, client: "admin", identityId, stage: "identity" });
+    // 移动端令牌带 mobile 声明同样合法（T-205 双端令牌）。
+    expect(
+      await signer.verify(
+        await signer.signAccount({ ...input, client: "mobile" }),
+      ),
+    ).toEqual({ ...input, client: "mobile", stage: "account" });
   });
   it.each([
     { tv: -1 },
     { tv: 0.5 },
     { sid: "invalid" },
     { sub: "invalid" },
-    { client: "mobile" },
+    { client: "web" },
     { stage: "identity" },
     { stage: "unknown" },
     { exp: 1 },

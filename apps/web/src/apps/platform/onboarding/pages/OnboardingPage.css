@@ -1,0 +1,23 @@
+.onboarding-page {
+  min-width: 0;
+}
+.onboarding-page-state {
+  min-height: 260px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  color: var(--muted);
+  text-align: center;
+}
+.onboarding-page-state h2 {
+  margin: 0;
+  font-size: 18px;
+  color: var(--foreground);
+}
+.onboarding-page-state p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.7;
+}

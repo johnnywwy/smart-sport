@@ -1,0 +1,49 @@
+.college-list {
+  min-width: 0;
+}
+.college-list .data-table-grid .table__content {
+  min-width: 340px;
+}
+.college-list .data-table-heading h1 {
+  font-size: 16px;
+}
+.college-list .data-table-query-row {
+  align-items: flex-start;
+}
+.college-list .data-table-pagination {
+  flex-wrap: wrap;
+}
+.college-list .data-table-pagination-controls {
+  flex-wrap: wrap;
+}
+.college-list .college-select {
+  height: auto;
+  min-height: 22px;
+  line-height: 22px;
+  background: transparent;
+  box-shadow: none;
+  max-width: 220px;
+  padding: 0;
+  justify-content: flex-start;
+  text-align: start;
+  white-space: normal;
+  word-break: break-word;
+  border-radius: 0;
+  font-weight: 500;
+  color: var(--table-foreground);
+}
+.college-list .college-select[aria-pressed="true"] {
+  color: var(--table-accent);
+}
+
+.college-list .data-table-filters {
+  flex: 1 1 0;
+}
+.college-list .data-table-search {
+  flex: 1 1 140px;
+  min-width: 100px;
+  max-width: 180px;
+}
+.college-list .college-select:hover {
+  color: var(--table-accent);
+}

@@ -1,27 +1,36 @@
 import { Inject, Injectable } from "@nestjs/common";
-import type {
-  ExtraScope,
-  ScopeOption,
-  ScopeOptionsQuery,
-  ScopeType,
+import {
+  type ExtraScope,
+  type ScopeOption,
+  type ScopeOptionsQuery,
+  type ScopeType,
+  schoolStageConfigurationSchema,
 } from "@smart-sport/contracts";
+import { calculateGrade, type SchoolStage } from "@smart-sport/domain";
 import { ApiException } from "../../../api-response.js";
+import { TenantService } from "../../../infra/tenant/index.js";
 import {
   type CandidateDatabase,
   ScopeOptionsRepository,
 } from "./scope-options.repository.js";
 
 const types = (type: string): ScopeType[] =>
-  type === "company" || type === "bureau" ? ["school", "region"] : [];
+  type === "company" || type === "bureau"
+    ? ["school", "region"]
+    : type === "agent"
+      ? ["school"]
+      : [];
 @Injectable()
 export class ScopeCandidatesService {
   constructor(
     @Inject(ScopeOptionsRepository)
     private readonly repository: ScopeOptionsRepository,
+    @Inject(TenantService) private readonly tenants: TenantService,
   ) {}
   /** 所有编辑入口共用边界与上级区划校验；权限及目标可管理性由业务服务验证。 */
   async query(db: CandidateDatabase, orgId: string, query: ScopeOptionsQuery) {
     const { org, boundary } = await this.boundary(db, orgId);
+    if (org.type === "school") return this.schoolQuery(db, orgId, query);
     if (!types(org.type).includes(query.type)) throw new ApiException(12004);
     if (query.parent) {
       const parent = await this.repository.region(db, query.parent);
@@ -35,6 +44,7 @@ export class ScopeCandidatesService {
     }
     const input = {
       boundary,
+      agentId: org.type === "agent" ? orgId : undefined,
       keyword: query.keyword,
       page: query.page,
       pageSize: query.pageSize,
@@ -81,12 +91,43 @@ export class ScopeCandidatesService {
         throw error;
       return { scopes: unavailable(), allowedTypes: [] as ScopeType[] };
     }
+    if (config.org.type === "school") {
+      const school = await this.schoolConfiguration(db, orgId, lock);
+      const colleges =
+        school.allowedTypes.includes("college") &&
+        values.some((s) => s.type === "college")
+          ? await this.repository.collegeOptions(
+              await this.tenants.forSchool(orgId),
+              {
+                ids: values
+                  .filter((s) => s.type === "college")
+                  .map((s) => s.value),
+              },
+            )
+          : { items: [] };
+      const available = new Map<string, ScopeOption>(
+        school.grades.map((s) => [`grade:${s.value}`, s]),
+      );
+      for (const row of colleges.items)
+        available.set(`college:${row.value}`, {
+          ...row,
+          type: "college",
+          available: true,
+        });
+      return {
+        scopes: unavailable().map(
+          (s) => available.get(`${s.type}:${s.value}`) ?? s,
+        ),
+        allowedTypes: school.allowedTypes,
+      };
+    }
     const allowedTypes = types(config.org.type);
     if (!allowedTypes.length) return { scopes: unavailable(), allowedTypes };
     const school = await this.repository.schoolOptions(
       db,
       {
         boundary: config.boundary,
+        agentId: config.org.type === "agent" ? orgId : undefined,
         ids: values.filter((s) => s.type === "school").map((s) => s.value),
       },
       lock,
@@ -117,6 +158,83 @@ export class ScopeCandidatesService {
         (s) => available.get(`${s.type}:${s.value}`) ?? s,
       ),
       allowedTypes,
+    };
+  }
+  private async schoolConfiguration(
+    db: CandidateDatabase,
+    orgId: string,
+    lock = false,
+  ) {
+    const profile = schoolStageConfigurationSchema.safeParse(
+      await this.repository.profile(db, orgId, lock),
+    );
+    const grades: ScopeOption[] = [];
+    if (!profile.success) return { grades, allowedTypes: [] as ScopeType[] };
+    for (const stage of profile.data.stages) {
+      const years =
+        profile.data.stageYears[
+          String(stage) as keyof typeof profile.data.stageYears
+        ];
+      if (!years) continue;
+      for (let ordinal = 1; ordinal <= years; ordinal++) {
+        const grade = calculateGrade({
+          stage: stage as SchoolStage,
+          years,
+          enrollmentYear: 2000,
+          academicStartYear: 2000 + ordinal - 1,
+        });
+        if (grade.status === "enrolled")
+          grades.push({
+            type: "grade",
+            value: String(grade.code),
+            name: grade.name,
+            available: true,
+            parentValue: null,
+          });
+      }
+    }
+    return {
+      grades,
+      allowedTypes: [
+        "grade",
+        ...(profile.data.stages.includes(4) ? ["college" as const] : []),
+      ] as ScopeType[],
+    };
+  }
+  private async schoolQuery(
+    db: CandidateDatabase,
+    orgId: string,
+    query: ScopeOptionsQuery,
+  ) {
+    const config = await this.schoolConfiguration(db, orgId);
+    if (!config.allowedTypes.includes(query.type))
+      throw new ApiException(12004);
+    const matches = config.grades.filter(
+      (s) => !query.keyword || s.name.includes(query.keyword),
+    );
+    const result =
+      query.type === "college"
+        ? await this.repository.collegeOptions(
+            await this.tenants.forSchool(orgId),
+            query,
+          )
+        : {
+            items: matches.slice(
+              (query.page - 1) * query.pageSize,
+              query.page * query.pageSize,
+            ),
+            total: matches.length,
+          };
+    return {
+      ...result,
+      items: result.items.map((s) => ({
+        ...s,
+        type: query.type,
+        available: true,
+      })),
+      page: query.page,
+      pageSize: query.pageSize,
+      allowedTypes: config.allowedTypes,
     };
   }
   private async boundary(db: CandidateDatabase, orgId: string, lock = false) {

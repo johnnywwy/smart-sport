@@ -4,6 +4,7 @@ import { create } from "zustand";
 type SessionState = {
   accessToken: string | null;
   generation: number;
+  restoredFromRefresh: boolean;
   mustChangePassword: boolean | null;
   identityCount: number | null;
   currentIdentity: IdentitySummary | null;
@@ -12,6 +13,7 @@ type SessionState = {
   selectIdentity: (
     accessToken: string,
     currentIdentity: IdentitySummary,
+    options?: { restored?: boolean },
   ) => void;
   refreshToken: (accessToken: string, generation: number) => void;
   clearSession: () => void;
@@ -21,6 +23,7 @@ type SessionState = {
 export const useSession = create<SessionState>((set) => ({
   accessToken: null,
   generation: 0,
+  restoredFromRefresh: false,
   mustChangePassword: null,
   identityCount: null,
   currentIdentity: null,
@@ -30,15 +33,17 @@ export const useSession = create<SessionState>((set) => ({
     set((state) => ({
       accessToken,
       generation: state.generation + 1,
+      restoredFromRefresh: false,
       mustChangePassword: null,
       identityCount: null,
       currentIdentity: null,
     })),
-  selectIdentity: (accessToken, currentIdentity) =>
+  selectIdentity: (accessToken, currentIdentity, options) =>
     set((state) => ({
       accessToken,
       currentIdentity,
       generation: state.generation + 1,
+      restoredFromRefresh: options?.restored === true,
       mustChangePassword: false,
     })),
   refreshToken: (accessToken, generation) =>
@@ -47,6 +52,7 @@ export const useSession = create<SessionState>((set) => ({
     set((state) => ({
       accessToken: null,
       generation: state.generation + 1,
+      restoredFromRefresh: false,
       mustChangePassword: null,
       identityCount: null,
       currentIdentity: null,

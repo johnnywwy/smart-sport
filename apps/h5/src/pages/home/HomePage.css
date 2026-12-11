@@ -1,0 +1,32 @@
+.h5-home-page {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 16px;
+}
+
+.h5-home-actions {
+  display: flex;
+  gap: 10px;
+}
+
+.h5-home-state {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--muted, #667085);
+}
+
+.h5-home-hint {
+  margin: 0;
+  color: var(--muted, #667085);
+  font-size: 14px;
+  line-height: 1.7;
+}
+
+.h5-home-section-title {
+  margin: 0 0 10px;
+  font-size: 16px;
+  font-weight: 600;
+}

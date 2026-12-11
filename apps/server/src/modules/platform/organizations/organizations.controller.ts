@@ -13,6 +13,7 @@ import {
   createOrganizationRequestSchema,
   type OrganizationListQuery,
   type OrganizationParams,
+  organizationCapabilitiesSchema,
   organizationListQuerySchema,
   organizationListSchema,
   organizationParamsSchema,
@@ -54,6 +55,17 @@ export class OrganizationsController {
     query: OrganizationListQuery,
   ) {
     return this.organizations.list(query);
+  }
+
+  @RequirePermissions("platform:org:view")
+  @Get("options")
+  @ApiZodResponse(
+    200,
+    successResponseSchema(organizationCapabilitiesSchema),
+    "机构新增与修改能力",
+  )
+  capabilities() {
+    return this.organizations.capabilities();
   }
 
   @RequirePermissions("platform:org:create")

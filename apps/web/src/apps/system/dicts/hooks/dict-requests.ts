@@ -8,14 +8,15 @@ import {
   dictItemSchema,
   dictTypesSchema,
   emptyResultSchema,
+  restoreDictItemSchema,
   type UpdateDictItem,
   updateDictItemSchema,
 } from "@smart-sport/contracts";
 import { queryOptions } from "@tanstack/react-query";
+import { ApiError } from "../../../../shared/api/api-error";
 import { apiClient } from "../../../../shared/api/client";
 import type { TableQuery } from "../../../../shared/components/data-table/types";
 import type { FormSubmissionContext } from "../../../../shared/components/schema-form/types";
-import { ApiError } from "../../../../shared/errors/api-error";
 import { dictQueryString } from "../dict-state";
 
 const queryDefaults = {
@@ -61,7 +62,7 @@ export const dictItemOptions = (
     queryFn: async ({ signal }): Promise<DictItem> => {
       for (let page = 1; ; page++) {
         const result = await apiClient.request(
-          `/api/v1/dict-types/${typeCode}/items?page=${page}&pageSize=100&sort=sort%3Aasc`,
+          `/api/v1/dict-types/${typeCode}/items?page=${page}&pageSize=100&sort=sort%3Aasc&deleted=false`,
           dictItemListSchema,
           { signal, notify: false },
         );
@@ -91,6 +92,17 @@ export function saveDictItem(
   return apiClient.request(`/api/v1/dict-items/${id}`, dictItemSchema, {
     method: "PATCH",
     body: updateDictItemSchema.parse(values),
+    ...context,
+  });
+}
+export function restoreDictItem(
+  id: string,
+  version: number,
+  context: FormSubmissionContext,
+) {
+  return apiClient.request(`/api/v1/dict-items/${id}/restore`, dictItemSchema, {
+    method: "POST",
+    body: restoreDictItemSchema.parse({ version }),
     ...context,
   });
 }

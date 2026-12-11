@@ -63,3 +63,17 @@
 - 同一证件号无法在两所学校同时在读。
 - 原学校同意后，新学校可建档，原学校学生变为转出。
 - 查重接口不会返回其他学校学生的姓名、班级等信息。
+
+## 8. T-100 学生索引与查重实施记录（2026-11-25）
+
+- `public.student_index` 通过 `student_index_studying_hash_unique` 部分唯一索引保证同一 `id_hash` 同时最多一条在读记录；`id_hash` 对 `document_type` 去空白小写化与证件号去空白大写化后使用 `STUDENT_HMAC_KEY` 计算 HMAC-SHA256。
+- `POST /api/v1/schools/:schoolId/students/check` 使用 `school:student:create`，并在 `RateLimitGuard` 中按身份维度限制每分钟最多 30 次；仅返回 `new`、`studying_here`、`studying_elsewhere`、`graduated_elsewhere` 及对应 `schoolName`，不返回学生姓名、班级或证件号。
+
+## 9. T-101 转学实施约定（2026-12-03）
+
+- `public.transfer_requests` 保存 `no`（编号对象 `transfer`，前缀 `ZX`）、`id_hash`、`from_school_id`、`to_school_id`、`student_name`、目标学校填写的 `id_type` / `id_card_enc` / `gender` / `birthday` / `class_id` / `student_no`、`status`（pending · approved · rejected · cancelled · expired）、`todo_id`、`requester_identity_id` 与处理信息。目标学校在发起时录满建档所需字段，因为 `student_index` 只有哈希、平台无法在同意时反查证件号补数据。
+- 证件号仍然只以密文落库：转学表存 `id_card_enc`，`student_index` 只有 HMAC 哈希，`GET /transfers` 只返回脱敏值；`(id_hash, to_school_id)` 在 `pending` 期间唯一，重复发起返回 20202。
+- 发起要求该 `id_hash` 当前在原学校 `studying` 且不是本校，否则返回 20204；目标班级、学号先做存在性与唯一性校验。发起在同一事务内登记原学校待办（`transfer_confirm`，所需权限 `school:transfer:approve`，`ref_type=transfer`）。
+- 原学校同意：同一事务内把原校学生置 `transferred_out`、在新校按申请信息建档、写当前学年学籍、把 `student_index` 改为新校在读并追加历史，最后落转学状态与待办结果；任何一步失败整体回滚，不在两校之间留下半成品。原学校拒绝只改状态并通知发起方；发起方撤回把状态置 `cancelled` 并取消待办。
+- 待办中心处理转学待办与转学接口共用同一套业务动作：`TodosService` 在待办被处理时回调业务钩子，避免只改待办状态而转学仍停在 `pending`。
+- 超时由 worker 每日回收：7 天未处理给原学校具备审核权限的成员发站内提醒；30 天未处理把申请置 `expired`、取消待办并通知发起方。

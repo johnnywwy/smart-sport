@@ -1,0 +1,33 @@
+.sports-page {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.sports-page-header {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.sports-page-header h1 {
+  margin: 0;
+  font-size: 22px;
+}
+
+.sports-page-header p {
+  margin: 4px 0 0;
+  width: 100%;
+  color: var(--muted, #667085);
+  font-size: 14px;
+}
+
+.sports-page-state {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted, #667085);
+  font-size: 14px;
+}

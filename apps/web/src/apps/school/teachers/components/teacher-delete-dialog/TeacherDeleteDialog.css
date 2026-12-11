@@ -1,0 +1,20 @@
+.teacher-delete-dialog {
+  max-width: 440px;
+}
+
+.teacher-delete-body {
+  display: grid;
+  gap: 8px;
+  font-size: 14px;
+}
+
+.teacher-delete-error {
+  color: var(--danger);
+  font-size: 13px;
+}
+
+.teacher-delete-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}

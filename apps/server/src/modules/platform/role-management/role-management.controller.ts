@@ -9,6 +9,7 @@ import {
   roleListQuerySchema,
   roleListSchema,
   roleParamsSchema,
+  rolePreviewSchema,
   type SaveRoleGrants,
   saveRoleGrantsSchema,
   successResponseSchema,
@@ -49,6 +50,16 @@ export class RoleManagementController {
   )
   detail(@ZodRequest("params", roleParamsSchema) params: { id: string }) {
     return this.service.detail(params.id, this.actor());
+  }
+  @Get(":id/preview")
+  @RequirePermissions("org:role:view")
+  @ApiZodResponse(
+    200,
+    successResponseSchema(rolePreviewSchema),
+    "角色可见导航与数据量估算预览",
+  )
+  preview(@ZodRequest("params", roleParamsSchema) params: { id: string }) {
+    return this.service.preview(params.id, this.actor());
   }
   @Post()
   @RequirePermissions("org:role:create")

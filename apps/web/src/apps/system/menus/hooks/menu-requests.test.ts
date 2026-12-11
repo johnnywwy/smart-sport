@@ -5,7 +5,7 @@ const { request } = vi.hoisted(() => ({ request: vi.fn() }));
 vi.mock("../../../../shared/api/client", () => ({ apiClient: { request } }));
 
 import { menuOverrideExamples } from "@smart-sport/contracts";
-import { ApiError } from "../../../../shared/errors/api-error";
+import { ApiError } from "../../../../shared/api/api-error";
 import { initialMenuQuery } from "../menu-state";
 import { allMenus, menusOptions, saveMenus } from "./menu-requests";
 

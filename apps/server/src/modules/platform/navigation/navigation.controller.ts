@@ -1,6 +1,5 @@
 import { Controller, Get, Inject } from "@nestjs/common";
 import {
-  availableAppsSchema,
   availableModulesSchema,
   currentMenusQuerySchema,
   currentMenusSchema,
@@ -21,16 +20,6 @@ export class NavigationController {
     @Inject(ModuleNavigationService)
     private readonly modules: ModuleNavigationService,
   ) {}
-
-  @Get("apps/available")
-  @ApiZodResponse(
-    200,
-    successResponseSchema(availableAppsSchema),
-    "当前身份的可用应用",
-  )
-  available() {
-    return this.navigation.available();
-  }
 
   @Get("modules/available")
   @ApiZodResponse(

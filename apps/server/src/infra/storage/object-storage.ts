@@ -100,6 +100,18 @@ export class ObjectStorage {
       new DeleteObjectCommand({ Bucket: this.bucket, Key: key }),
     );
   }
+  async read(key: string) {
+    try {
+      const response = await this.client.send(
+        new GetObjectCommand({ Bucket: this.bucket, Key: key }),
+      );
+      if (!response.Body) throw new ServiceUnavailableException("文件内容为空");
+      return Buffer.from(await response.Body.transformToByteArray());
+    } catch (error) {
+      if (error instanceof ServiceUnavailableException) throw error;
+      throw new ServiceUnavailableException("文件存储暂不可用");
+    }
+  }
   async download(
     key: string,
     filename: string,

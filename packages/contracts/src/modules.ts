@@ -113,6 +113,20 @@ export const moduleDefinitions = [
             icon: "user-check",
             features: [{ app: "school", feature: "teacher" }],
           },
+          {
+            key: "sports",
+            name: "运动任务",
+            path: "/sports",
+            icon: "activity",
+            features: [{ app: "school", feature: "sport-task" }],
+          },
+          {
+            key: "scores",
+            name: "成绩管理",
+            path: "/scores",
+            icon: "chart",
+            features: [{ app: "school", feature: "score" }],
+          },
         ],
       },
       {
@@ -145,6 +159,13 @@ export const moduleDefinitions = [
             path: "/agent-grants",
             icon: "handshake",
             features: [{ app: "school", feature: "agent-grant" }],
+          },
+          {
+            key: "accessors",
+            name: "谁能访问本校数据",
+            path: "/accessors",
+            icon: "eye",
+            features: [{ app: "school", feature: "accessor" }],
           },
           {
             key: "audits",
@@ -189,6 +210,13 @@ export const moduleDefinitions = [
             path: "/subscriptions",
             icon: "package",
             features: [{ app: "platform", feature: "subscription" }],
+          },
+          {
+            key: "grant",
+            name: "代理商授权总览",
+            path: "/agent-grants",
+            icon: "handshake",
+            features: [{ app: "platform", feature: "grant" }],
           },
         ],
       },

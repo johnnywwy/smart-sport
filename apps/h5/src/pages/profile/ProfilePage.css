@@ -1,0 +1,76 @@
+.profile-page {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 16px;
+}
+
+.profile-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px;
+  border-radius: 16px;
+  border: 1px solid var(--border, #e4e7ec);
+  background: var(--surface, #fff);
+}
+
+.profile-avatar {
+  flex: 0 0 auto;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--surface-secondary, #f2f4f7);
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.profile-head-main {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.profile-org {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.profile-sub {
+  margin: 2px 0 0;
+  color: var(--muted, #667085);
+  font-size: 13px;
+}
+
+.profile-section-title {
+  margin: 0 0 8px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--muted, #667085);
+}
+
+.profile-password-box {
+  margin-top: 10px;
+  padding: 16px;
+  border-radius: 16px;
+  border: 1px solid var(--border, #e4e7ec);
+  background: var(--surface, #fff);
+}
+
+.profile-logout {
+  width: 100%;
+  min-height: 48px;
+}
+
+.profile-hint {
+  margin: 0;
+  color: var(--muted, #667085);
+  font-size: 13px;
+  line-height: 1.6;
+}

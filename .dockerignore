@@ -1,0 +1,15 @@
+.git
+.github
+.turbo
+.pnpm-store
+.DS_Store
+.env
+.env.*
+!.env.example
+node_modules
+**/node_modules
+**/dist
+**/.turbo
+docs/智慧体育云后台设计稿.html
+coverage
+*.log

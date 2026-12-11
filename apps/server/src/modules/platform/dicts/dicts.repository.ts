@@ -6,7 +6,18 @@ import {
   dictDefinitions,
   type UpdateDictItem,
 } from "@smart-sport/contracts";
-import { and, asc, count, desc, eq, ilike, isNull, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  gt,
+  ilike,
+  isNotNull,
+  isNull,
+  sql,
+} from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { DRIZZLE } from "../../../database/registry.js";
 import { Repository } from "../../../database/repository.js";
@@ -83,6 +94,14 @@ export class DictsRepository extends Repository<typeof dictItems> {
       .for("update");
     return row;
   }
+  async lockDeletedById(tx: DictTransaction, id: string) {
+    const [row] = await tx
+      .select()
+      .from(dictItems)
+      .where(and(eq(dictItems.id, id), isNotNull(dictItems.deletedAt)))
+      .for("update");
+    return row;
+  }
   async byValue(
     tx: DictTransaction,
     typeCode: DictTypeCode,
@@ -115,10 +134,21 @@ export class DictsRepository extends Repository<typeof dictItems> {
       )
       .orderBy(asc(dictItems.sort), asc(dictItems.id));
   }
-  async list(typeCode: DictTypeCode, input: DictItemQuery) {
+  async list(
+    typeCode: DictTypeCode,
+    input: DictItemQuery,
+    deletedAfter?: Date,
+  ) {
     const condition = and(
       eq(dictItems.typeCode, typeCode),
-      isNull(dictItems.deletedAt),
+      input.deleted
+        ? deletedAfter
+          ? and(
+              isNotNull(dictItems.deletedAt),
+              gt(dictItems.deletedAt, deletedAfter),
+            )
+          : isNotNull(dictItems.deletedAt)
+        : isNull(dictItems.deletedAt),
       input.enabled === undefined
         ? undefined
         : eq(dictItems.enabled, input.enabled),
@@ -185,6 +215,14 @@ export class DictsRepository extends Repository<typeof dictItems> {
         enabled: input.enabled,
       },
     );
+  }
+  restore(tx: DictTransaction, row: DictItemRow, actorId: string) {
+    return new Repository(tx, dictItems).restoreWithVersion({
+      id: row.id,
+      version: row.version,
+      actorId,
+      scope: sql`true`,
+    });
   }
   remove(tx: DictTransaction, row: DictItemRow, actorId: string) {
     return new Repository(tx, dictItems).softDeleteWithVersion({

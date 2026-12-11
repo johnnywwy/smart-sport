@@ -6,6 +6,7 @@ import {
   identityVisibleSchema,
   type ScopePreviewRequest,
   type ScopeSchoolsQuery,
+  schoolIdentityVisibleSchema,
   scopePreviewRequestSchema,
   scopePreviewSchema,
   scopeSchoolsQuerySchema,
@@ -35,6 +36,20 @@ export class ScopeQueryController {
     @ZodRequest("query", scopeSchoolsQuerySchema) query: ScopeSchoolsQuery,
   ) {
     return this.service.schools(this.actor(), query);
+  }
+  @Get("identities/:id/school-visible")
+  @RequirePermissions("org:member:view")
+  @ApiZodResponse(
+    200,
+    successResponseSchema(schoolIdentityVisibleSchema),
+    "校内成员实际可见行政班与学生数量",
+  )
+  schoolVisible(
+    @ZodRequest("params", identityVisibleParamsSchema) params: { id: string },
+    @ZodRequest("query", identityVisibleQuerySchema)
+    query: IdentityVisibleQuery,
+  ) {
+    return this.service.schoolVisible(this.actor(), params.id, query);
   }
   @Get("identities/:id/visible")
   @RequirePermissions("org:member:view")

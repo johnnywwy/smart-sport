@@ -1,5 +1,6 @@
 import { Inject, Injectable } from "@nestjs/common";
 import type {
+  AuthClient,
   IdentityList,
   IdentitySummary,
   SelectIdentityRequest,
@@ -8,6 +9,8 @@ import type {
 import { ApiException } from "../../../api-response.js";
 import type { AuthenticatedClaims } from "../../../core/authenticated.guard.js";
 import { AccessTokenSigner } from "../../../infra/auth/access-token-signer.js";
+import { RolesService } from "../roles/index.js";
+import { SubscriptionStateService } from "../subscription/index.js";
 import {
   IdentitiesRepository,
   type IdentitiesTransaction,
@@ -26,6 +29,9 @@ export class IdentitiesService {
     @Inject(IdentitiesRepository)
     private readonly identities: IdentitiesRepository,
     @Inject(AccessTokenSigner) private readonly signer: AccessTokenSigner,
+    @Inject(SubscriptionStateService)
+    private readonly subscriptions: SubscriptionStateService,
+    @Inject(RolesService) private readonly roles: RolesService,
   ) {}
 
   list(claims: AuthenticatedClaims): Promise<IdentityList> {
@@ -35,6 +41,7 @@ export class IdentitiesService {
         tx,
         claims.userId,
         session.user.lastIdentityId,
+        session.session.client === "mobile" ? "mobile" : "admin",
       );
       return this.group(items);
     });
@@ -47,6 +54,7 @@ export class IdentitiesService {
         tx,
         claims.userId,
         found.user.lastIdentityId,
+        found.session.client === "mobile" ? "mobile" : "admin",
       );
       const currentIdentity =
         items.find(
@@ -82,8 +90,16 @@ export class IdentitiesService {
         row,
         (await this.identities.roleMap(tx, [row.id])).get(row.id) ?? [],
         row.id,
+        session.session.client === "mobile" ? "mobile" : "admin",
       );
       if (!identity.available) throw new ApiException(11004);
+      if (row.orgType === "school")
+        await this.subscriptions.requireEntry({
+          orgId: row.orgId,
+          orgType: row.orgType,
+          identityType: identity.type,
+          permissions: await this.roles.permissions(identity.roleIds, tx),
+        });
       const date = new Date();
       await this.identities.selectIdentity(tx, {
         userId: claims.userId,
@@ -99,18 +115,24 @@ export class IdentitiesService {
           sessionId: claims.sessionId,
           tokenVersion: session.user.tokenVersion,
           identityId: row.id,
+          client: session.session.client === "mobile" ? "mobile" : "admin",
         }),
         identity: { ...identity, lastUsed: true },
       };
     });
   }
 
-  /** 登录提交后调用；唯一可用身份直接绑定到刚创建的会话。 */
+  /**
+   * 登录提交后调用；唯一可用身份直接绑定到刚创建的会话。
+   * 按会话端过滤可用身份：后台只认非学生/家长身份，移动端只认教师/学生/家长，
+   * 另一端独有的身份不计入自动选择（spec 17 第 3.2 节）。
+   */
   async autoSelectAfterLogin(
     input: {
       userId: string;
       sessionId: string;
       tokenVersion: number;
+      client: AuthClient;
     },
     metadata: Metadata,
   ) {
@@ -121,7 +143,13 @@ export class IdentitiesService {
     const list = await this.list(claims);
     const available = list.groups
       .flatMap((group) => group.items)
-      .filter((identity) => identity.available);
+      .filter(
+        (identity) =>
+          identity.available &&
+          (input.client === "mobile"
+            ? ["teacher", "student", "parent"].includes(identity.type)
+            : identity.type !== "student" && identity.type !== "parent"),
+      );
     if (available.length !== 1) {
       return { identityCount: available.length, selectedIdentity: null };
     }
@@ -157,7 +185,7 @@ export class IdentitiesService {
       found.session.revokedAt ||
       found.session.deletedAt ||
       found.session.expiresAt <= now ||
-      found.session.client !== "admin" ||
+      (found.session.client !== "admin" && found.session.client !== "mobile") ||
       found.user.deletedAt ||
       found.user.status !== 1 ||
       found.user.tokenVersion !== claims.tokenVersion
@@ -171,14 +199,41 @@ export class IdentitiesService {
     tx: IdentitiesTransaction,
     userId: string,
     lastIdentityId: string | null,
+    client: AuthClient = "admin",
   ) {
     const rows = await this.identities.listRows(tx, userId);
     const roles = await this.identities.roleMap(
       tx,
       rows.map((row) => row.id),
     );
-    return rows.map((row) =>
-      presentIdentity(row, roles.get(row.id) ?? [], lastIdentityId),
+    return Promise.all(
+      rows.map(async (row) => {
+        const item = presentIdentity(
+          row,
+          roles.get(row.id) ?? [],
+          lastIdentityId,
+          client,
+        );
+        if (item.available && row.orgType === "school") {
+          try {
+            await this.subscriptions.requireEntry({
+              orgId: row.orgId,
+              orgType: row.orgType,
+              identityType: item.type,
+              permissions: await this.roles.permissions(item.roleIds, tx),
+            });
+          } catch (error) {
+            if (!(error instanceof ApiException && error.code === 13003))
+              throw error;
+            return {
+              ...item,
+              available: false,
+              unavailableReason: "学校服务未开通或已停用",
+            };
+          }
+        }
+        return item;
+      }),
     );
   }
 

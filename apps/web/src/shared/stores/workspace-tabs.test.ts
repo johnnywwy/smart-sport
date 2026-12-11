@@ -1,8 +1,28 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { useSession } from "./session";
-import { pathAfterClosingTab, useWorkspaceTabs } from "./workspace-tabs";
+import {
+  pathAfterClosingTab,
+  useWorkspaceTabs,
+  workspaceTabsStorageKey,
+} from "./workspace-tabs";
 
-beforeEach(() => useWorkspaceTabs.getState().clear());
+const identity = {
+  id: "identity-1",
+  type: "company" as const,
+  typeName: "公司",
+  orgId: "org-1",
+  orgName: "平台",
+  departmentName: null,
+  title: null,
+  roleIds: [],
+  lastUsed: true,
+  available: true,
+  unavailableReason: null,
+};
+
+beforeEach(() => {
+  useWorkspaceTabs.getState().clear();
+});
 describe("模块页签", () => {
   it("按身份和模块隔离，重复访问不重复开页签，关闭其他保留当前", () => {
     const store = useWorkspaceTabs.getState();
@@ -35,6 +55,37 @@ describe("模块页签", () => {
       .open("new:base", { path: "/m/base/students", name: "学生管理" });
     useSession.getState().startSession("new-session");
     expect(useWorkspaceTabs.getState().tabs).toEqual({});
+  });
+  it("刷新恢复同一身份不清空页签，选择其他身份仍清空", () => {
+    const tab = { path: "/m/base/students", name: "学生管理" };
+    useWorkspaceTabs.getState().open("identity-1:base", tab);
+    useSession
+      .getState()
+      .selectIdentity("restored-token", identity, { restored: true });
+    expect(useWorkspaceTabs.getState().tabs["identity-1:base"]).toEqual([tab]);
+    useSession.getState().selectIdentity("other-token", {
+      ...identity,
+      id: "identity-2",
+    });
+    expect(useWorkspaceTabs.getState().tabs).toEqual({});
+  });
+  it("刷新恢复保留页签与最近访问，显式切换身份清空", () => {
+    const tab = { path: "/m/base/teachers", name: "教师管理" };
+    useWorkspaceTabs.getState().open("identity-1:base", tab);
+    useSession
+      .getState()
+      .selectIdentity("restored-token", identity, { restored: true });
+    expect(useWorkspaceTabs.getState().tabs["identity-1:base"]).toEqual([tab]);
+    expect(useWorkspaceTabs.getState().recent["identity-1:base"]).toEqual([
+      tab,
+    ]);
+    useSession.getState().selectIdentity("next-token", {
+      ...identity,
+      id: "identity-2",
+    });
+    expect(useWorkspaceTabs.getState().tabs).toEqual({});
+    expect(useWorkspaceTabs.getState().recent).toEqual({});
+    expect(workspaceTabsStorageKey).toBe("smart-sport-workspace-tabs");
   });
 });
 

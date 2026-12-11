@@ -15,12 +15,15 @@ import {
   identityVisibleSchema,
   type ScopePreviewRequest,
   type ScopeSchoolsQuery,
+  schoolIdentityVisibleSchema,
   scopePermissionSchema,
   scopePreviewSchema,
   scopeSchoolsSchema,
 } from "@smart-sport/contracts";
 import { withinRoleCeiling } from "@smart-sport/domain";
 import { ApiException, invalidRequest } from "../../../api-response.js";
+// 直引服务文件打断与 data-scope 的整包循环：整包导入会让该类在部分加载顺序下未初始化。
+import { SchoolDataScopeService } from "../../school/data-scope/school-data-scope.service.js";
 import {
   type IdentityContext,
   IdentityContextService,
@@ -42,6 +45,8 @@ export class ScopeQueryService {
     private readonly contexts: IdentityContextService,
     @Inject(MembersService) private readonly members: MembersService,
     @Inject(RolesService) private readonly roles: RolesService,
+    @Inject(SchoolDataScopeService)
+    private readonly schoolScopes: SchoolDataScopeService,
   ) {}
   /** 列表按所需动作过滤，行操作继续使用各自的独立范围。 */
   schools(actor: IdentityContext, query: ScopeSchoolsQuery) {
@@ -93,6 +98,65 @@ export class ScopeQueryService {
       });
     });
   }
+  /** 校内成员实际可见：目标须在当前组织内且为本校成员；按所选动作数命中班级与学生。 */
+  schoolVisible(
+    actor: IdentityContext,
+    id: string,
+    query: IdentityVisibleQuery,
+  ) {
+    return this.stable(actor, async (fresh) => {
+      const orgId = (query.orgId ?? fresh.orgId).toLowerCase();
+      await this.members.resolveOrganization(
+        fresh,
+        orgId,
+        false,
+        "org:member:view",
+      );
+      id = id.toLowerCase();
+      if (!(await this.repository.identity(orgId, id)))
+        throw new ApiException(90004);
+      const target = await this.contexts.load(id);
+      if (target.orgType !== "school" || target.orgId !== orgId)
+        throw new ApiException(90004);
+      if (!query.permission.startsWith("school:"))
+        throw new ApiException(12004);
+      const permission = query.permission;
+      const counts = await this.schoolScopes.visibleCounts(
+        id,
+        permission,
+        orgId,
+      );
+      const rows = await this.repository.roleRows(
+        orgId,
+        target.identityType,
+        target.roleIds,
+      );
+      const contributing = await this.contributions(rows, permission);
+      const option = target.permissions.get(permission);
+      return schoolIdentityVisibleSchema.parse({
+        identityId: id,
+        schoolId: orgId,
+        permission,
+        permissionName: this.permissionName(permission),
+        dataScope: option ?? null,
+        roles: contributing,
+        classCount: counts.classCount,
+        studentCount: counts.studentCount,
+        steps: [
+          {
+            kind: "visible",
+            name: "与角色数据范围相交后的实际可见行政班",
+            schoolCount: counts.classCount,
+          },
+          {
+            kind: "selection",
+            name: "同一范围内的班级学生",
+            schoolCount: counts.studentCount,
+          },
+        ],
+      });
+    });
+  }
   /** 未保存草稿只计算；选择预览与身份实际范围明确区分，不写库或缓存草稿。 */
   preview(actor: IdentityContext, input: ScopePreviewRequest) {
     return this.stable(actor, async (fresh) => {
@@ -114,10 +178,36 @@ export class ScopeQueryService {
       }));
       const normalized = extraScopesSchema.safeParse(selections);
       if (!normalized.success) throw invalidRequest(normalized.error.issues);
-      await this.validateSelection(org, normalized.data);
-      const supported = org.type === "company" || org.type === "bureau";
+      await this.validateSelection(org, orgId, normalized.data);
+      const supported =
+        org.type === "company" || org.type === "bureau" || org.type === "agent";
       if (input.mode === "selection") {
-        const schoolCount = await this.scopes.countSelection(orgId, selections);
+        if (org.type === "school") {
+          const classCount = await this.schoolScopes.previewClassCount(
+            fresh.identityId,
+            orgId,
+            normalized.data,
+          );
+          return scopePreviewSchema.parse({
+            schoolCount: classCount,
+            supported: true,
+            dataScope: null,
+            warnings: [],
+            steps: [
+              {
+                kind: "selection",
+                name: "所选年级与学院命中的行政班",
+                schoolCount: classCount,
+              },
+            ],
+          });
+        }
+        const schoolCount =
+          org.type === "agent"
+            ? (await this.repository.agentSchoolIds(orgId)).filter((id) =>
+                selections.some((s) => s.value.toLowerCase() === id),
+              ).length
+            : await this.scopes.countSelection(orgId, selections);
         return scopePreviewSchema.parse({
           schoolCount,
           supported,
@@ -166,17 +256,32 @@ export class ScopeQueryService {
   }
   private async validateSelection(
     org: NonNullable<Awaited<ReturnType<ScopeRepository["organization"]>>>,
+    orgId: string,
     selections: ExtraScope[],
   ) {
     if (!selections.length) return;
+    if (org.type === "school") {
+      if (selections.some((s) => s.type !== "grade" && s.type !== "college"))
+        throw new ApiException(12004);
+      return;
+    }
     if (
-      !["company", "bureau"].includes(org.type) ||
-      selections.some((s) => s.type !== "school" && s.type !== "region")
+      !["company", "bureau", "agent"].includes(org.type) ||
+      selections.some((s) => s.type !== "school" && s.type !== "region") ||
+      (org.type === "agent" && selections.some((s) => s.type !== "school"))
     )
       throw new ApiException(12004);
     if (org.type === "bureau" && (!org.regionPath || org.regionStatus !== 1))
       throw new ApiException(90004);
     const rows = await this.repository.validSelection(selections);
+    if (org.type === "agent") {
+      const granted = await this.repository.agentSchoolIds(orgId);
+      if (
+        !granted ||
+        selections.some((s) => !granted.includes(s.value.toLowerCase()))
+      )
+        throw new ApiException(90004);
+    }
     if (
       rows.length !== selections.length ||
       rows.some(
@@ -247,6 +352,9 @@ export class ScopeQueryService {
       export: "导出",
       approve: "审核",
       sensitive: "查看敏感信息",
+      "reset-password": "重置密码",
+      submit: "提交打卡",
+      publish: "发布成绩",
     };
     return `${name} · ${names[actionSchema.parse(action)]}`;
   }

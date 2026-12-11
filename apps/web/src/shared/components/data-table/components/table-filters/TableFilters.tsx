@@ -24,15 +24,21 @@ export function TableFilters<T>({
         onChange({ keyword: keyword.trim(), filters });
       }}
     >
-      <TextField
-        aria-label={config.searchPlaceholder ?? "搜索"}
-        value={keyword}
-        onChange={setKeyword}
-        isDisabled={disabled}
-        className="data-table-search"
-      >
-        <Input placeholder={config.searchPlaceholder ?? "搜索"} type="search" />
-      </TextField>
+      {config.searchable !== false && (
+        <TextField
+          aria-label={config.searchPlaceholder ?? "搜索"}
+          value={keyword}
+          onChange={setKeyword}
+          isDisabled={disabled}
+          className="data-table-search"
+        >
+          <Input
+            placeholder={config.searchPlaceholder ?? "搜索"}
+            type="search"
+            maxLength={config.searchMaxLength}
+          />
+        </TextField>
+      )}
       {config.filters?.map((filter) => (
         <Select
           key={filter.id}

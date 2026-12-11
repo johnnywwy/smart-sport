@@ -7,6 +7,7 @@ import {
   type DictTransaction,
 } from "../../src/modules/platform/dicts/index.js";
 import type { IdentityContextService } from "../../src/modules/platform/identity-context/index.js";
+import type { ParamsService } from "../../src/modules/platform/params/params.service.js";
 
 const row: DictItemRow = {
   id: "019a87ce-7000-7000-8000-000000000001",
@@ -28,7 +29,11 @@ const row: DictItemRow = {
 const repository = Object.create(DictsRepository.prototype) as DictsRepository;
 const byValue = vi.spyOn(repository, "byValue");
 const markUsed = vi.spyOn(repository, "markUsed");
-const service = new DictsService(repository, {} as IdentityContextService);
+const service = new DictsService(
+  repository,
+  {} as IdentityContextService,
+  {} as ParamsService,
+);
 const tx = {} as DictTransaction;
 beforeEach(() => {
   byValue.mockResolvedValue({ ...row });

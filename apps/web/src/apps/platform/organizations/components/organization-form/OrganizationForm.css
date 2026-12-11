@@ -1,0 +1,7 @@
+.organization-form {
+  width: min(560px, 92vw);
+}
+
+.organization-form .region-picker-trigger {
+  width: 100%;
+}

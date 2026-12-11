@@ -1,7 +1,7 @@
 import { useMutation } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
 import { useNavigate } from "react-router";
-import { SessionChangedError } from "../../../../shared/errors/api-error";
+import { SessionChangedError } from "../../../../shared/api/api-error";
 import { schoolMenuPermissions } from "../../../../shared/hooks/school-navigation";
 import { findMenuSchool } from "../../../../shared/hooks/use-menu-schools";
 import { useApiEvents } from "../../../../shared/stores/api-events";

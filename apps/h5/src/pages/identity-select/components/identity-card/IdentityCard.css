@@ -1,0 +1,50 @@
+.identity-card {
+  width: 100%;
+  min-height: 64px;
+  justify-content: space-between;
+  padding: 12px 16px;
+  text-align: left;
+}
+
+.identity-card-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.identity-card-org {
+  font-size: 16px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.identity-card-sub {
+  color: var(--muted, #667085);
+  font-size: 13px;
+}
+
+.identity-card-badge {
+  flex: 0 0 auto;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 13px;
+  background: var(--surface-secondary, #f2f4f7);
+}
+
+.identity-card-badge--teacher {
+  background: #e0f7fa;
+  color: #006978;
+}
+
+.identity-card-badge--student {
+  background: #e3f0ff;
+  color: #005bdb;
+}
+
+.identity-card-badge--parent {
+  background: #ffe8f1;
+  color: #b3125f;
+}

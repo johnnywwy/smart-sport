@@ -6,7 +6,7 @@ export const schoolApp = defineApp({
   name: "学校基础数据",
   description: "维护学校档案、班级、学生和教师数据",
   icon: "graduation-cap",
-  identityTypes: ["school", "teacher", "company", "agent"],
+  identityTypes: ["school", "teacher", "company", "agent", "student", "parent"],
   sort: 50,
   features: {
     profile: { name: "学校档案", actions: ["view", "update"] },
@@ -20,7 +20,7 @@ export const schoolApp = defineApp({
     },
     college: {
       name: "院系专业",
-      actions: ["view", "create", "update", "delete"],
+      actions: ["view", "create", "update", "delete", "import", "export"],
     },
     student: {
       name: "学生",
@@ -32,6 +32,7 @@ export const schoolApp = defineApp({
         "import",
         "export",
         "sensitive",
+        "reset-password",
       ],
     },
     teacher: {
@@ -54,6 +55,15 @@ export const schoolApp = defineApp({
     "agent-grant": {
       name: "代理商授权",
       actions: ["view", "create", "update", "delete"],
+    },
+    accessor: { name: "谁能访问本校数据", actions: ["view"] },
+    "sport-task": {
+      name: "运动任务",
+      actions: ["view", "create", "update", "delete", "submit"],
+    },
+    score: {
+      name: "成绩",
+      actions: ["view", "create", "update", "publish", "import", "export"],
     },
   },
   menus: [
@@ -128,6 +138,86 @@ export const schoolApp = defineApp({
       icon: "handshake",
       feature: "agent-grant",
       sort: 90,
+    },
+    {
+      key: "sports",
+      name: "运动任务",
+      path: "/sports",
+      icon: "activity",
+      feature: "sport-task",
+      sort: 65,
+    },
+    {
+      key: "scores",
+      name: "成绩管理",
+      path: "/scores",
+      icon: "chart",
+      feature: "score",
+      sort: 66,
+    },
+    {
+      key: "accessor",
+      name: "谁能访问本校数据",
+      path: "/accessors",
+      icon: "eye",
+      feature: "accessor",
+      sort: 100,
+    },
+    // 移动端菜单（T-215）：独立 key 与 path（H5 路由），按 client=mobile 过滤；
+    // 功能权限复用后台权限码，按身份与订阅范围在服务端计算可见性。
+    {
+      key: "m-home",
+      name: "首页",
+      path: "/h5/",
+      icon: "home",
+      feature: "profile",
+      client: "mobile",
+      sort: 10,
+    },
+    {
+      key: "m-sports",
+      name: "运动",
+      path: "/h5/sports",
+      icon: "activity",
+      feature: "sport-task",
+      client: "mobile",
+      sort: 20,
+    },
+    {
+      key: "m-scores",
+      name: "成绩",
+      path: "/h5/grades",
+      icon: "chart",
+      feature: "score",
+      client: "mobile",
+      sort: 30,
+    },
+    {
+      key: "m-teacher-classes",
+      name: "班级",
+      path: "/h5/classes",
+      icon: "users",
+      feature: "teacher",
+      client: "mobile",
+      sort: 20,
+    },
+    {
+      key: "m-messages",
+      name: "消息",
+      path: "/h5/messages",
+      icon: "bell",
+      feature: "profile",
+      client: "mobile",
+      sort: 30,
+    },
+    {
+      key: "m-profile",
+      name: "我的",
+      path: "/h5/profile",
+      icon: "user",
+      feature: "profile",
+      client: "mobile",
+      sort: 40,
     },
   ],
 });

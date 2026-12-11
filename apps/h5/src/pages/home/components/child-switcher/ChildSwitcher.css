@@ -1,0 +1,42 @@
+.child-switcher {
+  display: flex;
+  gap: 10px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+}
+
+.child-switcher-card {
+  flex: 0 0 auto;
+  min-height: 56px;
+  min-width: 128px;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 2px;
+  padding: 10px 14px;
+  text-align: left;
+}
+
+.child-switcher-card--active {
+  background: var(--accent, #006fee);
+  color: #fff;
+  border-color: var(--accent, #006fee);
+}
+
+.child-switcher-name {
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.child-switcher-meta {
+  color: var(--muted, #667085);
+  font-size: 12px;
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.child-switcher-card--active .child-switcher-meta {
+  color: rgba(255, 255, 255, 0.85);
+}

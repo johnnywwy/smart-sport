@@ -3,8 +3,8 @@ import type {
   scopeSchoolsSchema,
 } from "@smart-sport/contracts";
 import { queryOptions, useQuery } from "@tanstack/react-query";
+import { ApiError } from "../../../../shared/api/api-error";
 import type { TableQuery } from "../../../../shared/components/data-table/types";
-import { ApiError } from "../../../../shared/errors/api-error";
 import { requestSchools } from "../../../../shared/hooks/use-schools";
 import { schoolManagementPage } from "../school-management-state";
 

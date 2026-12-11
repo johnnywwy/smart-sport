@@ -38,7 +38,7 @@ describe("登录与改密流程", () => {
       });
       expect(request.mock.calls[0]?.[2]).toMatchObject({
         auth: false,
-        body: { account: "demo" },
+        body: { account: "demo", client: "admin" },
       });
     },
   );

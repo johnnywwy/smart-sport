@@ -29,7 +29,7 @@ export type TableFilter = {
   options: readonly { id: string; label: string }[];
 };
 export type TableAction = {
-  id: "create" | "import" | "export";
+  id: "create" | "secondary" | "import" | "export";
   label: string;
   permission: PermissionCode;
   onPress: () => void;
@@ -46,7 +46,10 @@ export type TableRowAction<T> = {
 export type TableConfig<T> = {
   title: string;
   description?: string;
+  /** 接口没有关键字查询时关闭搜索输入，仍保留筛选。 */
+  searchable?: boolean;
   searchPlaceholder?: string;
+  searchMaxLength?: number;
   columns: readonly TableColumn<T>[];
   filters?: readonly TableFilter[];
   permissions: readonly PermissionCode[];
@@ -83,6 +86,8 @@ export type DataTableProps<T extends TableRecord> = {
   scopeKey: string;
   config: TableConfig<T>;
   sidebar?: ReactNode;
+  /** 当前学校等与标题并排显示的上下文选择器。 */
+  headingAccessory?: ReactNode;
   /** 复杂查询区替换默认筛选，分页、列设置与表格仍由通用组件管理。 */
   filterBar?: ReactNode;
   data: TablePage<T>;

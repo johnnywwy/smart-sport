@@ -1,0 +1,129 @@
+.message-center-trigger {
+  position: relative;
+}
+
+.message-center-badge {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: var(--color-danger-500, #ef4444);
+  color: #fff;
+  font-size: 11px;
+  line-height: 1;
+}
+
+.message-center-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.message-center-empty {
+  padding: 24px 0;
+  text-align: center;
+  color: var(--color-default-500, #71717a);
+}
+
+.message-center-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.message-center-item {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 4px;
+  width: 100%;
+  height: auto;
+  min-height: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--color-default-200, #e4e4e7);
+  border-radius: 10px;
+  background: var(--color-default-50, #fafafa);
+  text-align: left;
+  cursor: pointer;
+  white-space: normal;
+}
+
+.message-center-item > * {
+  max-width: 100%;
+}
+
+.message-center-item-head {
+  width: 100%;
+}
+
+.message-center-item-text {
+  overflow-wrap: anywhere;
+}
+
+.message-center-body {
+  overflow: hidden;
+}
+
+.message-center-item:disabled {
+  cursor: default;
+  opacity: 0.7;
+}
+
+.message-center-item-unread {
+  border-color: var(--color-primary-200, #bfdbfe);
+  background: var(--color-primary-50, #eff6ff);
+}
+
+.message-center-item-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.message-center-item-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--color-default-900, #18181b);
+}
+
+.message-center-item-tag {
+  flex: none;
+  font-size: 12px;
+  color: var(--color-default-500, #71717a);
+}
+
+.message-center-item-text {
+  font-size: 13px;
+  color: var(--color-default-600, #52525b);
+}
+
+.message-center-item-time {
+  font-size: 12px;
+  color: var(--color-default-400, #a1a1aa);
+}
+
+.message-center-pager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13px;
+  color: var(--color-default-600, #52525b);
+}
+
+.message-center-pager-actions {
+  display: flex;
+  gap: 8px;
+}

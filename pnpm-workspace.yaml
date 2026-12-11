@@ -9,3 +9,10 @@ allowBuilds:
   "@heroui-pro/react": true
   "@zowe/secrets-for-zowe-sdk": true
   "argon2": true
+
+overrides:
+  # tar/figlet 为 HeroUI Pro 安装包的传递依赖，跨大版本强制到已修复版本；
+  # cross-spawn 为 argon2 构建工具链的传递依赖，仅补丁升级
+  "tar": ">=8.0.2"
+  "figlet": ">=1.11.3"
+  "cross-spawn@<7.1.1": ">=7.1.1"

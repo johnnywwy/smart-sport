@@ -1,7 +1,7 @@
 import "./LoginForm.css";
 import { Button } from "@heroui/react";
 import { type LoginRequest, loginRequestSchema } from "@smart-sport/contracts";
-import { useState } from "react";
+import { useNavigate } from "react-router";
 import { SchemaForm } from "../../../../shared/components/schema-form/SchemaForm";
 
 type LoginFormProps = {
@@ -12,7 +12,7 @@ type LoginFormProps = {
   };
 };
 export function LoginForm({ state }: LoginFormProps) {
-  const [showResetHelp, setShowResetHelp] = useState(false);
+  const navigate = useNavigate();
   return (
     <div className="auth-form-wrapper">
       <SchemaForm
@@ -38,7 +38,7 @@ export function LoginForm({ state }: LoginFormProps) {
                 variant="ghost"
                 size="sm"
                 className="auth-forgot"
-                onPress={() => setShowResetHelp(true)}
+                onPress={() => navigate("/reset-password")}
               >
                 忘记密码
               </Button>
@@ -54,7 +54,7 @@ export function LoginForm({ state }: LoginFormProps) {
           className="auth-form-feedback"
           aria-live="polite"
         >
-          {state.message || (showResetHelp ? "请联系管理员重置密码。" : "")}
+          {state.message}
         </p>
       </SchemaForm>
     </div>

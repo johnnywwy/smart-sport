@@ -2,9 +2,11 @@ import { Button, Spinner } from "@heroui/react";
 import type { ScopeOption } from "@smart-sport/contracts";
 import { useState } from "react";
 import { useScopeOptions } from "../../../../shared/hooks/use-scope-options";
+import { SchoolVisiblePanel } from "../components/school-visible-panel/SchoolVisiblePanel";
 import { ScopeEditor } from "../components/scope-editor/ScopeEditor";
 import { ScopeOverview } from "../components/scope-overview/ScopeOverview";
 import { ScopePreview } from "../components/scope-preview/ScopePreview";
+import { useSchoolVisible } from "../hooks/use-school-visible";
 import { type ScopeDetails, useScopeDetails } from "../hooks/use-scope-details";
 import { useScopePreview } from "../hooks/use-scope-preview";
 import type { ScopeTarget } from "../scope-state";
@@ -30,6 +32,32 @@ function DraftPreview({
     />
   );
 }
+
+function SchoolVisible({
+  identityId,
+  targetId,
+  active,
+}: {
+  identityId: string;
+  targetId: string;
+  active: boolean;
+}) {
+  const query = useSchoolVisible(
+    identityId,
+    targetId,
+    "school:class:view",
+    active,
+  );
+  return (
+    <SchoolVisiblePanel
+      data={query.data}
+      loading={query.isPending}
+      error={query.error}
+      onRetry={() => void query.refetch()}
+    />
+  );
+}
+
 export function ScopeWorkspace({
   identityId,
   target,
@@ -71,7 +99,8 @@ export function ScopeWorkspace({
                 target.kind === "department" ? "部门负责范围" : "本人额外负责"
               }
               scopes={details.scopes}
-              {...("schoolCount" in details
+              {...("schoolCount" in details &&
+              !details.allowedTypes.includes("grade")
                 ? { schoolCount: details.schoolCount }
                 : {})}
               editable={
@@ -88,14 +117,22 @@ export function ScopeWorkspace({
           </>
         )
       )}
-      {target.kind === "identity" && (
-        <VisibleScopeWorkspace
-          identityId={identityId}
-          targetId={target.id}
-          targetName={target.name}
-          active={active}
-        />
-      )}
+      {target.kind === "identity" &&
+        details &&
+        (details.allowedTypes.includes("grade") ? (
+          <SchoolVisible
+            identityId={identityId}
+            targetId={target.id}
+            active={active}
+          />
+        ) : (
+          <VisibleScopeWorkspace
+            identityId={identityId}
+            targetId={target.id}
+            targetName={target.name}
+            active={active}
+          />
+        ))}
       {draft && (
         <ScopeEditor
           targetName={target.name}

@@ -1,6 +1,6 @@
+import { createRequestSignal } from "@smart-sport/api-client";
 import { readinessSchema } from "@smart-sport/contracts";
 import { useQuery } from "@tanstack/react-query";
-import { createRequestSignal } from "../api/request-signal";
 
 export function useBackendHealth() {
   return useQuery({

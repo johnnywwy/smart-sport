@@ -3,7 +3,7 @@ import { AppLayout } from "@heroui-pro/react/app-layout";
 import type { IdentitySummary } from "@smart-sport/contracts";
 import type { ReactNode } from "react";
 import { useNavigate } from "react-router";
-import { PortalHeader } from "../../pages/portal/components/portal-header/PortalHeader";
+import { PortalHeader } from "./components/portal-header/PortalHeader";
 export function PortalLayout({
   identity,
   children,

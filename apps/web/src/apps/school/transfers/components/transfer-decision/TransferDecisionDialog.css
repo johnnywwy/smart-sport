@@ -1,0 +1,57 @@
+.transfer-decision-summary {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 16px;
+  margin: 0 0 16px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: var(--surface-secondary);
+}
+
+.transfer-decision-summary div {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.transfer-decision-summary dt {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.transfer-decision-summary dd {
+  margin: 0;
+  font-size: 14px;
+  color: var(--foreground);
+}
+
+.transfer-detail-dialog {
+  width: min(560px, calc(100vw - 32px));
+}
+
+.transfer-detail-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 16px;
+  margin: 0;
+}
+
+.transfer-detail-item {
+  display: grid;
+  gap: 4px;
+}
+
+.transfer-detail-item dt {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.transfer-detail-item dd {
+  margin: 0;
+  font-size: 14px;
+  color: var(--foreground);
+}
+
+.transfer-detail-full {
+  grid-column: 1 / -1;
+}

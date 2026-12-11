@@ -10,3 +10,4 @@ export { MemberReader } from "./member-reader.service.js";
 export { MembersController } from "./members.controller.js";
 export { MembersRepository } from "./members.repository.js";
 export { MembersService } from "./members.service.js";
+export { SchoolAdministratorService } from "./school-administrator.service.js";

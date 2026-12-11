@@ -1,0 +1,19 @@
+.sport-submit-form {
+  display: grid;
+  gap: 12px;
+}
+.sport-submit-error {
+  margin: 0;
+  color: var(--danger, #d92d20);
+  font-size: 13px;
+}
+.sport-submit-actions {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
+.sport-submit-body {
+  max-height: min(70dvh, 520px);
+  overflow-y: auto;
+}

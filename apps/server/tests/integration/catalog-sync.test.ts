@@ -29,9 +29,9 @@ describe("应用目录与内置角色同步", () => {
     expect(first).toEqual(second);
     expect(first).toEqual({
       apps: 5,
-      features: 26,
-      menus: 26,
-      roles: 16,
+      features: 31,
+      menus: 37,
+      roles: 18,
       grants: expect.any(Number),
     });
     const counts = await pool.query<{

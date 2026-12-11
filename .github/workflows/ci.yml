@@ -36,6 +36,9 @@ jobs:
       - name: 安装锁定依赖
         run: pnpm install --frozen-lockfile
 
+      - name: 生产依赖漏洞审计（高危及以上阻断）
+        run: pnpm audit:prod
+
       - name: 安装已授权的 HeroUI Pro 组件
         env:
           HEROUI_KEY: ${{ secrets.HEROUI_KEY }}
@@ -47,6 +50,9 @@ jobs:
       - name: 格式和组件约束检查
         run: pnpm lint
 
+      - name: 构建
+        run: pnpm build
+
       - name: 依赖方向与规则验收
         run: pnpm check:deps && pnpm test:deps
 
@@ -56,5 +62,178 @@ jobs:
       - name: 单元测试
         run: pnpm test:unit
 
-      - name: 构建
-        run: pnpm build
+  integration:
+    name: 后端集成测试
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      CI: "true"
+      HUSKY: "0"
+      TURBO_TELEMETRY_DISABLED: "1"
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 安装 pnpm（版本来自 packageManager）
+        uses: pnpm/action-setup@v4
+
+      - name: 安装 Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: pnpm
+
+      - name: 只安装后端及其依赖包
+        run: pnpm --filter '@smart-sport/server...' --filter '@smart-sport/worker...' install --frozen-lockfile
+
+      - name: 构建后端及其依赖包
+        run: pnpm exec turbo run build --filter=@smart-sport/server... --filter=@smart-sport/worker...
+
+      - name: 读取开发和测试使用的镜像
+        id: images
+        run: node scripts/ci-integration-images.mjs "$GITHUB_OUTPUT"
+
+      - name: 恢复测试镜像缓存
+        id: image-cache
+        uses: actions/cache@v4
+        with:
+          path: .cache/integration-images.tar
+          key: integration-images-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('deploy/compose.dev.yaml', 'deploy/minio/Dockerfile', 'apps/server/tests/helpers/postgres-image.ts', 'scripts/ci-integration-images.mjs') }}
+
+      - name: 加载已缓存的镜像
+        if: steps.image-cache.outputs.cache-hit == 'true'
+        run: docker load --input .cache/integration-images.tar
+
+      - name: 准备并缓存测试镜像
+        if: steps.image-cache.outputs.cache-hit != 'true'
+        env:
+          POSTGRES_IMAGE: ${{ steps.images.outputs.postgres }}
+          REDIS_IMAGE: ${{ steps.images.outputs.redis }}
+          MINIO_IMAGE: ${{ steps.images.outputs.minio }}
+        run: |
+          docker pull "$POSTGRES_IMAGE"
+          docker pull "$REDIS_IMAGE"
+          docker build --tag "$MINIO_IMAGE" deploy/minio
+          mkdir -p .cache
+          docker save --output .cache/integration-images.tar "$POSTGRES_IMAGE" "$REDIS_IMAGE" "$MINIO_IMAGE"
+
+      - name: 真实 PostgreSQL、Redis、MinIO 集成测试
+        run: pnpm --filter @smart-sport/server test:integration
+
+  e2e:
+    name: 端到端主流程（T-180）
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      CI: "true"
+      HUSKY: "0"
+      TURBO_TELEMETRY_DISABLED: "1"
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 安装 pnpm（版本来自 packageManager）
+        uses: pnpm/action-setup@v4
+
+      - name: 安装 Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: pnpm
+
+      - name: 安装锁定依赖
+        run: pnpm install --frozen-lockfile
+
+      - name: 安装已授权的 HeroUI Pro 组件
+        env:
+          HEROUI_KEY: ${{ secrets.HEROUI_KEY }}
+        run: pnpm setup:hero
+
+      - name: 恢复 MinIO 测试镜像缓存
+        id: e2e-minio-cache
+        uses: actions/cache@v4
+        with:
+          path: .cache/e2e-minio.tar
+          key: e2e-minio-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('deploy/minio/Dockerfile') }}
+
+      - name: 加载已缓存的 MinIO 测试镜像
+        if: steps.e2e-minio-cache.outputs.cache-hit == 'true'
+        run: docker load --input .cache/e2e-minio.tar
+
+      - name: 构建并保存 MinIO 测试镜像
+        if: steps.e2e-minio-cache.outputs.cache-hit != 'true'
+        run: |
+          docker build --tag smart-sport-minio:2025-10-15 deploy/minio
+          mkdir -p .cache
+          docker save --output .cache/e2e-minio.tar smart-sport-minio:2025-10-15
+
+      - name: 安装 Playwright Chromium
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: 隔离空库端到端主流程
+        run: pnpm test:e2e:managed
+
+      - name: 保存失败诊断（截图与报告）
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-diagnostics
+          path: |
+            test-results/
+            playwright-report/
+            /tmp/smart-sport-e2e-stack.log
+            /tmp/smart-sport-e2e-server.log
+            /tmp/smart-sport-e2e-worker.log
+            /tmp/smart-sport-e2e-web.log
+
+  image-scan:
+    name: 后端镜像漏洞扫描（高危及以上阻断）
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      CI: "true"
+      HUSKY: "0"
+      TURBO_TELEMETRY_DISABLED: "1"
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 安装 pnpm（版本来自 packageManager）
+        uses: pnpm/action-setup@v4
+
+      - name: 安装 Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: pnpm
+
+      - name: 只安装后端及其依赖包
+        run: pnpm --filter '@smart-sport/server...' --filter '@smart-sport/worker...' install --frozen-lockfile
+
+      - name: 构建后端镜像（server 与 worker）
+        run: |
+          docker build -f deploy/production/Dockerfile.backend --target server --tag smart-sport-server:ci .
+          docker build -f deploy/production/Dockerfile.backend --target worker --tag smart-sport-worker:ci .
+
+      - name: 扫描后端镜像（高危及以上阻断）
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: smart-sport-server:ci
+          severity: HIGH,CRITICAL
+          exit-code: "1"
+          ignore-unfixed: true
+          format: table
+          skip-dirs: /usr/local/lib/node_modules
+
+      - name: 扫描 worker 镜像（高危及以上阻断）
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: smart-sport-worker:ci
+          severity: HIGH,CRITICAL
+          exit-code: "1"
+          ignore-unfixed: true
+          format: table
+          skip-dirs: /usr/local/lib/node_modules

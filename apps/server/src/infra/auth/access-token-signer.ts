@@ -1,7 +1,7 @@
 import { createPrivateKey, createPublicKey, type KeyObject } from "node:crypto";
 import { Inject, Injectable } from "@nestjs/common";
 import type { ServerConfig } from "@smart-sport/config/env";
-import { idSchema } from "@smart-sport/contracts";
+import { type AuthClient, idSchema } from "@smart-sport/contracts";
 import { jwtVerify, SignJWT } from "jose";
 import { SERVER_CONFIG } from "../../server-config.js";
 
@@ -9,6 +9,8 @@ type AccountTokenInput = {
   userId: string;
   sessionId: string;
   tokenVersion: number;
+  /** 会话所属端；缺省 admin，保持现有后台调用不变。 */
+  client?: AuthClient;
 };
 
 @Injectable()
@@ -35,7 +37,7 @@ export class AccessTokenSigner {
     return new SignJWT({
       sid: input.sessionId,
       tv: input.tokenVersion,
-      client: "admin",
+      client: input.client ?? "admin",
       stage: "account",
     })
       .setProtectedHeader({ alg: "EdDSA", kid: this.keyId, typ: "JWT" })
@@ -52,7 +54,7 @@ export class AccessTokenSigner {
       sid: input.sessionId,
       tv: input.tokenVersion,
       iid: input.identityId,
-      client: "admin",
+      client: input.client ?? "admin",
       stage: "identity",
     })
       .setProtectedHeader({ alg: "EdDSA", kid: this.keyId, typ: "JWT" })
@@ -78,7 +80,7 @@ export class AccessTokenSigner {
         typeof payload.tv !== "number" ||
         !Number.isSafeInteger(payload.tv) ||
         Number(payload.tv) < 0 ||
-        payload.client !== "admin" ||
+        (payload.client !== "admin" && payload.client !== "mobile") ||
         (payload.stage !== "account" && payload.stage !== "identity")
       ) {
         return undefined;
@@ -95,6 +97,7 @@ export class AccessTokenSigner {
         sessionId: payload.sid,
         tokenVersion: payload.tv,
         stage: payload.stage,
+        client: payload.client as AuthClient,
         ...(payload.stage === "identity" ? { identityId: payload.iid } : {}),
       };
     } catch {

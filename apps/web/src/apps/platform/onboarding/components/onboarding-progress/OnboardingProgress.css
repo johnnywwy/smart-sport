@@ -1,0 +1,53 @@
+.onboarding-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.onboarding-progress-summary {
+  padding: 18px;
+  border-radius: 16px;
+  background: var(--surface-secondary);
+}
+.onboarding-progress-summary h2 {
+  margin: 0 0 6px;
+  font-size: 16px;
+  font-weight: 600;
+}
+.onboarding-progress-summary p,
+.onboarding-progress-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.7;
+}
+.onboarding-progress-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  border-bottom: 1px solid var(--separator);
+  padding-block: 14px;
+  font-size: 14px;
+}
+.onboarding-progress-label {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 12px;
+}
+.onboarding-progress-error {
+  margin: 0;
+  color: var(--danger);
+  font-size: 14px;
+  line-height: 1.7;
+}
+.onboarding-progress-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.onboarding-progress-actions .button {
+  height: 36px;
+  min-height: 36px;
+  border-radius: 999px;
+}

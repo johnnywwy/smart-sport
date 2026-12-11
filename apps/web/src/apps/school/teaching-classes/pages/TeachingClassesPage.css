@@ -1,0 +1,26 @@
+.teaching-classes-page {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+.teaching-classes-heading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.teaching-classes-heading h1 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+}
+.teaching-classes-state {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+}
+.teaching-classes-import-picker {
+  display: flex;
+  justify-content: flex-end;
+}

@@ -1,8 +1,8 @@
 import { Button } from "@heroui/react";
 import { useNavigate } from "react-router";
 import { useWorkspaceTabs } from "../../../../shared/stores/workspace-tabs";
-import { PortalEmptyState } from "../../../portal/components/portal-empty-state/PortalEmptyState";
-import { PortalPanel } from "../../../portal/components/portal-panel/PortalPanel";
+import { PortalEmptyState } from "../portal-empty-state/PortalEmptyState";
+import { PortalPanel } from "../portal-panel/PortalPanel";
 import "./WorkbenchRecentVisits.css";
 export function WorkbenchRecentVisits({
   scope,

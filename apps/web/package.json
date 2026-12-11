@@ -15,6 +15,7 @@
     "@heroui/styles": "3.2.7",
     "@number-flow/react": "0.6.2",
     "@react-aria/utils": "3.34.1",
+    "@smart-sport/api-client": "workspace:*",
     "@smart-sport/contracts": "workspace:*",
     "@tanstack/react-query": "5.107.1",
     "@tiptap/core": "3.33.0",

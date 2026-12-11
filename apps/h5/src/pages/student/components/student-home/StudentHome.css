@@ -1,0 +1,32 @@
+.student-home {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.student-home-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.student-home-mini {
+  min-width: 0;
+}
+
+.student-home-empty {
+  margin: 0;
+  color: var(--muted, #667085);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.student-home-week {
+  margin: 0;
+  font-size: 20px;
+  line-height: 1.4;
+}
+
+.student-home-week strong {
+  font-size: 28px;
+}

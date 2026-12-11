@@ -1,0 +1,118 @@
+.transfer-flow {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+}
+
+.transfer-flow-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.transfer-flow-heading h1 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.transfer-flow-heading p {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.transfer-flow-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 20px 24px;
+  border-radius: 20px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+
+.transfer-flow-panel .schema-form-fields {
+  padding: 0;
+}
+
+.transfer-flow-hint {
+  margin: 0;
+  font-size: 14px;
+  color: var(--foreground);
+}
+
+.transfer-flow-notice {
+  padding: 12px 16px;
+  border-radius: 14px;
+  font-size: 14px;
+}
+
+.transfer-flow-notice.success {
+  background: var(--success-soft);
+  color: var(--success);
+}
+
+.transfer-flow-notice.danger {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.transfer-flow-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.transfer-flow-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.transfer-flow-card h2 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.transfer-flow-card p {
+  margin: 0;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.transfer-flow-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 16px;
+  margin: 0;
+  padding: 16px;
+  border-radius: 16px;
+  background: var(--surface-secondary);
+}
+
+.transfer-flow-fields div {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.transfer-flow-fields dt {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.transfer-flow-fields dd {
+  margin: 0;
+  font-size: 14px;
+  color: var(--foreground);
+}
+
+@media (max-width: 720px) {
+  .transfer-flow-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

@@ -1,0 +1,4 @@
+DO $migration$ BEGIN
+ALTER TABLE public.outbox_events DROP CONSTRAINT outbox_events_topic_check;
+ALTER TABLE public.outbox_events ADD CONSTRAINT outbox_events_topic_check CHECK(topic IN ('school.student.created','school.student.status_changed','subscription.changed','scope.changed','onboarding.provision.requested','onboarding.completed','import.confirm.requested','export.create.requested'));
+END $migration$;

@@ -1,4 +1,5 @@
 import { POSTGRES_IMAGE } from "../helpers/postgres-image.js";
+import { seedSchoolService } from "../helpers/school-service.js";
 import "reflect-metadata";
 import { generateKeyPairSync } from "node:crypto";
 import type { INestApplication } from "@nestjs/common";
@@ -8,7 +9,6 @@ import { Test } from "@nestjs/testing";
 import type { ServerConfig } from "@smart-sport/config/env";
 import {
   apiResponseSchema,
-  availableAppsSchema,
   availableModulesSchema,
   currentMenusSchema,
   moduleMenusSchema,
@@ -50,6 +50,7 @@ let base: string;
 let companyToken: string;
 let emptyToken: string;
 let teacherToken: string;
+let teacherMobileToken: string;
 let accountToken: string;
 const companyIdentity = v7();
 const pair = generateKeyPairSync("ed25519");
@@ -65,6 +66,7 @@ async function seed(
   type: "company" | "teacher",
   role: string | null,
   identityId = v7(),
+  client: "admin" | "mobile" = "admin",
 ) {
   const userId = v7(),
     orgId = v7(),
@@ -82,13 +84,20 @@ async function seed(
       type === "teacher" ? "990000" : null,
     ],
   );
+  if (type === "teacher") await seedSchoolService(pool, orgId);
   await pool.query(
     "INSERT INTO public.identities (id,user_id,org_id,type) VALUES ($1,$2,$3,$4)",
     [identityId, userId, orgId, type],
   );
   await pool.query(
-    "INSERT INTO public.user_sessions (id,user_id,identity_id,refresh_token_hash,client,expires_at) VALUES ($1,$2,$3,$4,'admin',now()+interval '1 day')",
-    [sessionId, userId, identityId, sessionId.replaceAll("-", "").repeat(2)],
+    "INSERT INTO public.user_sessions (id,user_id,identity_id,refresh_token_hash,client,expires_at) VALUES ($1,$2,$3,$4,$5,now()+interval '1 day')",
+    [
+      sessionId,
+      userId,
+      identityId,
+      sessionId.replaceAll("-", "").repeat(2),
+      client,
+    ],
   );
   if (role)
     await pool.query(
@@ -102,6 +111,7 @@ async function seed(
       sessionId,
       identityId,
       tokenVersion: 0,
+      client,
     }),
     account: await signer.signAccount({ userId, sessionId, tokenVersion: 0 }),
   };
@@ -139,6 +149,9 @@ beforeAll(async () => {
   accountToken = company.account;
   emptyToken = (await seed("company", null)).token;
   teacherToken = (await seed("teacher", "teacher-pe")).token;
+  teacherMobileToken = (
+    await seed("teacher", "teacher-pe", undefined, "mobile")
+  ).token;
 }, 120000);
 afterAll(async () => {
   await app?.close();
@@ -151,10 +164,12 @@ const request = (path: string, token = companyToken) =>
     headers: token ? { Authorization: `Bearer ${token}` } : {},
   });
 async function apps(token = companyToken) {
-  const result = await request("apps/available", token);
+  // 旧可用应用 HTTP 接口已下线（R-08）：兼容判断改走模块可用列表验证状态。
+  const result = await request("modules/available", token);
   expect(result.status).toBe(200);
-  return successResponseSchema(availableAppsSchema).parse(await result.json())
-    .data;
+  return successResponseSchema(availableModulesSchema).parse(
+    await result.json(),
+  ).data;
 }
 async function menus(code: string, token = companyToken) {
   const result = await request(`menus/current?app=${code}`, token);
@@ -189,16 +204,14 @@ describe("当前身份的可用应用与菜单", () => {
 
   it("账号级令牌和未登录均不能读取导航", async () => {
     for (const token of [accountToken, ""])
-      for (const path of ["apps/available", "menus/current?app=system"]) {
+      for (const path of ["modules/available", "menus/current?app=system"]) {
         expect((await request(path, token)).status).toBe(401);
       }
   });
   it("研发仅看到已授权应用，不返回组织权限菜单", async () => {
     expect((await apps()).map(({ code }) => code)).toEqual([
-      "system",
-      "platform",
-      "ops",
-      "school",
+      "base",
+      "platform-admin",
     ]);
     expect((await menus("platform")).map(({ key }) => key)).toEqual([
       "org",
@@ -211,15 +224,15 @@ describe("当前身份的可用应用与菜单", () => {
   it("无角色身份返回空应用和空菜单，不沿用前一个身份权限", async () => {
     expect(await apps(emptyToken)).toEqual([]);
     expect(await menus("system", emptyToken)).toEqual([]);
-    expect((await apps()).length).toBe(4);
+    expect((await apps()).length).toBe(2);
   });
   it("教师只能看到学校应用和获授模块", async () => {
     expect((await apps(teacherToken)).map(({ code }) => code)).toEqual([
-      "school",
+      "base",
     ]);
     expect(
       (await menus("school", teacherToken)).map(({ key }) => key).sort(),
-    ).toEqual(["class", "student", "teaching-class"]);
+    ).toEqual(["class", "scores", "sports", "student", "teaching-class"]);
     expect(await menus("system", teacherToken)).toEqual([]);
   });
   it("身份类型限制不因错误配置的跨应用授权而放宽", async () => {
@@ -228,7 +241,7 @@ describe("当前身份的可用应用与菜单", () => {
     );
     try {
       expect((await apps(teacherToken)).map(({ code }) => code)).toEqual([
-        "school",
+        "base",
       ]);
       expect(await menus("system", teacherToken)).toEqual([]);
     } finally {
@@ -263,8 +276,7 @@ describe("当前身份的可用应用与菜单", () => {
       await pool.query("DELETE FROM public.menu_overrides");
     }
   });
-  it("下线应用、功能和菜单不返回，隐藏父节点也隐藏其后代", async () => {
-    await pool.query("UPDATE public.apps SET status=0 WHERE code='system'");
+  it("下线功能和菜单不返回，隐藏父节点也隐藏其后代", async () => {
     await pool.query(
       "UPDATE public.features SET status=0 WHERE app_code='platform' AND code='org'",
     );
@@ -275,8 +287,6 @@ describe("当前身份的可用应用与菜单", () => {
       "UPDATE public.menus SET parent_key='org' WHERE app_code='platform' AND key='subscription'",
     );
     try {
-      expect((await apps()).some(({ code }) => code === "system")).toBe(false);
-      expect(await menus("system")).toEqual([]);
       expect((await menus("platform")).map(({ key }) => key)).toEqual([
         "onboarding",
       ]);
@@ -285,7 +295,7 @@ describe("当前身份的可用应用与菜单", () => {
     }
   });
   it("已缓存身份的角色变更后，下一次请求不再返回旧应用与菜单", async () => {
-    expect((await apps()).length).toBe(4);
+    expect((await apps()).length).toBe(2);
     await pool.query("DELETE FROM public.identity_roles WHERE identity_id=$1", [
       companyIdentity,
     ]);
@@ -378,7 +388,7 @@ describe("新版模块导航", () => {
       ).data;
       expect(
         remaining.flatMap(({ children }) => children).map(({ key }) => key),
-      ).toEqual(["students"]);
+      ).toEqual(["students", "sports", "scores"]);
     } finally {
       await pool.query("DELETE FROM public.menu_overrides");
       await syncCatalog(pool);
@@ -411,7 +421,7 @@ describe("新版模块导航", () => {
         .some(({ key }) => key === "members"),
     ).toBe(false);
   });
-  it("教师仅见基础信息的班级与学生，无角色返回空列表", async () => {
+  it("教师仅见基础信息的班级、学生与运动任务，无角色返回空列表", async () => {
     const response = await request("modules/available", teacherToken);
     const items = successResponseSchema(availableModulesSchema).parse(
       await response.json(),
@@ -423,7 +433,7 @@ describe("新版模块导航", () => {
     ).data;
     expect(
       groups.flatMap(({ children }) => children).map(({ name }) => name),
-    ).toEqual(["班级管理", "学生管理"]);
+    ).toEqual(["班级管理", "学生管理", "运动任务", "成绩管理"]);
     const denied = await request(
       "menus/current?module=platform-admin",
       teacherToken,
@@ -448,6 +458,43 @@ describe("新版模块导航", () => {
     }
     for (const query of ["module=unknown", "module=base&app=school"]) {
       expect((await request(`menus/current?${query}`)).status).toBe(400);
+    }
+  });
+  it("移动端菜单只返回 mobile 条目，停用功能后对应标签不显示", async () => {
+    const menusOf = async (token: string) => {
+      const response = await request("menus/current?app=school", token);
+      expect(response.status).toBe(200);
+      return successResponseSchema(currentMenusSchema).parse(
+        await response.json(),
+      ).data;
+    };
+    const all = await menusOf(teacherMobileToken);
+    expect(all.every((item) => item.path.startsWith("/h5/"))).toBe(true);
+    const mobileKeys = all.map((item) => item.key);
+    // 基础标签随登录态可见；teacher-pe 角色没有 teacher 功能 view，故无班级标签。
+    expect(mobileKeys).toContain("m-home");
+    expect(mobileKeys).toContain("m-profile");
+    expect(mobileKeys).toContain("m-messages");
+    expect(mobileKeys).not.toContain("m-teacher-classes");
+    expect(mobileKeys).toContain("m-sports");
+    expect(mobileKeys).toContain("m-scores");
+    expect(mobileKeys).not.toContain("teacher");
+    await pool.query(
+      "UPDATE public.features SET status=0 WHERE app_code='school' AND code='sport-task'",
+    );
+    try {
+      const after = await menusOf(teacherMobileToken);
+      expect(after.map((item) => item.key)).not.toContain("m-sports");
+      expect(after.map((item) => item.key)).toContain("m-scores");
+      expect(after.map((item) => item.key)).toContain("m-home");
+      await pool.query(
+        "UPDATE public.features SET status=0 WHERE app_code='school' AND code='score'",
+      );
+      const withoutScores = await menusOf(teacherMobileToken);
+      expect(withoutScores.map((item) => item.key)).not.toContain("m-scores");
+      expect(withoutScores.map((item) => item.key)).toContain("m-home");
+    } finally {
+      await syncCatalog(pool);
     }
   });
 });

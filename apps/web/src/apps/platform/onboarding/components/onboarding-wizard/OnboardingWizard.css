@@ -1,0 +1,65 @@
+.onboarding-wizard {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  color: var(--foreground);
+}
+.onboarding-wizard-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.onboarding-wizard-header h1 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+}
+.onboarding-wizard-header p {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+.onboarding-wizard-header > .button {
+  min-height: 36px;
+  height: 36px;
+  border-radius: 999px;
+  font-size: 14px;
+}
+.onboarding-wizard-body {
+  position: relative;
+  width: 100%;
+  max-width: 760px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.onboarding-wizard-body .schema-form-fields {
+  gap: 16px;
+}
+.onboarding-wizard-body .schema-form-default :is(.input, .select__trigger) {
+  min-height: 36px;
+  height: 36px;
+  border-radius: 10px;
+}
+.onboarding-wizard-body .schema-form-actions {
+  justify-content: flex-start;
+  border-top: 1px solid var(--separator);
+  padding-top: 16px;
+}
+.onboarding-wizard-previous {
+  align-self: flex-start;
+  height: 36px;
+  min-height: 36px;
+  border-radius: 999px;
+  order: 2;
+}
+.onboarding-wizard-readonly {
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--surface-secondary);
+  color: var(--muted);
+  font-size: 13px;
+  margin: 0;
+}

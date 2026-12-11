@@ -97,12 +97,12 @@ async function actor(actions: string[]) {
   ]);
   return { ...person, roleId };
 }
-it("迁移与内置同步幂等，完整预置七类字典、56民族及18年级", async () => {
+it("迁移与内置同步幂等，完整预置八类字典、56民族及18年级", async () => {
   expect(await migratePublic(f.pool)).toEqual([]);
   const types = await f.request("/dict-types");
   expect(
     successResponseSchema(dictTypesSchema).parse(await types.json()).data,
-  ).toHaveLength(7);
+  ).toHaveLength(8);
   expect((await list("ethnicity", "?pageSize=100")).total).toBe(56);
   expect((await list("grade")).total).toBe(18);
   for (const d of dictDefinitions) {
@@ -669,4 +669,128 @@ it("数据库保护技术值、来源、使用标记和内置启用，软删唯�
       "DELETE FROM public.dict_items WHERE type_code='stage' AND value='1'",
     ),
   ).rejects.toMatchObject({ code: "23514" });
+});
+it("回收站列表只见保留期内已删项，恢复后回在用列表并写审计，撞名与重复恢复被拒", async () => {
+  const row = await create(`回收-${v7()}`);
+  const viewOnly = await actor(["view"]);
+  const deleter = await actor(["view", "delete"]);
+  expect(
+    (
+      await f.request(`/dict-items/${row.id}`, "DELETE", {
+        version: row.version,
+      })
+    ).status,
+  ).toBe(200);
+  const deletedRow = (
+    await f.pool.query(
+      "SELECT version,deleted_at FROM public.dict_items WHERE id=$1",
+      [row.id],
+    )
+  ).rows[0] as { version: number; deleted_at: Date };
+  const bin = await list(
+    "document_type",
+    `?keyword=${encodeURIComponent(row.label)}&deleted=true`,
+  );
+  expect(bin.total).toBe(1);
+  expect(bin.items[0]).toMatchObject({
+    id: row.id,
+    allowedActions: ["restore"],
+    deletedAt: expect.any(String),
+    version: deletedRow.version,
+  });
+  const active = await list(
+    "document_type",
+    `?keyword=${encodeURIComponent(row.label)}`,
+  );
+  expect(active.total).toBe(0);
+  const viewBin = await list(
+    "document_type",
+    `?keyword=${encodeURIComponent(row.label)}&deleted=true`,
+    viewOnly.token,
+  );
+  expect(viewBin.items[0]?.allowedActions).toEqual([]);
+  expect(
+    (
+      await f.request(
+        `/dict-items/${row.id}/restore`,
+        "POST",
+        { version: deletedRow.version },
+        viewOnly.token,
+      )
+    ).status,
+  ).toBe(403);
+  expect(
+    (
+      await f.request(`/dict-items/${row.id}/restore`, "POST", {
+        version: deletedRow.version + 99,
+      })
+    ).status,
+  ).toBe(409);
+  const restoredResponse = await f.request(
+    `/dict-items/${row.id}/restore`,
+    "POST",
+    { version: deletedRow.version },
+    deleter.token,
+  );
+  expect(restoredResponse.status).toBe(200);
+  const restored = successResponseSchema(dictItemSchema).parse(
+    await restoredResponse.json(),
+  ).data;
+  expect(restored).toMatchObject({
+    id: row.id,
+    deletedAt: null,
+    version: deletedRow.version + 1,
+  });
+  expect((await fresh(row.id)).deletedAt ?? null).toBeNull();
+  expect(
+    (
+      await list(
+        "document_type",
+        `?keyword=${encodeURIComponent(row.label)}&deleted=true`,
+      )
+    ).total,
+  ).toBe(0);
+  expect(
+    (
+      await f.request(`/dict-items/${row.id}/restore`, "POST", {
+        version: restored.version,
+      })
+    ).status,
+  ).toBe(404);
+  expect(
+    (
+      await f.pool.query(
+        "SELECT action FROM public.audit_logs WHERE target_id=$1 ORDER BY created_at",
+        [row.id],
+      )
+    ).rows.map((r) => r.action),
+  ).toContain("dict.item.restore");
+  const conflictRow = await create(`撞名-${v7()}`);
+  expect(
+    (
+      await f.request(`/dict-items/${conflictRow.id}`, "DELETE", {
+        version: conflictRow.version,
+      })
+    ).status,
+  ).toBe(200);
+  const conflictDeleted = (
+    await f.pool.query("SELECT version FROM public.dict_items WHERE id=$1", [
+      conflictRow.id,
+    ])
+  ).rows[0] as { version: number };
+  const recreated = await create(conflictRow.label);
+  const clash = await f.request(
+    `/dict-items/${conflictRow.id}/restore`,
+    "POST",
+    {
+      version: conflictDeleted.version,
+    },
+  );
+  expect(clash.status).toBe(409);
+  expect(await clash.json()).toMatchObject({ code: 30013 });
+  expect((await fresh(recreated.id)).label).toBe(conflictRow.label);
+  expect(
+    (await f.request(`/dict-items/${v7()}/restore`, "POST", { version: 0 }))
+      .status,
+  ).toBe(404);
 });

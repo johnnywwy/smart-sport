@@ -1,0 +1,40 @@
+.child-sports-today-state {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--muted, #667085);
+  font-size: 14px;
+}
+
+.child-sports-today-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.child-sports-today-head h2 {
+  margin: 0;
+  font-size: 16px;
+}
+
+.child-sports-today-week {
+  color: var(--muted, #667085);
+  font-size: 13px;
+  flex: 0 0 auto;
+}
+
+.child-sports-today-empty {
+  margin: 0;
+  color: var(--muted, #667085);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.child-sports-today-hint {
+  margin: 10px 0 0;
+  color: var(--muted, #667085);
+  font-size: 13px;
+}

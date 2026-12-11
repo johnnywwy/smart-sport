@@ -286,3 +286,7 @@ apps/web/src/
 SchemaForm 拆为 FormContent、FormField、FormActions、FormFeedback 和 useSchemaForm，FormDialog 单独管理弹窗。契约解析、版本和幂等周期均有测试，不引入第二套业务校验。认证外观继续复用原登录样式；表单字段的校验提示保留占位和动画。
 
 所属地区复用 RegionPicker（HeroUI Popover + Pro FileTree），省、市、区县按现有接口逐级查询，useRegionTree 管理按身份隔离的 Query 数据；custom 字段扩展支持此类树选择控件。表单和地区树各自管理 CSS。后续 T-164 角色模板页可使用复杂控件扩展；本次不提前开放业务页面。
+
+## T-113 批量导入向导实现记录
+
+`import-wizard` 目录已落地：`ImportWizard.tsx` 编排上传、核对、结果三步与重置；`import-requests.ts` 负责暂存上传、预览、确认、撤销与能力查询；`import-state.ts` 声明每种 feature 的模板列、规则与阻断判定；`use-import-capability.ts` 提供列表页真实导入能力。步骤拆为 `import-template-step`、`import-upload-step`（HeroUI Pro `DropZone`）、`import-preview-step`（HeroUI `Table`）、`import-result-step`（`AlertDialog` 撤销确认），各自维护 `tsx` 与 CSS。DataTable 的 `import` 动作只在能力为真时加入 `permissions`，样式由组件与页面各自维护，不写入全局 `styles.css`。

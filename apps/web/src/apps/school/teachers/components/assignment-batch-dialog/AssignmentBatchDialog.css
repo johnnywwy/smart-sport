@@ -1,0 +1,43 @@
+.assignment-batch-dialog {
+  max-width: 640px;
+}
+.assignment-batch-body {
+  display: grid;
+  gap: 12px;
+  max-height: 60vh;
+  overflow-y: auto;
+}
+.assignment-batch-hint {
+  margin: 0;
+  color: var(--color-text-secondary, #525866);
+  font-size: 13px;
+}
+.assignment-batch-list {
+  display: grid;
+  gap: 8px;
+}
+.assignment-batch-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 12px;
+  border: 1px solid var(--color-border, #e5e7eb);
+  border-radius: 10px;
+}
+.assignment-batch-state {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+}
+.assignment-batch-error {
+  margin: 0;
+  color: var(--color-danger, #dc2626);
+  font-size: 13px;
+}
+.assignment-batch-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}

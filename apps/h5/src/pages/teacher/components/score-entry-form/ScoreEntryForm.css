@@ -1,0 +1,60 @@
+.score-entry-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.score-entry-form-state {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--muted, #667085);
+  font-size: 14px;
+}
+
+.score-entry-form-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.score-entry-form-student {
+  margin: 0;
+  color: var(--foreground, #101828);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.score-entry-form-segments {
+  display: flex;
+  gap: 8px;
+}
+
+.score-entry-form-segment {
+  flex: 1 1 0;
+  min-height: 44px;
+}
+
+.score-entry-form-error {
+  margin: 0;
+  color: var(--danger, #d92d20);
+  font-size: 14px;
+}
+
+.score-entry-form-done {
+  margin: 0;
+  color: var(--success, #067647);
+  font-size: 14px;
+}
+
+.score-entry-form-hint {
+  margin: 0;
+  color: var(--muted, #667085);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.score-entry-form-submit {
+  min-height: 48px;
+}

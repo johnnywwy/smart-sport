@@ -4,7 +4,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 const { request } = vi.hoisted(() => ({ request: vi.fn() }));
 vi.mock("../../../../shared/api/client", () => ({ apiClient: { request } }));
 
-import { ApiError } from "../../../../shared/errors/api-error";
+import { ApiError } from "../../../../shared/api/api-error";
 import { customDictItem, dictTypesExample } from "../__tests__/fixtures";
 import { dictItemValues, initialDictQuery } from "../dict-state";
 import {
@@ -13,6 +13,7 @@ import {
   dictItemOptions,
   dictItemsOptions,
   dictTypesOptions,
+  restoreDictItem,
   saveDictItem,
 } from "./dict-requests";
 
@@ -49,6 +50,7 @@ it("目录与列表请求按身份、字典和分页筛选隔离，携带取消�
     }),
   );
   expect(request.mock.lastCall?.[0]).toContain("enabled=false");
+  expect(request.mock.lastCall?.[0]).toContain("deleted=false");
   client.clear();
 });
 it("新增、修改、删除传版本、布尔值、幂等键及取消信号，冲突不吞掉", async () => {
@@ -70,6 +72,13 @@ it("新增、修改、删除传版本、布尔值、幂等键及取消信号，�
     body: { ...values, version: 4 },
     ...context,
   });
+  request.mockResolvedValue(customDictItem);
+  await restoreDictItem(customDictItem.id, 6, context);
+  expect(request.mock.lastCall).toMatchObject([
+    `/api/v1/dict-items/${customDictItem.id}/restore`,
+    expect.anything(),
+    { method: "POST", body: { version: 6 } },
+  ]);
   request.mockResolvedValue(null);
   await deleteDictItem(customDictItem.id, 5, context);
   expect(request.mock.lastCall?.[2]).toMatchObject({

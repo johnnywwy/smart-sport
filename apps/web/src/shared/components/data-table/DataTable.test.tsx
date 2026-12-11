@@ -65,6 +65,27 @@ describe("通用列表渲染", () => {
     expect(markup).toContain("选择本页可删除记录");
     expect(markup).not.toContain(">导出<");
   });
+  it("接口不支持关键字查询时关闭搜索框并保留状态筛选", () => {
+    const markup = renderToStaticMarkup(
+      <DataTable
+        {...props}
+        config={{
+          ...props.config,
+          searchable: false,
+          filters: [
+            {
+              id: "status",
+              label: "开通进度",
+              options: [{ id: "draft", label: "草稿" }],
+            },
+          ],
+        }}
+      />,
+    );
+    expect(markup).not.toContain('type="search"');
+    expect(markup).toContain("开通进度");
+    expect(markup).toContain("查询");
+  });
   it("行操作只显示该行 allowedActions 授予的动作", () => {
     const markup = renderToStaticMarkup(
       <TableRowActions
@@ -177,8 +198,29 @@ it("侧栏布局保留统一标题筛选及分页，只读详情不会增加行�
     />,
   );
   expect(markup).toContain("data-table-workspace");
+  expect(markup).toContain("data-table-main");
+  const mainIndex = markup.indexOf("data-table-main");
+  const gridIndex = markup.indexOf("data-table-grid");
+  const paginationIndex = markup.indexOf("data-table-pagination");
+  const summaryIndex = markup.indexOf("共 1 条");
+  expect(mainIndex).toBeGreaterThan(-1);
+  expect(gridIndex).toBeGreaterThan(mainIndex);
+  expect(paginationIndex).toBeGreaterThan(gridIndex);
+  expect(summaryIndex).toBeGreaterThan(gridIndex);
   expect(markup).toContain("分类内容");
   expect(markup).toContain("查看详情");
   expect(markup).not.toContain("批量删除");
   expect(markup).not.toContain("确认删除");
+});
+
+it("只读详情入口不要求行级写权限", () => {
+  const markup = renderToStaticMarkup(
+    <TableRowActions
+      item={{ id: "readonly-row", allowedActions: [] }}
+      actions={[]}
+      details={{ label: "查看详情", onPress: () => {} }}
+      disabled={false}
+    />,
+  );
+  expect(markup).toContain("查看详情");
 });

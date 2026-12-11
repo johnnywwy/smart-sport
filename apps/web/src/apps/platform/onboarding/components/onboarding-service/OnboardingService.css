@@ -1,0 +1,67 @@
+.onboarding-service-mode {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  order: -2;
+}
+.onboarding-service-mode .radio {
+  background: var(--surface-secondary);
+  border-radius: 12px;
+}
+.onboarding-service-mode [data-slot="radio-content"] {
+  width: 100%;
+  padding: 12px;
+  align-items: flex-start;
+  gap: 8px;
+}
+.onboarding-service-mode [data-slot="radio-control"] {
+  margin-top: 2px;
+}
+.onboarding-service-mode .label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.onboarding-service-title {
+  font-size: 14px;
+  font-weight: 600;
+}
+.onboarding-service-description {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--muted);
+}
+.onboarding-service-mode .radio[data-selected="true"] {
+  background: color-mix(in oklab, var(--accent) 5%, var(--surface));
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+.onboarding-service-heading {
+  order: -3;
+  margin: 0;
+  font-size: 14px;
+  font-weight: 500;
+}
+.onboarding-service-apps {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 16px;
+  background: var(--surface-secondary);
+  border-radius: 12px;
+}
+.onboarding-service-apps h3 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 500;
+}
+.onboarding-service-apps p {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+@media (max-width: 540px) {
+  .onboarding-service-mode {
+    grid-template-columns: 1fr;
+  }
+}

@@ -1,6 +1,6 @@
 # 本地开发
 
-从 `docs/TASKS.md` 的 S-01 开始。当前交付工程与 Web UI 接入基础，不代表 S-01 或 M1 已验收；后端依赖、最小 ESM 入口及共享配置校验已建立；本地基础设施见 `docs/LOCAL_INFRA.md`，业务数据库访问、认证、业务队列消费者、权限与业务接口尚未实现。界面预览中的统计为示例数据。
+从 `docs/TASKS.md` 的 S-01 开始；逐任务进度以 `docs/PROGRESS.md` 为准，本文件只保留工程约定与已验证的本地运行方法。本地基础设施见 `docs/LOCAL_INFRA.md`。新人起本地环境直接跑 `pnpm dev:all`（见 README“本地运行”）；后端入口默认 `127.0.0.1:3000`，前端代理到后端显示真实健康状态，不再是早期的静态预览。
 
 ## 安装与运行
 
@@ -13,9 +13,9 @@ pnpm setup:hero
 pnpm dev
 ```
 
-HeroUI React Pro 按用户指定的 [CollectUI Web 文档](https://docs.collectui.pro/zh/web/quick-start) 和 [hpsetup 用法](https://docs.collectui.pro/zh/hpsetup/usage) 安装。使用 `hpsetup@4.7.4 react --auto`，仅安装 Web 产品。该安装器会下载并恢复 Pro 的组件代码；仅安装 npm 包不足以完成 Pro 接入。未使用 MCP / Skills 服务，因此不需要 personal token。
+HeroUI React Pro 按用户指定的 [SupplyUI 安装说明](https://heroui.supplyui.cc/b/ucrrjsf5) 安装。使用 `heroui-setup@1.0.4 react --auto`，仅安装 Web 产品（密钥为 `suweb_...`）。该安装器会下载并恢复 Pro 的组件代码；仅安装 npm 包不足以完成 Pro 接入。未使用 MCP / Skills 服务，因此不需要额外令牌。
 
-`hpsetup` 会读取 `HEROUI_KEY`，使用用户目录下的缓存，并可能自动更新 Pro 版本与 peer 依赖。重新运行后必须审查 package.json 和锁文件变更；本仓库锁定本次验收的精确版本。不要把更新命令放进普通 postinstall。
+`heroui-setup` 会读取 `HEROUI_KEY`，使用用户目录下的缓存，并可能自动更新 Pro 版本与 peer 依赖。重新运行后必须审查 package.json 和锁文件变更；本仓库锁定本次验收的精确版本（`heroui-setup@1.0.4`）。不要把更新命令放进普通 postinstall。
 
 ```sh
 pnpm lint
@@ -111,3 +111,49 @@ Redis 的 `session:{sessionId}` 保存不含 refresh 哈希的会话摘要，TTL
 工作区接入 HeroUI Pro 侧栏、分组菜单、底部模块切换、组织身份下拉、用户退出、面包屑与页签；工作台不可关闭，其他页签支持关闭与关闭其他。页签和最近访问按身份与模块隔离，身份变化后清空。各组件和页面独立管理 CSS。
 
 当前仍不算 T-155 / T-156 全部完成：真实 KPI、待办、学年学期和当前学校选择依赖后续业务接口；个人资料与登录设备待对应任务。菜单业务页面尚未实现时显示明确状态，不填充虚假列表。刷新后身份恢复仍待补齐，当前令牌与身份仅保存在内存。
+
+## 学校库开发开通（T-062）
+
+先完成平台迁移并启动worker，再执行单校开通或存量补开通：
+
+```sh
+pnpm db:migrate
+pnpm exec turbo run build --filter=@smart-sport/worker
+pnpm --filter @smart-sport/worker start
+# 在另一个终端执行：
+pnpm tenant:provision <学校UUID>
+pnpm tenant:provision <学校UUID> --datasource ds_hz
+pnpm tenant:backfill
+```
+
+命令只接受development/test环境，通过队列等待实际开通结果，生产禁用。
+学校登记已有数据源时沿用原登记；补开通不会恢复暂停、归档或销毁的学校。
+学校目录0001已包含学院、专业、行政班、教学班、教学班成员、学生、学籍、教师档案和任课九表。
+新学校开通后schema_version为1；已开通学校通过`pnpm db:migrate`逐校增量迁移。
+此处仅完成学校库地基；学校开通向导和学校业务页面仍按后续切片实施。
+
+HeroUI Pro组件由安装器生成在依赖目录中，普通pnpm重装不能恢复这些文件。
+重建依赖目录前必须检查并保护现有本地组件和同版本安装缓存；恢复后运行
+Web类型、单元及构建检查，不应清理`~/.heroui/cache`。远端安装与CI仍需有效密钥。
+
+## 可靠事件投递（T-117）
+
+`pnpm db:migrate` 依次执行默认库平台迁移、所有配置数据源的outbox迁移、学校迁移。
+新增数据源必须先运行该命令；独立学校库只创建投递基础设施，不复制平台业务表。
+投递迁移位于 `apps/server/migrations/outbox`，有独立 `_outbox_migrations` 历史，禁止修改已执行文件。
+
+启动现有worker即启用每秒轮询；每来源每批最多10条，故障来源不阻断其他来源。
+业务服务经 `OutboxService.append(tx, event, actorId)` 显式传入本地业务事务。
+事件只含记录ID和版本，school主题需schoolId；不可直接把前端输入或敏感快照作为载荷。
+
+具体主题处理器通过 `OutboxConsumerWorker` 注册，使用目标数据源事务执行业务写入。
+同一主题当前按一个逻辑处理器配置，多个实例用于负载均衡；不把同队列的不同处理器当广播。
+目标库的消费记录与业务修改同事务，重复投递不重复生效；外部系统须另行使用事件ID幂等。
+学生、服务和范围业务尚未注册处理器，不能据此声称四种主题已完成业务联调。
+
+投递超过10次失败会保留failed事件并输出 `outbox_delivery_exhausted` 安全告警。
+消费最多11次，失败任务保留并输出 `outbox_consumption_exhausted`；数据源不可用按来源每分钟最多告警一次。
+内部 `OutboxService.failures` 只返回事件引用、主题、学校、尝试次数和更新时间，不暴露payload。
+运维页面及人工恢复在T-192实现；当前不提供公开重试接口，也不自动删除失败记录。
+Redis应开启持久化；published只表示已入队，不能表示业务完成或抵御Redis整体数据丢失。
+已投递事件保留7天的物理清理由T-134接入，消费去重记录不随事件清理删除。

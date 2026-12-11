@@ -1,0 +1,65 @@
+.my-children-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+
+.my-children-head h2 {
+  margin: 0;
+  font-size: 16px;
+}
+
+.my-children-empty {
+  margin: 0;
+  color: var(--muted, #667085);
+  font-size: 14px;
+}
+
+.my-children-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.my-children-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--border, #e4e7ec);
+  background: var(--surface, #fff);
+}
+
+.my-children-main {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.my-children-name {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.my-children-meta {
+  color: var(--muted, #667085);
+  font-size: 13px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.my-children-confirm {
+  display: flex;
+  gap: 6px;
+  flex: 0 0 auto;
+}
+
+.my-children-unbind {
+  flex: 0 0 auto;
+  min-height: 44px;
+}

@@ -1,4 +1,14 @@
+import { syncCatalog } from "../../src/modules/platform/catalog/catalog-sync.js";
+import {
+  RolesRepository,
+  RolesService,
+} from "../../src/modules/platform/roles/index.js";
+import {
+  SubscriptionRepository,
+  SubscriptionStateService,
+} from "../../src/modules/platform/subscription/index.js";
 import { POSTGRES_IMAGE } from "../helpers/postgres-image.js";
+import { seedSchoolService } from "../helpers/school-service.js";
 import "reflect-metadata";
 import {
   createCipheriv,
@@ -24,6 +34,7 @@ import { drizzle } from "drizzle-orm/node-postgres";
 import { jwtVerify } from "jose";
 import { ClsModule, ClsService } from "nestjs-cls";
 import pg from "pg";
+import { GenericContainer, type StartedTestContainer } from "testcontainers";
 import { v7 } from "uuid";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
@@ -31,16 +42,23 @@ import {
   ApiResponseInterceptor,
 } from "../../src/api-response.js";
 import { migratePublic } from "../../src/database/migrate.js";
-import { DRIZZLE } from "../../src/database/registry.js";
+import { migrateOutbox } from "../../src/database/migrate-outbox.js";
+import { DataSourceRegistry, DRIZZLE } from "../../src/database/registry.js";
 import { AccessTokenSigner } from "../../src/infra/auth/access-token-signer.js";
 import { PasswordHasher } from "../../src/infra/crypto/password-hasher.js";
+import { NotificationsRepository } from "../../src/modules/foundation/notifications/notifications.repository.js";
+import { NotificationsService } from "../../src/modules/foundation/notifications/notifications.service.js";
+import { OutboxRepository } from "../../src/modules/foundation/outbox/outbox.repository.js";
+import { OutboxService } from "../../src/modules/foundation/outbox/outbox.service.js";
 import { AuthController } from "../../src/modules/platform/auth/auth.controller.js";
 import { AuthRepository } from "../../src/modules/platform/auth/auth.repository.js";
 import { AuthService } from "../../src/modules/platform/auth/auth.service.js";
+import { EmailCodeStore } from "../../src/modules/platform/auth/email-code.store.js";
 import {
   IdentitiesRepository,
   IdentitiesService,
 } from "../../src/modules/platform/identities/index.js";
+import { IdentityContextService } from "../../src/modules/platform/identity-context/index.js";
 import {
   ParamsRepository,
   ParamsService,
@@ -51,6 +69,7 @@ import { identities, organizations, users } from "../../src/schema/public.js";
 import { SERVER_CONFIG } from "../../src/server-config.js";
 
 let container: StartedPostgreSqlContainer | undefined;
+let redisContainer: StartedTestContainer | undefined;
 let pool: pg.Pool;
 let app: INestApplication;
 let base: string;
@@ -68,19 +87,43 @@ const config = {
     .toString("base64"),
   JWT_KEY_ID: "login-test",
   STUDENT_HMAC_KEY: Buffer.alloc(32, 1).toString("base64"),
+  REDIS_URL: "redis://127.0.0.1:6379",
 } as ServerConfig;
-const login = (account: string, password = "123456") =>
+const login = (
+  account: string,
+  password = "123456",
+  client: "admin" | "mobile" = "admin",
+) =>
   fetch(`${base}/api/v1/auth/login`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ account, password }),
+    body: JSON.stringify({ account, password, client }),
   });
 
+function sessionRequestWithClient(
+  path: string,
+  cookie: string,
+  client: "admin" | "mobile" = "admin",
+) {
+  return fetch(`${base}/api/v1/auth/${path}`, {
+    method: "POST",
+    headers: { Cookie: cookie, "Content-Type": "application/json" },
+    body: JSON.stringify({ client }),
+  });
+}
+
 beforeAll(async () => {
+  redisContainer = await new GenericContainer("redis:8.10.3-alpine3.23")
+    .withExposedPorts(6379)
+    .start();
+  (config as { REDIS_URL: string }).REDIS_URL =
+    `redis://${redisContainer.getHost()}:${redisContainer.getMappedPort(6379)}`;
   container = await new PostgreSqlContainer(POSTGRES_IMAGE).start();
   pool = new pg.Pool({ connectionString: container.getConnectionUri() });
   await migratePublic(pool);
+  await migrateOutbox(pool);
   await importRegions(pool, seedFile);
+  await syncCatalog(pool);
   await drizzle(pool)
     .insert(users)
     .values({
@@ -98,6 +141,7 @@ beforeAll(async () => {
     code: "ORG_LOGIN_TEST_SCHOOL",
     regionCode: "330106",
   });
+  await seedSchoolService(pool, schoolOrgId);
   await drizzle(pool)
     .insert(identities)
     .values(
@@ -115,10 +159,27 @@ beforeAll(async () => {
       ParamsService,
       AuthService,
       AuthRepository,
+      EmailCodeStore,
+      NotificationsService,
+      NotificationsRepository,
+      OutboxService,
+      OutboxRepository,
+      { provide: IdentityContextService, useValue: {} },
       IdentitiesService,
+      SubscriptionRepository,
+      SubscriptionStateService,
+      RolesRepository,
+      RolesService,
       IdentitiesRepository,
       PasswordHasher,
       AccessTokenSigner,
+      {
+        provide: DataSourceRegistry,
+        useValue: new DataSourceRegistry({
+          DATABASE_URL: container.getConnectionUri(),
+          EXTRA_DATASOURCES: {},
+        } as never),
+      },
       { provide: DRIZZLE, useValue: drizzle(pool) },
       { provide: SERVER_CONFIG, useValue: config },
       { provide: APP_FILTER, useClass: ApiExceptionFilter },
@@ -134,6 +195,7 @@ afterAll(async () => {
   await app?.close();
   await pool?.end();
   await container?.stop();
+  await redisContainer?.stop();
 }, 30000);
 
 describe("真实 HTTP 登录", () => {
@@ -274,7 +336,7 @@ describe("真实 HTTP 登录", () => {
     const service = app.get(AuthService);
     await expect(
       service.login(
-        { account: "demo", password: "123456" },
+        { account: "demo", password: "123456", client: "admin" },
         { ip: "127.0.0.1", userAgent: "test", traceId: "bad-uuid" },
       ),
     ).rejects.toThrow();
@@ -324,6 +386,72 @@ async function loginSession(password: string) {
 }
 
 describe("refresh 轮换与退出", () => {
+  it("移动端登录使用独立 Cookie 名，两端会话并存互不覆盖", async () => {
+    const adminResponse = await login("demo", "123456", "admin");
+    expect(adminResponse.status).toBe(200);
+    const adminCookie = cookieValue(adminResponse);
+    expect(adminCookie.startsWith("refresh_token=")).toBe(true);
+
+    const mobileResponse = await login("demo", "123456", "mobile");
+    expect(mobileResponse.status).toBe(200);
+    const mobileBody = successResponseSchema(loginResponseSchema).parse(
+      await mobileResponse.json(),
+    );
+    expect(mobileBody.data.accessToken).toBeTruthy();
+    const mobileCookie = cookieValue(mobileResponse);
+    expect(mobileCookie.startsWith("mobile_refresh_token=")).toBe(true);
+    const mobileToken =
+      /mobile_refresh_token=([^;]+)/.exec(mobileCookie)?.[1] ?? "";
+    const { payload } = await jwtVerify(
+      mobileBody.data.accessToken,
+      pair.publicKey,
+    );
+    const session = await pool.query(
+      "SELECT client FROM public.user_sessions WHERE id=$1",
+      [payload.sid],
+    );
+    expect(session.rows[0].client).toBe("mobile");
+    const hash = await pool.query(
+      "SELECT refresh_token_hash FROM public.user_sessions WHERE id=$1",
+      [payload.sid],
+    );
+    expect(hash.rows[0].refresh_token_hash).toBe(
+      createHash("sha256").update(mobileToken).digest("hex"),
+    );
+
+    // 两端各自刷新都成功，互不影响
+    expect(
+      (await sessionRequestWithClient("refresh", adminCookie, "admin")).status,
+    ).toBe(200);
+    expect(
+      (await sessionRequestWithClient("refresh", mobileCookie, "mobile"))
+        .status,
+    ).toBe(200);
+    // 移动端 Cookie 不能用于后台刷新（端不符在服务端会话校验被拒）
+    expect(
+      (await sessionRequestWithClient("refresh", mobileCookie, "admin")).status,
+    ).toBe(401);
+  });
+
+  it("移动端会话退出只吊销移动端会话，不影响后台会话", async () => {
+    const adminCookie = cookieValue(await login("demo", "123456", "admin"));
+    const mobileCookie = cookieValue(await login("demo", "123456", "mobile"));
+    const out = await sessionRequestWithClient(
+      "logout",
+      mobileCookie,
+      "mobile",
+    );
+    expect(out.status).toBe(200);
+    expect(cookieValue(out)).toBe("mobile_refresh_token=");
+    expect(
+      (await sessionRequestWithClient("refresh", mobileCookie, "mobile"))
+        .status,
+    ).toBe(401);
+    expect(
+      (await sessionRequestWithClient("refresh", adminCookie, "admin")).status,
+    ).toBe(200);
+  });
+
   it("刷新轮换 Cookie，保持会话 id 和账号阶段", async () => {
     const initial = await login("demo");
     const oldCookie = cookieValue(initial);
@@ -624,5 +752,69 @@ describe("修改密码与强制改密", () => {
       );
       expect(response.status).toBe(401);
     }
+  });
+});
+
+describe("邮箱验证码找回密码（T-025）", () => {
+  const post = (path: string, body: unknown) =>
+    fetch(`${base}/api/v1/auth/${path}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+
+  it("发码登记待发件且 60 秒内不可重发，验证码重置后旧密码与旧会话失效", async () => {
+    // 当前 demo 密码为 Sport2029（前序用例已改密链），先用该密码确认账号可用。
+    const email = "demo@example.test";
+    const first = await post("email-code", {
+      email,
+      purpose: "reset_password",
+    });
+    expect(first.status).toBe(200);
+    const queued = await pool.query(
+      "SELECT to_email, subject, body FROM public.email_messages WHERE to_email=$1 ORDER BY created_at DESC LIMIT 1",
+      [email],
+    );
+    expect(queued.rows[0]?.subject).toContain("找回密码");
+    const code = /(\d{6})/.exec(String(queued.rows[0]?.body ?? ""))?.[1];
+    expect(code).toMatch(/^\d{6}$/);
+
+    const again = await post("email-code", {
+      email,
+      purpose: "reset_password",
+    });
+    expect(again.status).toBe(429);
+    expect(apiResponseSchema.parse(await again.json()).code).toBe(10008);
+
+    const wrong = await post("reset-password", {
+      email,
+      code: "000000",
+      newPassword: "Reset2026",
+    });
+    expect(wrong.status).toBe(400);
+    expect(apiResponseSchema.parse(await wrong.json()).code).toBe(10007);
+
+    const reset = await post("reset-password", {
+      email,
+      code,
+      newPassword: "Reset2026",
+    });
+    expect(reset.status).toBe(200);
+    expect((await login("demo", "Sport2029")).status).toBe(401);
+    expect((await login("demo", "Reset2026")).status).toBe(200);
+    const audit = await pool.query(
+      "SELECT changes FROM public.audit_logs WHERE action='auth.password.reset' AND user_id=$1 ORDER BY created_at DESC LIMIT 1",
+      [userId],
+    );
+    expect(audit.rows).toHaveLength(1);
+    expect(audit.rows[0]?.changes).toMatchObject({ method: "email_code" });
+  });
+
+  it("未绑定邮箱的地址同样返回成功，不泄漏账号存在性", async () => {
+    const response = await post("email-code", {
+      email: "nobody@example.test",
+      purpose: "reset_password",
+    });
+    expect(response.status).toBe(200);
   });
 });

@@ -1,0 +1,54 @@
+.rollover-graduation {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.rollover-graduation-summary {
+  margin: 0;
+  font-size: 14px;
+  color: var(--foreground, #111);
+}
+
+.rollover-graduation-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--foreground, #111);
+}
+
+.rollover-graduation-options {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.rollover-choice-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--foreground, #111);
+}
+
+.rollover-choice-tag {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--surface-secondary, #f2f2f4);
+  color: var(--muted, #666);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.rollover-choice-description {
+  display: block;
+  font-size: 13px;
+  color: var(--muted, #666);
+}
+
+.rollover-graduation-note {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--muted, #666);
+}

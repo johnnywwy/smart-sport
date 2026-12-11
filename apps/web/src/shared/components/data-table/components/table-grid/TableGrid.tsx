@@ -131,7 +131,15 @@ export function TableGrid<T extends TableRecord>({
               reorder.enabled,
               config.reorder,
             ]}
-            renderEmptyState={() => <TableListState {...status} />}
+            renderEmptyState={() => (
+              <TableListState
+                {...status}
+                filtered={Boolean(
+                  query.keyword.trim() ||
+                    Object.values(query.filters).some(Boolean),
+                )}
+              />
+            )}
           >
             {(item) => (
               <Table.Row

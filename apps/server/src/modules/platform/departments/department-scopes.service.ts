@@ -3,7 +3,6 @@ import {
   departmentScopesSchema,
   extraScopeSchema,
   type ScopeOptionsQuery,
-  type ScopeType,
   type SetDepartmentScopes,
   setDepartmentScopesSchema,
 } from "@smart-sport/contracts";
@@ -30,8 +29,6 @@ type Organization = {
   regionCode: string | null;
   status: number;
 };
-const allowedTypes = (org: Organization): ScopeType[] =>
-  org.type === "company" || org.type === "bureau" ? ["school", "region"] : [];
 const selections = (rows: { type: string; value: string }[]) =>
   rows.flatMap((row) => {
     const result = extraScopeSchema.safeParse(row);
@@ -94,14 +91,14 @@ export class DepartmentScopesService {
       input = normalized.data;
       const before = await this.repository.read(tx, id);
       if (input.scopes.length) {
-        if (input.scopes.some((s) => !allowedTypes(org).includes(s.type)))
-          throw new ApiException(12004);
         const available = await this.choices.describe(
           tx,
           org.id,
           input.scopes,
           true,
         );
+        if (input.scopes.some((s) => !available.allowedTypes.includes(s.type)))
+          throw new ApiException(12004);
         if (available.scopes.some((item) => !item.available))
           throw new ApiException(90004);
       }
@@ -174,8 +171,11 @@ export class DepartmentScopesService {
       departmentId: row.id,
       version: row.version,
       scopes: details.scopes,
-      schoolCount: await this.scopes.countSelection(org.id, saved, tx),
-      allowedTypes: allowedTypes(org),
+      schoolCount:
+        org.type === "school"
+          ? Number(details.scopes.some((scope) => scope.available))
+          : await this.scopes.countSelection(org.id, saved, tx),
+      allowedTypes: details.allowedTypes,
       allowedActions: actor.permissions.has("org:department:update")
         ? ["update"]
         : [],

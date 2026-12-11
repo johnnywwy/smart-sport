@@ -45,7 +45,7 @@ export function useSchemaForm<T>(props: SchemaFormProps<T>) {
     );
     setDismissed((current) => new Set([...current, name]));
   };
-  const submit = async () => {
+  const submit = async (intent?: string) => {
     if (locked.current || props.disabled || conflict) return;
     setDismissed(new Set());
     setFeedback("");
@@ -58,7 +58,9 @@ export function useSchemaForm<T>(props: SchemaFormProps<T>) {
     setErrors({});
     setBusy(true);
     try {
-      await submission.run(parsed.data, props.onSubmit);
+      await submission.run(parsed.data, (data, context) =>
+        props.onSubmit(data, { ...context, ...(intent ? { intent } : {}) }),
+      );
     } catch (error) {
       if (!mounted.current || error instanceof SessionChangedError) return;
       const failure = formFailure(error);

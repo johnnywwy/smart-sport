@@ -10,6 +10,8 @@ const schoolMenus = new Set([
   "classes",
   "students",
   "teachers",
+  "sports",
+  "scores",
   "rollover",
   "transfers",
   "agent-grants",

@@ -1,0 +1,20 @@
+.deleted-departments-dialog {
+  max-width: 880px;
+}
+
+.deleted-departments-note {
+  margin: 0 0 12px;
+  color: var(--department-muted, #63636b);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.deleted-departments-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 40px 16px;
+  color: var(--department-muted, #63636b);
+  font-size: 14px;
+}

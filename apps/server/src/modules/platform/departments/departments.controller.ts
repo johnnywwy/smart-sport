@@ -2,6 +2,7 @@ import {
   Controller,
   Delete,
   Get,
+  HttpCode,
   Inject,
   Patch,
   Post,
@@ -13,10 +14,13 @@ import {
   createDepartmentSchema,
   type DeleteDepartment,
   deleteDepartmentSchema,
+  deletedDepartmentListSchema,
   departmentOrgQuerySchema,
   departmentParamsSchema,
   departmentSchema,
   departmentTreeSchema,
+  type RestoreDepartment,
+  restoreDepartmentSchema,
   successResponseSchema,
   type UpdateDepartment,
   updateDepartmentSchema,
@@ -103,6 +107,43 @@ export class DepartmentsController {
     @Req() request: DepartmentRequest,
   ) {
     return this.service.remove(
+      this.orgId(request),
+      params.id,
+      input.version,
+      this.actor(),
+      this.metadata(request),
+    );
+  }
+  @Get("deleted")
+  @RequirePermissions("org:department:view")
+  @ApiZodResponse(
+    200,
+    successResponseSchema(deletedDepartmentListSchema),
+    "回收站已删部门",
+  )
+  deletedList(
+    @ZodRequest("query", departmentOrgQuerySchema) _query: unknown,
+    @Req() request: DepartmentRequest,
+  ) {
+    return this.service.deletedList(this.orgId(request), this.actor());
+  }
+  @Post(":id/restore")
+  @HttpCode(200)
+  @RequirePermissions("org:department:delete")
+  @Idempotent("department.restore", (context) => {
+    const r = context
+      .switchToHttp()
+      .getRequest<DepartmentRequest & { params: { id: string } }>();
+    return `${r.auth?.identityId}:${r.departmentOrgId}:${r.params.id}`;
+  })
+  @ApiZodResponse(200, successResponseSchema(departmentSchema), "恢复部门")
+  restore(
+    @ZodRequest("query", departmentOrgQuerySchema) _query: unknown,
+    @ZodRequest("params", departmentParamsSchema) params: { id: string },
+    @ZodRequest("body", restoreDepartmentSchema) input: RestoreDepartment,
+    @Req() request: DepartmentRequest,
+  ) {
+    return this.service.restore(
       this.orgId(request),
       params.id,
       input.version,

@@ -1,6 +1,8 @@
 import { Inject, Injectable } from "@nestjs/common";
 import {
+  type CounterpartSchoolOptionsQuery,
   type CreateSchoolProfile,
+  counterpartSchoolOptionsSchema,
   createSchoolProfileSchema,
   schoolProfileSchema,
   type UpdateSchoolProfile,
@@ -38,6 +40,32 @@ export class SchoolProfilesService {
       await this.school(tx, schoolId);
     });
   }
+  /** 对口候选：需先能查看本校档案；检索范围是全部启用学校（排除本校）。 */
+  counterpartOptions(
+    schoolId: string,
+    query: CounterpartSchoolOptionsQuery,
+    actor: IdentityContext,
+  ) {
+    schoolId = schoolId.toLowerCase();
+    return this.repository.transaction(async (tx) => {
+      await this.repository.lockPolicy(tx, false);
+      actor = await this.policy.actor(actor, "school:profile:update");
+      await this.policy.require(actor, schoolId, "school:profile:update");
+      await this.school(tx, schoolId);
+      const result = await this.repository.counterpartOptions(tx, {
+        excludeSchoolId: schoolId,
+        page: query.page,
+        pageSize: query.pageSize,
+        ...(query.keyword ? { keyword: query.keyword } : {}),
+      });
+      return counterpartSchoolOptionsSchema.parse({
+        items: result.items,
+        total: result.total,
+        page: query.page,
+        pageSize: query.pageSize,
+      });
+    });
+  }
   read(schoolId: string, actor: IdentityContext, metadata: Metadata) {
     schoolId = schoolId.toLowerCase();
     return this.repository.transaction(async (tx) => {
@@ -47,7 +75,7 @@ export class SchoolProfilesService {
       const school = await this.school(tx, schoolId);
       const row = await this.repository.find(tx, schoolId);
       if (!row) throw new ApiException(90004);
-      const response = await this.response(row, school.name, actor);
+      const response = await this.response(tx, row, school.name, actor);
       if (actor.identityType === "company")
         await this.audit(
           tx,
@@ -76,6 +104,27 @@ export class SchoolProfilesService {
         const current = await this.repository.find(tx, schoolId, true);
         if (!current) throw new ApiException(90004);
         if (current.version !== input.version) throw new ApiException(90002);
+        if (
+          input.counterpartSchoolId &&
+          input.counterpartSchoolId.toLowerCase() === schoolId
+        )
+          throw new ApiException(90001, {
+            fields: {
+              counterpartSchoolId: ["对口学校不能是本校自己"],
+            },
+          });
+        if (input.counterpartSchoolId) {
+          const counterpart = await this.repository.counterpartSchool(
+            tx,
+            input.counterpartSchoolId.toLowerCase(),
+          );
+          if (!counterpart)
+            throw new ApiException(90001, {
+              fields: {
+                counterpartSchoolId: ["对口学校不存在或已停用"],
+              },
+            });
+        }
         // 外部输入已由路由契约校验；内部调用也不能绕过学段与年限约束。
         const { version: _version, ...data } = input;
         const parsed = createSchoolProfileSchema.safeParse({
@@ -105,7 +154,7 @@ export class SchoolProfilesService {
           this.changes(current, updated, input.contactPhone !== undefined),
           metadata,
         );
-        return this.response(updated, school.name, actor);
+        return this.response(tx, updated, school.name, actor);
       }),
     );
     await this.contexts.invalidate();
@@ -147,10 +196,15 @@ export class SchoolProfilesService {
     };
   }
   private async response(
+    tx: SchoolProfileTransaction,
     row: SchoolProfileRow,
     schoolName: string,
     actor: IdentityContext,
   ) {
+    const counterpartName = row.counterpartSchoolId
+      ? ((await this.repository.counterpartSchool(tx, row.counterpartSchoolId))
+          ?.name ?? null)
+      : null;
     return schoolProfileSchema.parse({
       schoolId: row.schoolId,
       schoolName,
@@ -160,6 +214,8 @@ export class SchoolProfilesService {
       nature: row.nature,
       address: row.address,
       contactName: row.contactName,
+      counterpartSchoolId: row.counterpartSchoolId,
+      counterpartSchoolName: counterpartName,
       contactPhone: this.credentials.maskedContactPhone(row.contactPhone),
       version: row.version,
       allowedActions: (await this.policy.allows(
@@ -183,6 +239,7 @@ export class SchoolProfilesService {
       "nature",
       "address",
       "contactName",
+      "counterpartSchoolId",
     ] as const;
     return {
       ...Object.fromEntries(

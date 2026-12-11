@@ -1,7 +1,7 @@
 import { scopeOptionSchema } from "@smart-sport/contracts";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { ApiError } from "../../../shared/errors/api-error";
+import { ApiError } from "../../../shared/api/api-error";
 import { ScopeOverview } from "./components/scope-overview/ScopeOverview";
 import { ScopePreview } from "./components/scope-preview/ScopePreview";
 import { scopeFormSchema, scopeTargetKey } from "./scope-state";

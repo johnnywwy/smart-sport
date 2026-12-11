@@ -1,0 +1,77 @@
+.child-scores-state {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 12px 0 4px;
+  color: var(--muted, #667085);
+  font-size: 14px;
+  line-height: 1.7;
+}
+
+.child-scores-state p {
+  margin: 0;
+}
+
+.child-scores-empty {
+  margin: 0;
+  padding: 12px 0 4px;
+  color: var(--muted, #667085);
+  font-size: 14px;
+  line-height: 1.7;
+}
+
+.child-scores-body {
+  display: grid;
+  gap: 12px;
+  padding-top: 8px;
+}
+
+.child-scores-total {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.child-scores-total-value {
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.child-scores-total-meta {
+  color: var(--muted, #667085);
+  font-size: 13px;
+}
+
+.child-scores-list {
+  display: grid;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.child-scores-row {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+  border-top: 1px solid var(--border, #eaecf0);
+  font-size: 14px;
+}
+
+.child-scores-name {
+  font-weight: 600;
+}
+
+.child-scores-raw {
+  color: var(--muted, #667085);
+}
+
+.child-scores-score {
+  min-width: 76px;
+  text-align: right;
+  font-weight: 600;
+}

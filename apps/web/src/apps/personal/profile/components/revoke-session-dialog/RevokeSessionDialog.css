@@ -1,0 +1,13 @@
+.revoke-session-desc {
+  color: var(--muted, #667085);
+  line-height: 1.6;
+}
+.revoke-session-meta {
+  margin-top: 8px;
+  font-size: 13px;
+}
+.revoke-session-error {
+  margin-top: 8px;
+  color: #b42318;
+  font-size: 13px;
+}

@@ -11,6 +11,11 @@ import {
   successResponseSchema,
 } from "@smart-sport/contracts";
 import {
+  calendarDays,
+  shanghaiDate,
+  shanghaiInstant,
+} from "@smart-sport/domain";
+import {
   GenericContainer,
   type StartedTestContainer,
   Wait,
@@ -88,11 +93,8 @@ const objectKeys = async () =>
   (
     await client.send(new ListObjectsV2Command({ Bucket: bucket }))
   ).Contents?.map((o) => o.Key).sort() ?? [];
-it("真实xlsx/xls上传后从私有对象回读，哈希与元数据一致，幂等不重复写入", async () => {
-  for (const [name, buffer] of [
-    ["学生导入.xlsx", xlsxFixture()],
-    ["旧版.xls", xlsFixture()],
-  ] as const) {
+it("真实xlsx上传后从私有对象回读，哈希与元数据一致，幂等不重复写入", async () => {
+  for (const [name, buffer] of [["学生导入.xlsx", xlsxFixture()]] as const) {
     const key = randomUUID(),
       r = await upload(buffer, name, undefined, undefined, key);
     expect(r.status).toBe(201);
@@ -180,7 +182,9 @@ it("不支持类型、伪造内容、空文件、多文件和超20MiB均拒绝�
     ["a.exe", xlsxFixture()],
     ["a.xlsx", xlsFixture()],
     ["a.xls", xlsxFixture()],
+    ["a.xls", xlsFixture()],
     ["a.xls", xlsFixture("WordDocument")],
+    ["a.xlsx", xlsFixture("WordDocument")],
     ["empty.xlsx", Buffer.alloc(0)],
   ] as const) {
     const r = await upload(buffer, name);
@@ -199,6 +203,17 @@ it("不支持类型、伪造内容、空文件、多文件和超20MiB均拒绝�
       )
     ).status,
   ).toBe(400);
+  // .xls 老格式提示转存为 .xlsx，改后缀的 OLE 复合文档同样拒绝
+  const oldFormat = await upload(xlsFixture(), "旧版.xls");
+  expect(oldFormat.status).toBe(400);
+  expect(await oldFormat.json()).toMatchObject({
+    code: 90001,
+    data: {
+      fields: {
+        file: ["不再支持 .xls 老格式，请在表格软件中另存为 .xlsx 后重新上传"],
+      },
+    },
+  });
   const oversized = await upload(Buffer.alloc(MAX_UPLOAD_BYTES + 1));
   expect(oversized.status).toBe(413);
   expect(await oversized.json()).toMatchObject({ code: 90006 });
@@ -342,4 +357,68 @@ it("同一账号的另一个组织身份不能读取原身份文件，停用后�
   expect(
     (await f.request(`/files/${owned.id}/url`, "GET", undefined, token)).status,
   ).toBe(403);
+});
+
+it("学校宽限期禁止上传和幂等重放，管理员仍可下载本人文件，停用后保留导出通道", async () => {
+  const actor = await f.seed("school", "school-admin");
+  const path = `/schools/${actor.orgId}/files`,
+    key = randomUUID();
+  const uploaded = await upload(
+    xlsxFixture(),
+    "服务测试.xlsx",
+    actor.token,
+    path,
+    key,
+  );
+  expect(uploaded.status).toBe(201);
+  const file = successResponseSchema(storedFileSchema).parse(
+    await uploaded.json(),
+  ).data;
+  const before = await objectKeys();
+  const count = (
+    await f.pool.query("SELECT count(*)::int AS n FROM public.files")
+  ).rows[0].n;
+  const today = shanghaiDate(new Date());
+  for (const [days, code] of [
+    [-1, 13002],
+    [-3, 13003],
+  ] as const) {
+    const start = shanghaiInstant(calendarDays(today, -30));
+    const end = shanghaiInstant(calendarDays(today, days));
+    await f.pool.query(
+      "UPDATE public.school_subscriptions SET service_start=$2, service_end=$3, grace_days=2 WHERE school_id=$1",
+      [actor.orgId, start, end],
+    );
+    await f.pool.query(
+      "UPDATE public.school_apps SET start_date=$2,end_date=$3 WHERE school_id=$1",
+      [actor.orgId, start, end],
+    );
+    for (const attemptKey of [key, randomUUID()]) {
+      const denied = await upload(
+        xlsxFixture(),
+        "服务测试.xlsx",
+        actor.token,
+        path,
+        attemptKey,
+      );
+      expect(denied.status).toBe(403);
+      expect(await denied.json()).toMatchObject({ code });
+    }
+    const download = await f.request(
+      `${path}/${file.id}/url`,
+      "GET",
+      undefined,
+      actor.token,
+    );
+    expect(download.status).toBe(200);
+    const signed = successResponseSchema(fileDownloadSchema).parse(
+      await download.json(),
+    );
+    expect((await fetch(signed.data.url)).status).toBe(200);
+  }
+  expect(await objectKeys()).toEqual(before);
+  expect(
+    (await f.pool.query("SELECT count(*)::int AS n FROM public.files")).rows[0]
+      .n,
+  ).toBe(count);
 });

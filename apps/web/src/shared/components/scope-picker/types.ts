@@ -13,20 +13,23 @@ export type ScopeRegionBranch = ScopeLoadState & {
 export type ScopeCandidates = {
   scopeKey: string;
   allowedTypes: readonly ScopeType[];
-  type: "region" | "school";
-  onTypeChange: (type: "region" | "school") => void;
+  type: ScopeType;
+  onTypeChange: (type: ScopeType) => void;
   regions: {
     branches: readonly ScopeRegionBranch[];
     expanded: ReadonlySet<string>;
     onExpandedChange: (values: Set<string>) => void;
   };
-  schools: ScopeLoadState & {
-    items: readonly ScopeOption[];
-    total: number;
-    page: number;
-    pageSize: number;
-    keyword: string;
-    onKeywordChange: (keyword: string) => void;
-    onPageChange: (page: number) => void;
-  };
+  grades: ScopeListCandidates;
+  colleges: ScopeListCandidates;
+  schools: ScopeListCandidates;
+};
+export type ScopeListCandidates = ScopeLoadState & {
+  items: readonly ScopeOption[];
+  total: number;
+  page: number;
+  pageSize: number;
+  keyword: string;
+  onKeywordChange: (keyword: string) => void;
+  onPageChange: (page: number) => void;
 };

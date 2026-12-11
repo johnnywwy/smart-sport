@@ -1,0 +1,11 @@
+.agent-grants-page {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.agent-grants-flow-picker {
+  display: flex;
+  justify-content: flex-end;
+}

@@ -1,5 +1,5 @@
 import { Inject, Injectable } from "@nestjs/common";
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { DRIZZLE } from "../../../database/registry.js";
 import {
@@ -7,12 +7,31 @@ import {
   features,
   menuOverrides,
   menus,
+  organizations,
+  schoolProfiles,
 } from "../../../schema/public.js";
 
 @Injectable()
 export class NavigationRepository {
   constructor(@Inject(DRIZZLE) private readonly db: NodePgDatabase) {}
 
+  async isUniversity(schoolId: string) {
+    const row = (
+      await this.db
+        .select({ stages: schoolProfiles.stages })
+        .from(schoolProfiles)
+        .innerJoin(organizations, eq(organizations.id, schoolProfiles.schoolId))
+        .where(
+          and(
+            eq(schoolProfiles.schoolId, schoolId),
+            isNull(schoolProfiles.deletedAt),
+            isNull(organizations.deletedAt),
+            eq(organizations.status, 1),
+          ),
+        )
+    )[0];
+    return row?.stages.includes(4) ?? false;
+  }
   overrides() {
     return this.db.select().from(menuOverrides);
   }

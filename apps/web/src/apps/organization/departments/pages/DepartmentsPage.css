@@ -20,6 +20,12 @@
   flex-direction: column;
   gap: 4px;
 }
+.departments-heading-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
 .departments-heading h1 {
   margin: 0;
   font-size: 20px;

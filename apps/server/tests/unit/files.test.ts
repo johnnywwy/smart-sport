@@ -8,15 +8,26 @@ const file = (
   name = "导入.xlsx",
   mime = "application/octet-stream",
 ) => ({ buffer, size: buffer.length, originalname: name, mimetype: mime });
-it("xlsx与xls校验真实结构，输出标准MIME和内容哈希，允许大写扩展名", async () => {
+it("xlsx校验真实结构，输出标准MIME和内容哈希，允许大写扩展名", async () => {
   expect(await validateExcelFile(file(xlsxFixture()))).toMatchObject({
     filename: "导入.xlsx",
     contentType:
       "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
   });
-  expect(await validateExcelFile(file(xlsFixture(), "旧版.XLS"))).toMatchObject(
-    { filename: "旧版.XLS", contentType: "application/vnd.ms-excel" },
-  );
+  expect(
+    await validateExcelFile(file(xlsxFixture(), "大写.XLSX")),
+  ).toMatchObject({ filename: "大写.XLSX" });
+  // .xls 老格式（含大写）一律拒绝并提示转存
+  await expect(
+    validateExcelFile(file(xlsFixture(), "旧版.XLS")),
+  ).rejects.toMatchObject({
+    code: 90001,
+    data: {
+      fields: {
+        file: ["不再支持 .xls 老格式，请在表格软件中另存为 .xlsx 后重新上传"],
+      },
+    },
+  });
   expect((await validateExcelFile(file(xlsxFixture()))).sha256).toMatch(
     /^[a-f0-9]{64}$/,
   );
@@ -30,6 +41,7 @@ it("拒绝空文件、伪装后缀、错误MIME、Word复合文档、路径和�
     file(xlsFixture(), "test.xlsx"),
     file(xlsxFixture(), "test.xls"),
     file(xlsFixture("WordDocument"), "test.xls"),
+    file(xlsFixture("WordDocument"), "test.xlsx"),
     file(xlsxFixture(), "a.xlsx", "text/plain"),
     file(xlsxFixture(), "../a.xlsx"),
     file(xlsxFixture(), "a\n.xlsx"),
@@ -46,13 +58,12 @@ it("20MiB包含边界，超过一字节拒绝，不以声明长度绕过限制",
     validateExcelFile({ ...file(exact), size: 1 }),
   ).rejects.toMatchObject({ code: 90001 });
 });
-it("损坏的OLE目录链和越界指针有界退出", async () => {
-  const cyclic = xlsFixture("WordDocument");
-  cyclic.writeUInt32LE(1, 516);
-  const outside = xlsFixture();
-  outside.writeUInt32LE(999999, 48);
-  for (const b of [cyclic, outside, xlsFixture().subarray(0, 100)])
-    await expect(validateExcelFile(file(b, "a.xls"))).rejects.toMatchObject({
-      code: 90001,
-    });
+it("OLE 老容器不进入解析：截断与损坏文件同样被拒", async () => {
+  for (const b of [xlsFixture().subarray(0, 100), xlsFixture()])
+    await expect(
+      validateExcelFile(file(Buffer.from(b), "a.xls")),
+    ).rejects.toMatchObject({ code: 90001 });
+  await expect(
+    validateExcelFile(file(xlsFixture(), "a.xlsx")),
+  ).rejects.toMatchObject({ code: 90001 });
 });

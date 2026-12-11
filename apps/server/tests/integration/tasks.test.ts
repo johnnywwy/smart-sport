@@ -472,3 +472,36 @@ it("数据库保护编号唯一、有效状态和进度范围及终态时间", a
     ]),
   ).rejects.toMatchObject({ code: "23505" });
 });
+
+it("任务到达终态时在同一事务给归属身份写站内消息，取消不通知", async () => {
+  await f.pool.query("DELETE FROM public.notifications");
+  const created = await create("import", f.admin, null);
+  const started = await runner.transition(created.id, created.version, {
+    action: "start",
+  });
+  await runner.transition(created.id, started.version, {
+    action: "finish",
+    status: "succeeded",
+    summary: { processed: 3, succeeded: 3 },
+  });
+  const rows = await f.pool.query(
+    "SELECT title, identity_id FROM public.notifications WHERE user_id=$1",
+    [f.admin.userId],
+  );
+  expect(rows.rowCount).toBe(1);
+  expect(rows.rows[0].identity_id).toBe(f.admin.identityId);
+  expect(rows.rows[0].title).toContain("导入");
+
+  const cancelled = await create("export", f.admin, null);
+  await tasks.cancel(await contexts.load(f.admin.identityId), cancelled.id, {
+    version: cancelled.version,
+  });
+  expect(
+    (
+      await f.pool.query(
+        "SELECT id FROM public.notifications WHERE user_id=$1",
+        [f.admin.userId],
+      )
+    ).rowCount,
+  ).toBe(1);
+});

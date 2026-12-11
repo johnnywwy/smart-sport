@@ -1,5 +1,5 @@
 import { Inject, Injectable } from "@nestjs/common";
-import { and, eq, inArray, isNull, or, sql } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { DRIZZLE } from "../../../database/registry.js";
 import { auditWriter } from "../../../infra/audit/audit-writer.js";
@@ -29,6 +29,10 @@ export class MembersRepository {
       return fn(tx);
     });
   }
+  /** 跨模块事务也须在权限修订屏障和任何业务行锁之前获取成员锁。 */
+  lock(tx: MemberTransaction) {
+    return tx.execute(sql`SELECT pg_advisory_xact_lock(1936749167, 41)`);
+  }
   async organization(tx: MemberTransaction, id: string, lock = false) {
     const query = tx
       .select()
@@ -45,7 +49,13 @@ export class MembersRepository {
         .where(eq(regions.code, code))
     )[0]?.path;
   }
-  async find(tx: MemberTransaction, orgId: string, id: string, lock = false) {
+  async find(
+    tx: MemberTransaction,
+    orgId: string,
+    id: string,
+    lock = false,
+    deleted = false,
+  ) {
     const query = tx
       .select({
         identity: identities,
@@ -72,13 +82,36 @@ export class MembersRepository {
             "school",
             "teacher",
           ]),
-          isNull(identities.deletedAt),
+          deleted
+            ? isNotNull(identities.deletedAt)
+            : isNull(identities.deletedAt),
           isNull(users.deletedAt),
         ),
       );
     return (
       lock ? await query.for("update", { of: identities }) : await query
     )[0];
+  }
+  async identityByUser(
+    tx: MemberTransaction,
+    orgId: string,
+    userId: string,
+    type: "teacher" | "school",
+  ) {
+    return (
+      await tx
+        .select({ identity: identities })
+        .from(identities)
+        .where(
+          and(
+            eq(identities.orgId, orgId),
+            eq(identities.userId, userId),
+            eq(identities.type, type),
+            isNull(identities.deletedAt),
+          ),
+        )
+        .for("update", { of: identities })
+    )[0]?.identity;
   }
   async department(tx: MemberTransaction, orgId: string, id: string) {
     return (
@@ -217,6 +250,61 @@ export class MembersRepository {
   }
   audit(tx: MemberTransaction, input: typeof auditLogs.$inferInsert) {
     return auditWriter.write(tx, input);
+  }
+  async softDelete(
+    tx: MemberTransaction,
+    id: string,
+    orgId: string,
+    actorId: string,
+  ) {
+    const now = new Date();
+    return (
+      await tx
+        .update(identities)
+        .set({
+          status: 0,
+          deletedAt: now,
+          updatedAt: now,
+          updatedBy: actorId,
+          version: sql`${identities.version}+1`,
+        })
+        .where(
+          and(
+            eq(identities.id, id),
+            eq(identities.orgId, orgId),
+            isNull(identities.deletedAt),
+          ),
+        )
+        .returning()
+    )[0];
+  }
+  /** 教师回收站恢复：身份回到启用且未删除；原会话不恢复，须重新登录。 */
+  async restoreIdentity(
+    tx: MemberTransaction,
+    id: string,
+    orgId: string,
+    actorId: string,
+  ) {
+    const now = new Date();
+    return (
+      await tx
+        .update(identities)
+        .set({
+          status: 1,
+          deletedAt: null,
+          updatedAt: now,
+          updatedBy: actorId,
+          version: sql`${identities.version}+1`,
+        })
+        .where(
+          and(
+            eq(identities.id, id),
+            eq(identities.orgId, orgId),
+            sql`${identities.deletedAt} IS NOT NULL`,
+          ),
+        )
+        .returning()
+    )[0];
   }
   revokeSessions(tx: MemberTransaction, identityId: string) {
     return tx

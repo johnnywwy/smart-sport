@@ -4,6 +4,7 @@ import { and, asc, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { DRIZZLE } from "../../../database/registry.js";
 import {
+  agentSchoolGrants,
   identities,
   organizations,
   regions,
@@ -14,6 +15,31 @@ import {
 @Injectable()
 export class ScopeQueryRepository {
   constructor(@Inject(DRIZZLE) private readonly db: NodePgDatabase) {}
+  /** 代理有效授权学校 ID（未撤销、未删、在有效期内，学校与区划启用）。 */
+  async agentSchoolIds(agentId: string): Promise<string[]> {
+    const rows = await this.db
+      .select({ id: organizations.id })
+      .from(agentSchoolGrants)
+      .innerJoin(
+        organizations,
+        eq(organizations.id, agentSchoolGrants.schoolId),
+      )
+      .innerJoin(regions, eq(regions.code, organizations.regionCode))
+      .where(
+        and(
+          eq(agentSchoolGrants.agentId, agentId),
+          isNull(agentSchoolGrants.revokedAt),
+          isNull(agentSchoolGrants.deletedAt),
+          sql`${agentSchoolGrants.validFrom} <= now()`,
+          sql`${agentSchoolGrants.validTo} > now()`,
+          eq(organizations.type, "school"),
+          eq(organizations.status, 1),
+          isNull(organizations.deletedAt),
+          eq(regions.status, 1),
+        ),
+      );
+    return rows.map((row) => row.id.toLowerCase());
+  }
   async identity(orgId: string, id: string) {
     return (
       await this.db

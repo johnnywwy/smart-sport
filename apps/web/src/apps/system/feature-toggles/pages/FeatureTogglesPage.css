@@ -1,0 +1,25 @@
+.feature-toggles-page {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.feature-toggles-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+.feature-toggles-header h1 {
+  margin: 0;
+  font-size: 20px;
+}
+.feature-toggles-header p {
+  margin: 4px 0 0;
+  color: var(--text-secondary, #666);
+  font-size: 13px;
+}
+.feature-toggles-error {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}

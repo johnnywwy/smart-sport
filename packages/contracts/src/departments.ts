@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { idSchema, versionSchema } from "./common.js";
+import { idSchema, timestampSchema, versionSchema } from "./common.js";
 
 /** orgId 仅供平台超级管理员指定组织，服务端仍须验证真实角色。 */
 export const departmentOrgQuerySchema = z.strictObject({
@@ -27,6 +27,9 @@ export const updateDepartmentSchema = z
 export const deleteDepartmentSchema = z.strictObject({
   version: versionSchema,
 });
+export const restoreDepartmentSchema = z.strictObject({
+  version: versionSchema,
+});
 export const departmentScopeSummarySchema = z.strictObject({
   type: z.enum(["school", "region", "grade", "college"]),
   count: z.int().nonnegative(),
@@ -41,7 +44,8 @@ export const departmentSchema = z.strictObject({
   /** 直属部门的未删除身份对应的去重账号数，包含停用成员。 */
   memberCount: z.int().nonnegative(),
   scopeSummary: z.array(departmentScopeSummarySchema),
-  allowedActions: z.array(z.enum(["create", "update", "delete"])),
+  deletedAt: timestampSchema.nullable().optional(),
+  allowedActions: z.array(z.enum(["create", "update", "delete", "restore"])),
 });
 export type Department = z.infer<typeof departmentSchema>;
 export type DepartmentNode = Department & { children: DepartmentNode[] };
@@ -55,8 +59,24 @@ export const departmentTreeSchema = z.strictObject({
   items: z.array(departmentNodeSchema),
   unassignedMemberCount: z.int().nonnegative(),
 });
+/** 回收站只列保留期内已删的叶子部门；恢复时父级被删或同级重名会被拒绝。 */
+export const deletedDepartmentSchema = z.strictObject({
+  id: idSchema,
+  parentId: idSchema.nullable(),
+  parentName: z.string().nullable(),
+  name: z.string(),
+  sort: z.int().nonnegative(),
+  version: versionSchema,
+  deletedAt: timestampSchema,
+  allowedActions: z.array(z.literal("restore")),
+});
+export const deletedDepartmentListSchema = z.strictObject({
+  items: z.array(deletedDepartmentSchema),
+});
 export type DepartmentOrgQuery = z.infer<typeof departmentOrgQuerySchema>;
 export type CreateDepartment = z.infer<typeof createDepartmentSchema>;
 export type UpdateDepartment = z.infer<typeof updateDepartmentSchema>;
 export type DeleteDepartment = z.infer<typeof deleteDepartmentSchema>;
+export type RestoreDepartment = z.infer<typeof restoreDepartmentSchema>;
 export type DepartmentTree = z.infer<typeof departmentTreeSchema>;
+export type DeletedDepartment = z.infer<typeof deletedDepartmentSchema>;

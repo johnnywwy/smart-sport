@@ -1,14 +1,18 @@
 import { Button, Spinner } from "@heroui/react";
+import { ListEmptyState } from "../../../list-empty-state/ListEmptyState";
 import "./TableListState.css";
 
 export function TableListState({
   loading,
   error,
   onRetry,
+  filtered = false,
 }: {
   loading?: boolean | undefined;
   error?: boolean | undefined;
   onRetry?: (() => void) | undefined;
+  /** 当前查询带关键字或筛选条件，空状态据此区分「筛选无结果」。 */
+  filtered?: boolean;
 }) {
   return (
     <div
@@ -31,7 +35,7 @@ export function TableListState({
           )}
         </>
       ) : (
-        <span>暂无数据</span>
+        <ListEmptyState filtered={filtered} />
       )}
     </div>
   );

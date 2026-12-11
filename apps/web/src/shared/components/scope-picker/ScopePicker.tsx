@@ -1,5 +1,6 @@
 import { Tabs } from "@heroui/react";
 import type { ScopeOption } from "@smart-sport/contracts";
+import { ScopeLocalOptions } from "./components/scope-local-options/ScopeLocalOptions";
 import { ScopeRegionTree } from "./components/scope-region-tree/ScopeRegionTree";
 import { ScopeSchoolSearch } from "./components/scope-school-search/ScopeSchoolSearch";
 import { ScopeSelectionSummary } from "./components/scope-selection-summary/ScopeSelectionSummary";
@@ -22,8 +23,8 @@ export function ScopePicker({
     if (disabled || !candidates.allowedTypes.includes(item.type)) return;
     onChange(toggleScope(value, item, checked));
   };
-  const supported = (["region", "school"] as const).filter((type) =>
-    candidates.allowedTypes.includes(type),
+  const supported = (["region", "school", "grade", "college"] as const).filter(
+    (type) => candidates.allowedTypes.includes(type),
   );
   return (
     <section className="scope-picker" aria-label="负责范围选择器">
@@ -41,7 +42,12 @@ export function ScopePicker({
                   : (supported[0] ?? "region")
               }
               onSelectionChange={(key) => {
-                if (key === "region" || key === "school")
+                if (
+                  key === "region" ||
+                  key === "school" ||
+                  key === "grade" ||
+                  key === "college"
+                )
                   candidates.onTypeChange(key);
               }}
               className="scope-picker-tabs"
@@ -50,7 +56,14 @@ export function ScopePicker({
                 <Tabs.List aria-label="选择范围单位">
                   {supported.map((type) => (
                     <Tabs.Tab key={type} id={type}>
-                      {type === "region" ? "按区域" : "按学校"}
+                      {
+                        {
+                          region: "按区域",
+                          school: "按学校",
+                          grade: "按年级",
+                          college: "按学院",
+                        }[type]
+                      }
                       <Tabs.Indicator />
                     </Tabs.Tab>
                   ))}
@@ -79,11 +92,30 @@ export function ScopePicker({
                   />
                 </Tabs.Panel>
               )}
+              {(["grade", "college"] as const)
+                .filter((type) => supported.includes(type))
+                .map((type) => (
+                  <Tabs.Panel key={type} id={type}>
+                    <ScopeLocalOptions
+                      kind={type}
+                      data={
+                        type === "grade"
+                          ? candidates.grades
+                          : candidates.colleges
+                      }
+                      value={value}
+                      disabled={disabled}
+                      onToggle={toggle}
+                    />
+                  </Tabs.Panel>
+                ))}
             </Tabs>
           )}
         </div>
         <ScopeSelectionSummary
           value={value}
+          local={supported.includes("grade") || supported.includes("college")}
+          includeColleges={supported.includes("college")}
           disabled={disabled}
           onRemove={(item) => {
             if (!disabled) onChange(toggleScope(value, item, false));

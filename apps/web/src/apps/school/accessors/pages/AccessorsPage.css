@@ -1,0 +1,15 @@
+.accessors-page {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+.accessors-picker {
+  display: flex;
+  justify-content: flex-end;
+}
+.accessors-stack {
+  display: grid;
+  gap: 20px;
+  min-width: 0;
+}

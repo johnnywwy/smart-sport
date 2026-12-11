@@ -8,6 +8,7 @@ import { Test } from "@nestjs/testing";
 import type { ServerConfig } from "@smart-sport/config/env";
 import {
   apiResponseSchema,
+  organizationCapabilitiesSchema,
   organizationListSchema,
   organizationSchema,
   successResponseSchema,
@@ -200,6 +201,15 @@ async function createOrganization(body: unknown) {
 }
 
 describe("公司身份管理教育局与代理商", () => {
+  it("能力接口按真实权限返回新增与修改动作", async () => {
+    const response = await request("/options");
+    expect(response.status).toBe(200);
+    const body = successResponseSchema(organizationCapabilitiesSchema).parse(
+      await response.json(),
+    );
+    expect([...body.data.allowedActions].sort()).toEqual(["create", "update"]);
+  });
+
   it("账号级令牌、非公司身份和未登录请求均被拒绝", async () => {
     expect((await request("", {}, "")).status).toBe(401);
     for (const token of [accountToken, bureauToken]) {
@@ -277,6 +287,20 @@ describe("公司身份管理教育局与代理商", () => {
       regionName: "杭州市",
     });
     expect(body.data.items[0]).not.toHaveProperty("code");
+  });
+
+  it("默认列表只返回教育局与代理商，不暴露平台公司与学校组织", async () => {
+    const response = await request("?page=1&pageSize=50");
+    expect(response.status).toBe(200);
+    const body = successResponseSchema(organizationListSchema).parse(
+      await response.json(),
+    );
+    expect(body.data.items.length).toBeGreaterThan(0);
+    expect(
+      body.data.items.every(
+        (row) => row.type === "bureau" || row.type === "agent",
+      ),
+    ).toBe(true);
   });
 
   it("修改与启停要求正确版本，旧版本返回 90002", async () => {
@@ -379,6 +403,10 @@ describe("组织接口功能权限", () => {
       expect(result.items.every((row) => row.allowedActions.length === 0)).toBe(
         true,
       );
+      const capabilities = successResponseSchema(
+        organizationCapabilitiesSchema,
+      ).parse(await (await request("/options")).json());
+      expect(capabilities.data.allowedActions).toEqual([]);
       for (const [path, method] of [
         ["", "POST"],
         [`/${companyOrgId}`, "PATCH"],

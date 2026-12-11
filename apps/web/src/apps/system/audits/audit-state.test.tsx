@@ -91,6 +91,22 @@ it("共享契约编码身份范围和独立分页，按上海日期包含整天�
       auditQueryString("platform", { ...initialAuditQuery, filters }),
     ).toThrow();
 });
+it("按对象查询编码 targetType 与 targetId，缺类型时契约拒绝", () => {
+  const params = new URLSearchParams(
+    auditQueryString("platform", {
+      ...initialAuditQuery,
+      filters: { targetType: "system_param", targetId: id },
+    }),
+  );
+  expect(params.get("targetType")).toBe("system_param");
+  expect(params.get("targetId")).toBe(id);
+  expect(() =>
+    auditQueryString("platform", {
+      ...initialAuditQuery,
+      filters: { targetId: id },
+    }),
+  ).toThrow();
+});
 it("身份说明与结果只来自已有事实，不把无结果推断成成功或补上历史角色", () => {
   expect(auditIdentity(row)).toBe("示例公司 · 公司员工");
   expect(auditIdentity({ ...row, identityId: null, identityType: null })).toBe(

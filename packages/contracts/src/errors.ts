@@ -17,6 +17,12 @@ export const authErrors = {
   10004: { status: 401, message: "账号已停用" },
   10005: { status: 401, message: "登录已过期，请重新登录" },
   10006: { status: 400, message: "新密码不符合要求" },
+  10007: { status: 400, message: "邮箱验证码错误或已过期" },
+  10008: { status: 429, message: "验证码发送过于频繁" },
+  10010: { status: 400, message: "绑定信息不正确" },
+  10011: { status: 409, message: "该孩子已绑定满 4 位家长" },
+  10012: { status: 409, message: "你已绑定该孩子" },
+  10013: { status: 429, message: "绑定尝试过于频繁，请稍后再试" },
 } as const;
 
 export const identityErrors = {
@@ -46,9 +52,64 @@ export const organizationErrors = {
   12007: { status: 403, message: "预置部门不可删除" },
 } as const;
 
+export const classErrors = {
+  20101: { status: 409, message: "班级已存在" },
+  20106: { status: 409, message: "学院下仍有专业，或专业下仍有班级" },
+  20102: { status: 409, message: "班级下仍有在读学生，不能删除" },
+  20104: { status: 400, message: "学生不在本校或不在读" },
+} as const;
+
+export const teacherErrors = {
+  20105: { status: 409, message: "教师账号已存在，请确认追加本校教师身份" },
+} as const;
+
+export const studentErrors = {
+  20103: { status: 409, message: "学号或证件号在本校已存在" },
+} as const;
+
+export const transferErrors = {
+  20201: { status: 409, message: "该学生在其他学校在读，需发起转学" },
+  20202: { status: 409, message: "转学申请已存在" },
+  20203: { status: 409, message: "转学申请已处理" },
+  20204: { status: 409, message: "该学生不在其他学校在读，无需发起转学" },
+} as const;
+
+/** 毕业升学转入与普通转学同号段：已处理 20203、学号冲突 20103 复用，不另设码。 */
+export const promotionTransferErrors = {
+  20205: { status: 409, message: "该毕业生的升学转入已存在" },
+  20206: { status: 409, message: "升学转入已被目标学校确认，无法操作" },
+} as const;
+
+export const sportTaskErrors = {
+  20501: { status: 409, message: "任务已截止，不能再提交" },
+  20502: { status: 409, message: "任务已关闭，不能再提交" },
+  20503: { status: 400, message: "今天已完成打卡，如需修改请联系教师" },
+  20504: { status: 400, message: "任务不属于你任教的班级或不可见" },
+} as const;
+
+export const scoreErrors = {
+  20601: { status: 400, message: "该项目还没有评分标准，暂时无法算分" },
+  20602: { status: 409, message: "该学生本学年已录入同项目成绩" },
+  20603: { status: 400, message: "成绩不属于你任教的班级或不可见" },
+  20604: { status: 409, message: "成绩已发布，如需修改请先撤回发布" },
+} as const;
+
+export const importErrors = {
+  20301: { status: 409, message: "已超过批次可撤销时间" },
+  20302: { status: 409, message: "该批次已撤销或正在撤销" },
+} as const;
+
+export const todoErrors = {
+  20401: { status: 409, message: "待办已被其他人处理" },
+  20402: { status: 409, message: "待办已过期，不能处理" },
+} as const;
+
 export const academicErrors = {
   20001: { status: 409, message: "学年已存在" },
   20002: { status: 409, message: "学年已关闭，不能修改" },
+  20003: { status: 409, message: "本校学年切换正在执行" },
+  20004: { status: 409, message: "已超过可撤回时间" },
+  20005: { status: 409, message: "新学年已有不能回退的数据，无法撤回" },
 } as const;
 
 export const numberErrors = {
@@ -70,7 +131,18 @@ export const taskErrors = {
   30021: { status: 409, message: "此任务开始执行后不允许取消" },
 } as const;
 
+export const subscriptionErrors = {
+  13001: { status: 403, message: "学校未开通该应用或已到期" },
+  13002: { status: 403, message: "学校服务处于宽限期，仅可查看与导出" },
+  13003: { status: 403, message: "学校服务已停用" },
+  13004: { status: 403, message: "不能审核自己提交的申请" },
+  13005: { status: 409, message: "销毁前缺少已确认的全量导出交付" },
+  13006: { status: 409, message: "学校库当前状态不允许此操作" },
+  13007: { status: 403, message: "该功能已关闭" },
+} as const;
+
 export const apiErrors = {
+  ...subscriptionErrors,
   ...taskErrors,
   ...systemErrors,
   ...authErrors,
@@ -78,6 +150,15 @@ export const apiErrors = {
   ...permissionErrors,
   ...organizationErrors,
   ...academicErrors,
+  ...classErrors,
+  ...teacherErrors,
+  ...studentErrors,
+  ...transferErrors,
+  ...promotionTransferErrors,
+  ...importErrors,
+  ...todoErrors,
+  ...sportTaskErrors,
+  ...scoreErrors,
   ...numberErrors,
   ...dictErrors,
   12008: { status: 409, message: "账号信息已存在，请使用追加身份" },

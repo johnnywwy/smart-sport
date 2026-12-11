@@ -10,7 +10,7 @@ import type { ScopeCandidates } from "../components/scope-picker/types";
 
 type Controls = {
   scopeKey: string;
-  type: "region" | "school";
+  type: ScopeType;
   keyword: string;
   page: number;
   expanded: Set<string>;
@@ -38,7 +38,9 @@ export function useScopeOptions({
   ]);
   const fresh = (): Controls => ({
     scopeKey,
-    type: allowedTypes.includes("region") ? "region" : "school",
+    type: allowedTypes.includes("region")
+      ? "region"
+      : (allowedTypes[0] ?? "school"),
     keyword: "",
     page: 1,
     expanded: new Set(),
@@ -53,9 +55,7 @@ export function useScopeOptions({
       ...(old.scopeKey === scopeKey ? old : fresh()),
       ...changes,
     }));
-  const types = enabled
-    ? allowedTypes.filter((type) => type === "region" || type === "school")
-    : [];
+  const types = enabled ? allowedTypes : [];
   const activeType = types.includes(current.type)
     ? current.type
     : (types[0] ?? "region");
@@ -78,25 +78,44 @@ export function useScopeOptions({
     })),
   });
   const schoolQuery = {
-    type: "school" as const,
+    type: activeType,
     page: current.page,
-    pageSize: 20,
+    pageSize: activeType === "grade" ? 100 : 20,
     ...(current.keyword.trim() ? { keyword: current.keyword.trim() } : {}),
     ...(orgId ? { orgId } : {}),
   };
   const schools = useQuery({
     queryKey: scopeOptionsKey(identityId, schoolQuery, targetIdentityId),
-    enabled: enabled && types.includes("school") && activeType === "school",
+    enabled: enabled && types.includes(activeType) && activeType !== "region",
     queryFn: ({ signal }) =>
       requestScopeOptions(schoolQuery, signal, targetIdentityId),
     refetchOnWindowFocus: false,
   });
+  function list(type: ScopeType) {
+    return {
+      items:
+        types.includes(type) && activeType === type
+          ? (schools.data?.items.filter((item) => item.type === type) ?? [])
+          : [],
+      total: schools.data?.total ?? 0,
+      page: current.page,
+      pageSize: schoolQuery.pageSize,
+      keyword: current.keyword,
+      loading: schools.isPending,
+      error: schools.isError,
+      retry: () => {
+        void schools.refetch();
+      },
+      onKeywordChange: (keyword: string) => patch({ keyword, page: 1 }),
+      onPageChange: (page: number) => patch({ page }),
+    };
+  }
   return {
     scopeKey,
     allowedTypes: types,
     type: activeType,
     onTypeChange: (type) => {
-      if (types.includes(type)) patch({ type });
+      if (types.includes(type)) patch({ type, keyword: "", page: 1 });
     },
     regions: {
       branches: parents.map((parent, index) => {
@@ -129,21 +148,8 @@ export function useScopeOptions({
         });
       },
     },
-    schools: {
-      items: types.includes("school")
-        ? (schools.data?.items.filter((item) => item.type === "school") ?? [])
-        : [],
-      total: schools.data?.total ?? 0,
-      page: current.page,
-      pageSize: 20,
-      keyword: current.keyword,
-      loading: schools.isPending,
-      error: schools.isError,
-      retry: () => {
-        void schools.refetch();
-      },
-      onKeywordChange: (keyword) => patch({ keyword, page: 1 }),
-      onPageChange: (page) => patch({ page }),
-    },
+    schools: list("school"),
+    grades: list("grade"),
+    colleges: list("college"),
   };
 }

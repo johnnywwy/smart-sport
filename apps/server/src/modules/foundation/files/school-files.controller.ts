@@ -36,7 +36,7 @@ import {
 } from "./file-upload.js";
 import { FilesService } from "./files.service.js";
 @Controller("api/v1/schools/:schoolId/files")
-@SchoolScoped()
+@SchoolScoped({ kind: "own-file" })
 @UseGuards(FileBoundaryGuard)
 export class SchoolFilesController {
   constructor(

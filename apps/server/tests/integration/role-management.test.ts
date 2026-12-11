@@ -400,3 +400,62 @@ describe("本组织自定义角色接口", () => {
     expect((await fixture.list()).some((r) => r.id === target.id)).toBe(false);
   });
 });
+
+describe("角色预览（T-047）", () => {
+  it("按角色最终档位返回可见模块菜单与估算学校数，无权限返回 403，跨组织 404", async () => {
+    const { list, request, admin, seed } = fixture;
+    const presets = await list();
+    const base = presets.find((r) => r.name === "生产");
+    if (!base) throw new Error("缺少生产角色");
+    const created = await request(
+      "/roles",
+      "POST",
+      { name: "预览测试角色", baseRoleId: base.id, dataScope: "all" },
+      admin.token,
+      v7(),
+    );
+    expect(created.status).toBe(201);
+    const row = await parsed(created);
+
+    const previewResponse = await request(
+      `/roles/${row.id}/preview`,
+      "GET",
+      undefined,
+      admin.token,
+    );
+    expect(previewResponse.status).toBe(200);
+    const preview = successResponseSchema(
+      (await import("@smart-sport/contracts")).rolePreviewSchema,
+    ).parse(await previewResponse.json()).data;
+    expect(preview.roleId).toBe(row.id);
+    expect(preview.identityType).toBe("company");
+    expect(preview.modules.length).toBeGreaterThan(0);
+    const menuKeys = preview.modules.flatMap((m) =>
+      m.groups.flatMap((g) => g.menus.map((menu) => menu.key)),
+    );
+    // 生产角色的真实可见菜单（以服务端模块声明与最终档位计算为准）
+    expect(menuKeys).toContain("schools");
+    expect(menuKeys).not.toContain("preset-roles");
+    expect(preview.estimatedSchoolCount).toBeGreaterThanOrEqual(0);
+
+    const readonly = await seed("company", "company-readonly-auditor");
+    const deniedResponse = await request(
+      `/roles/${row.id}/preview`,
+      "GET",
+      undefined,
+      readonly.token,
+    );
+    // 只读审计角色无 org:role:view：无权拒绝为 403；角色在不可见组织时按约定为 404，两者均不返回预览数据。
+    expect([403, 404]).toContain(deniedResponse.status);
+    expect(deniedResponse.status).not.toBe(200);
+
+    const other = await seed("company", "company-super-admin");
+    const cross = await request(
+      `/roles/${row.id}/preview`,
+      "GET",
+      undefined,
+      other.token,
+    );
+    expect(cross.status).toBe(404);
+  });
+});

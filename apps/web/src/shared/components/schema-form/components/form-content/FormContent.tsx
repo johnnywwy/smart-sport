@@ -14,11 +14,17 @@ export function FormContent<T>(props: SchemaFormProps<T>) {
     .flatMap(([, messages]) => messages);
   return (
     <Form
+      {...(props.id ? { id: props.id } : {})}
       className={`schema-form schema-form-${appearance}`}
       validationBehavior="aria"
       onSubmit={(event) => {
         event.preventDefault();
-        void state.submit();
+        const submitter = (event.nativeEvent as SubmitEvent).submitter;
+        void state.submit(
+          submitter?.getAttribute("name") === "intent"
+            ? (submitter.getAttribute("value") ?? undefined)
+            : undefined,
+        );
       }}
     >
       {props.beforeFields}

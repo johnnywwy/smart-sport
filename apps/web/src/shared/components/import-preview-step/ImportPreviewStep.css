@@ -1,0 +1,36 @@
+.import-preview-step {
+  display: grid;
+  gap: 12px;
+}
+
+.import-preview-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.import-preview-file {
+  font-size: 13px;
+  color: var(--color-text-muted);
+}
+
+.import-preview-blocked {
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--danger-soft, rgba(220, 38, 38, 0.08));
+  color: var(--danger, #dc2626);
+  font-size: 13px;
+}
+
+.import-preview-table {
+  max-height: 420px;
+  overflow: auto;
+}
+
+.import-preview-truncated {
+  margin: 0;
+  font-size: 12px;
+  color: var(--color-text-muted);
+}

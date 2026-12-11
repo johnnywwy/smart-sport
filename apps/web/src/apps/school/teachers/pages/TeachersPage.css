@@ -1,0 +1,23 @@
+.teachers-page {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+  min-width: 0;
+}
+.teachers-heading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.teachers-heading h1 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+}
+.teachers-page > section {
+  min-width: 0;
+}
+.teachers-import-picker {
+  display: flex;
+  justify-content: flex-end;
+}

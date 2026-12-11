@@ -36,12 +36,14 @@ test("上传仅声明导入用途，不接受对象路径和身份归属，支�
     storedFileSchema.safeParse({ ...storedFileExample, size: MAX_UPLOAD_BYTES })
       .success,
   );
-  assert.ok(
+  // .xls 老格式已退出契约：即便内容类型为旧 MIME 也不能通过
+  assert.equal(
     storedFileSchema.safeParse({
       ...storedFileExample,
       filename: "旧版.xls",
       contentType: "application/vnd.ms-excel",
     }).success,
+    false,
   );
 });
 test("文件响应无存储密钥或写能力，下载只允许HTTP临时链接", () => {

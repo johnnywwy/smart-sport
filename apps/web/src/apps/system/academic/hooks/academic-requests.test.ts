@@ -6,7 +6,7 @@ vi.mock("../../../../shared/api/client", () => ({
   apiClient: { request },
 }));
 
-import { ApiError } from "../../../../shared/errors/api-error";
+import { ApiError } from "../../../../shared/api/api-error";
 import { academicYearsOptions } from "../../../../shared/hooks/academic-queries";
 import {
   academicYearExample,

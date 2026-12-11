@@ -1,7 +1,7 @@
 import type { NumberRule, UpdateNumberRule } from "@smart-sport/contracts";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { ApiError } from "../../../../shared/api/api-error";
 import type { FormSubmissionContext } from "../../../../shared/components/schema-form/types";
-import { ApiError } from "../../../../shared/errors/api-error";
 import { useApiEvents } from "../../../../shared/stores/api-events";
 import { numberRulesOptions, saveNumberRule } from "./number-requests";
 

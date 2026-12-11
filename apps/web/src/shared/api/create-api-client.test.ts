@@ -88,7 +88,8 @@ describe("API 客户端", () => {
     const first = fetcher.mock.calls[0]?.[1];
     const refresh = fetcher.mock.calls[1]?.[1];
     const retry = fetcher.mock.calls[2]?.[1];
-    expect(refresh?.headers).toBeUndefined();
+    // 刷新请求声明会话端（默认 admin），服务端据此读取对应端 Cookie
+    expect(JSON.parse(String(refresh?.body))).toEqual({ client: "admin" });
     expect(first?.body).toBe(retry?.body);
     expect(new Headers(retry?.headers).get("Idempotency-Key")).toBe(key);
     expect(new Headers(retry?.headers).get("Authorization")).toBe(

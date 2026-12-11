@@ -1,6 +1,17 @@
 import { Inject, Injectable } from "@nestjs/common";
-import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  gt,
+  inArray,
+  isNotNull,
+  isNull,
+  sql,
+} from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
+import { alias } from "drizzle-orm/pg-core";
 import { DRIZZLE } from "../../../database/registry.js";
 import { auditWriter } from "../../../infra/audit/audit-writer.js";
 import {
@@ -57,6 +68,78 @@ export class DepartmentsRepository {
         asc(departments.name),
         asc(departments.id),
       );
+  }
+  /** 回收站：保留期内已删部门，按删除时间倒序，附父部门名称（父级也可能已删）。 */
+  listDeleted(tx: DepartmentTransaction, orgId: string, deletedAfter: Date) {
+    const parentDept = alias(departments, "parent_dept");
+    return tx
+      .select({
+        id: departments.id,
+        parentId: departments.parentId,
+        parentName: parentDept.name,
+        name: departments.name,
+        sort: departments.sort,
+        version: departments.version,
+        deletedAt: departments.deletedAt,
+      })
+      .from(departments)
+      .leftJoin(parentDept, eq(parentDept.id, departments.parentId))
+      .where(
+        and(
+          eq(departments.orgId, orgId),
+          isNotNull(departments.deletedAt),
+          gt(departments.deletedAt, deletedAfter),
+        ),
+      )
+      .orderBy(desc(departments.deletedAt), asc(departments.name));
+  }
+  async findDeleted(
+    tx: DepartmentTransaction,
+    orgId: string,
+    id: string,
+    lock = false,
+  ) {
+    const query = tx
+      .select()
+      .from(departments)
+      .where(
+        and(
+          eq(departments.id, id),
+          eq(departments.orgId, orgId),
+          isNotNull(departments.deletedAt),
+        ),
+      )
+      .limit(1);
+    return (lock ? await query.for("update") : await query)[0];
+  }
+  async restore(
+    tx: DepartmentTransaction,
+    orgId: string,
+    id: string,
+    version: number,
+    actorId: string,
+    deletedAfter: Date,
+  ) {
+    return (
+      await tx
+        .update(departments)
+        .set({
+          deletedAt: null,
+          version: sql`${departments.version}+1`,
+          updatedBy: actorId,
+          updatedAt: new Date(),
+        })
+        .where(
+          and(
+            eq(departments.orgId, orgId),
+            eq(departments.id, id),
+            eq(departments.version, version),
+            isNotNull(departments.deletedAt),
+            gt(departments.deletedAt, deletedAfter),
+          ),
+        )
+        .returning()
+    )[0];
   }
   async find(
     tx: DepartmentTransaction,

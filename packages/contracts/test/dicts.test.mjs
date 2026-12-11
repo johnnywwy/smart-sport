@@ -12,11 +12,12 @@ import {
   dictTypeParamsSchema,
   identityTypeSchema,
   organizationTypeSchema,
+  restoreDictItemSchema,
   updateDictItemSchema,
 } from "../dist/index.js";
 
-test("七类字典值唯一，民族完整，年级编码及身份组织与现有契约一致", () => {
-  assert.equal(dictDefinitions.length, 7);
+test("八类字典值唯一，民族完整，年级编码及身份组织与现有契约一致", () => {
+  assert.equal(dictDefinitions.length, 8);
   for (const d of dictDefinitions) {
     assert.equal(new Set(d.items.map((i) => i.value)).size, d.items.length);
     assert.equal(new Set(d.items.map((i) => i.label)).size, d.items.length);
@@ -31,6 +32,20 @@ test("七类字典值唯一，民族完整，年级编码及身份组织与现�
   assert.equal(find("grade").items.length, 18);
   assert.ok(
     find("grade").items.some((i) => i.value === "24" && i.label === "初四"),
+  );
+  assert.deepEqual(
+    find("sport_item").items.map((i) => i.value),
+    [
+      "rope-skipping",
+      "running",
+      "sit-ups",
+      "sit-and-reach",
+      "pull-ups",
+      "push-ups",
+      "long-jump",
+      "ball",
+      "free",
+    ],
   );
   assert.deepEqual(
     find("identity_type").items.map((i) => i.value),
@@ -70,6 +85,8 @@ test("新增不接受技术值、来源、使用标记；更新删除必须携�
   assert.equal(updateDictItemSchema.safeParse(valid).success, false);
   assert.equal(deleteDictItemSchema.safeParse({ version: -1 }).success, false);
   assert.equal(deleteDictItemSchema.safeParse({}).success, false);
+  assert.ok(restoreDictItemSchema.safeParse({ version: 3 }).success);
+  assert.equal(restoreDictItemSchema.safeParse({}).success, false);
 });
 test("严格路由、分页筛选和响应示例，错误码已声明", () => {
   assert.ok(dictTypeParamsSchema.safeParse({ typeCode: "stage" }).success);
@@ -80,6 +97,9 @@ test("严格路由、分页筛选和响应示例，错误码已声明", () => {
   assert.ok(dictItemParamsSchema.safeParse({ id: dictItemExample.id }).success);
   assert.equal(dictItemParamsSchema.safeParse({ id: "x" }).success, false);
   assert.equal(dictItemQuerySchema.parse({ enabled: "false" }).enabled, false);
+  assert.equal(dictItemQuerySchema.parse({ deleted: "true" }).deleted, true);
+  assert.equal(dictItemQuerySchema.parse({ deleted: "false" }).deleted, false);
+  assert.equal(dictItemQuerySchema.safeParse({ deleted: "1" }).success, false);
   assert.equal(dictItemQuerySchema.safeParse({ enabled: "0" }).success, false);
   assert.equal(
     dictItemQuerySchema.safeParse({ sort: "value:asc" }).success,

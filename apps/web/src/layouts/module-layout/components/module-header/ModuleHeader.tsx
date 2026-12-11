@@ -8,13 +8,17 @@ import {
   type AcademicSwitcherProps,
 } from "../academic-switcher/AcademicSwitcher";
 import { IdentitySwitcher } from "../identity-switcher/IdentitySwitcher";
+import { MessageCenter } from "../message-center/MessageCenter";
+import { TaskCenter } from "../task-center/TaskCenter";
 import "./ModuleHeader.css";
 export function ModuleHeader({
+  moduleCode,
   moduleName,
   pageName,
   identity,
   academic,
 }: {
+  moduleCode: string;
   moduleName: string;
   pageName: string;
   identity: IdentitySummary;
@@ -47,6 +51,8 @@ export function ModuleHeader({
         <strong>{pageName}</strong>
       </div>
       <div className="module-header-actions">
+        <TaskCenter identityId={identity.id} />
+        <MessageCenter identityId={identity.id} />
         <AcademicSwitcher key={identity.id} {...academic} />
         <IdentitySwitcher identity={identity} />
         <Dropdown>
@@ -64,10 +70,10 @@ export function ModuleHeader({
             <Dropdown.Menu aria-label="用户操作">
               <Dropdown.Item
                 id="password"
-                onAction={() => navigate("/change-password")}
-                textValue="修改密码"
+                onAction={() => navigate(`/m/${moduleCode}/profile`)}
+                textValue="个人中心"
               >
-                <Label>修改密码</Label>
+                <Label>个人中心</Label>
               </Dropdown.Item>
               <Dropdown.Item
                 id="logout"

@@ -1,0 +1,49 @@
+.audit-target-history-state {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 24px 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+.audit-target-history-empty {
+  margin: 0;
+  padding: 8px 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+.audit-target-history-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 16px;
+}
+.audit-target-history-list > li {
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+}
+.audit-target-history-list > li.is-current {
+  border-color: var(--accent);
+  background: var(--default);
+}
+.audit-target-history-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.audit-target-history-head time {
+  color: var(--muted);
+  font-weight: 400;
+}
+.audit-target-history-head em {
+  color: var(--accent);
+  font-style: normal;
+}
+.audit-target-history-list .audit-changes {
+  margin-top: 10px;
+}

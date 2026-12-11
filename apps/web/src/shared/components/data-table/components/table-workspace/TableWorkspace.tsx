@@ -22,6 +22,7 @@ export function TableWorkspace<T extends TableRecord>({
   onQueryChange,
   status,
   sidebar,
+  headingAccessory,
   filterBar,
 }: DataTableProps<T>) {
   const [visible, setVisible] = useState(
@@ -80,7 +81,10 @@ export function TableWorkspace<T extends TableRecord>({
     <section className="data-table" aria-label={`${config.title}列表`}>
       <header className="data-table-heading">
         <div>
-          <h1>{config.title}</h1>
+          <div className="data-table-title-row">
+            <h1>{config.title}</h1>
+            {headingAccessory}
+          </div>
           {config.description && <p>{config.description}</p>}
         </div>
         {!query.deleted && <TableActions config={config} />}
@@ -163,17 +167,27 @@ export function TableWorkspace<T extends TableRecord>({
         {sidebar ? (
           <div className="data-table-workspace">
             {sidebar}
-            {grid}
+            <div className="data-table-main">
+              {grid}
+              <TablePagination
+                query={query}
+                total={data.total}
+                disabled={disabled}
+                onChange={change}
+              />
+            </div>
           </div>
         ) : (
-          grid
+          <>
+            {grid}
+            <TablePagination
+              query={query}
+              total={data.total}
+              disabled={disabled}
+              onChange={change}
+            />
+          </>
         )}
-        <TablePagination
-          query={query}
-          total={data.total}
-          disabled={disabled}
-          onChange={change}
-        />
       </TableTabs>
     </section>
   );
