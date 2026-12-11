@@ -123,16 +123,16 @@ T-230 已在 `packages/contracts/src/errors.ts` 写入 `ropeErrors` 并进入统
 
 ## 6. 接口草案（落地时在 `packages/contracts` 正式定义）
 
-| 域             | 方法与路径（学校内前缀 `/api/v1/schools/:schoolId/rope`）                                                                                         | 说明                                                      |
-| :------------- | :------------------------------------------------------------------------------------------------------------------------------------------------ | :-------------------------------------------------------- |
-| 设备台账       | `GET/POST /boxes`、`GET/POST/PATCH/DELETE /devices`                                                                                               | 充电箱与跳绳 CRUD、故障状态维护                           |
-| 个人绑定       | `POST /devices/:id/personal-bind`、`DELETE /devices/:id/personal-bind`                                                                            | 学生个人自购绳长期绑定/解绑                               |
-| 场次与考勤     | `GET/POST/PATCH /sessions`、`POST /sessions/:id/attendance`                                                                                       | 建课/建赛、拍照考勤与出勤核对                             |
-| 动态领绳       | `POST /sessions/:id/leases`、`POST /sessions/:id/leases/auto`、`POST /devices/:id/dock`                                                           | 单人扫码/RFID/人脸领绳、按箱自动配对、放回充电箱自动解绑  |
-| 群控与实时通道 | `GET /sessions/:id/stream`（SSE）、`POST /sessions/:id/control`、`POST /sessions/:id/telemetry`                                                   | 下行 SSE 实时广播；上行 HTTP POST 发令与手机/网关计数上报 |
-| 投屏配对       | `POST /api/v1/screen/pair-code`（公开）、`GET /api/v1/screen/stream`（SSE）、`POST /sessions/:id/screen/authorize`、`DELETE /sessions/:id/screen` | 一体机取投屏码与待机流、老师扫码授权大屏、断开投屏        |
-| 跨班/跨校 PK   | `POST /api/v1/rope/pk-rooms`、`POST /api/v1/rope/pk-rooms/join`、`GET /api/v1/rope/pk-rooms/:id/stream`（SSE）                                    | 6 位 PK 码发起/应战、双校同步发令与红蓝聚合进度广播       |
-| 成绩联动与发布 | `POST /sessions/:id/sync-scores`、`POST /sessions/:id/publish`                                                                                    | 一键转存体测草稿、比赛榜单发布与锁定                      |
+| 域             | 方法与路径（学校内前缀 `/api/v1/schools/:schoolId/rope`）                                                                                             | 说明                                                           |
+| :------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------- |
+| 设备台账       | `GET/POST/PATCH /boxes`、`GET/POST/PATCH/DELETE /devices`（T-231 已落地）                                                                             | 充电箱维护（无删除）与跳绳 CRUD、故障状态维护、行级动作计算    |
+| 个人绑定       | `POST /devices/:id/personal-bind`、`DELETE /devices/:id/personal-bind`（T-231 已落地）                                                                | 学生个人自购绳长期绑定/解绑，本人在读与活跃租约校验            |
+| 场次与考勤     | `GET/POST/PATCH /sessions`、`POST /sessions/:id/attendance`                                                                                           | 建课/建赛、拍照考勤与出勤核对                                  |
+| 动态领绳       | `POST /sessions/:id/leases`、`POST /sessions/:id/leases/auto`、`POST /devices/:id/dock`、`POST /sessions/:id/leases/:leaseId/release`（T-231 已落地） | 单人扫码/RFID/人脸领绳、按箱自动配对、回箱与手动释放、惰性超时 |
+| 群控与实时通道 | `GET /sessions/:id/stream`（SSE）、`POST /sessions/:id/control`、`POST /sessions/:id/telemetry`                                                       | 下行 SSE 实时广播；上行 HTTP POST 发令与手机/网关计数上报      |
+| 投屏配对       | `POST /api/v1/screen/pair-code`（公开）、`GET /api/v1/screen/stream`（SSE）、`POST /sessions/:id/screen/authorize`、`DELETE /sessions/:id/screen`     | 一体机取投屏码与待机流、老师扫码授权大屏、断开投屏             |
+| 跨班/跨校 PK   | `POST /api/v1/rope/pk-rooms`、`POST /api/v1/rope/pk-rooms/join`、`GET /api/v1/rope/pk-rooms/:id/stream`（SSE）                                        | 6 位 PK 码发起/应战、双校同步发令与红蓝聚合进度广播            |
+| 成绩联动与发布 | `POST /sessions/:id/sync-scores`、`POST /sessions/:id/publish`                                                                                        | 一键转存体测草稿、比赛榜单发布与锁定                           |
 
 ---
 
