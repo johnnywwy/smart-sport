@@ -6,14 +6,14 @@
  * 覆盖：登录 → 选择模块 → 模块工作台 → 学校开通六步（试用）→
  * 新管理员首次改密并进入新学校工作台 → 导入行政班 → 导入学生并回列表断言。
  * 若库里还没有当前学年，先用平台管理员在“学年学期”页面真实新建并设为当前，
- * 不直写数据库。导入 .xlsx 由 apps/server 已锁定的 xlsx 依赖在 Node 侧生成。
+ * 不直写数据库。导入 .xlsx 由 apps/server 已锁定的 write-excel-file 在 Node 侧生成。
  *
  * 本地运行（需先起隔离服务栈，见 playwright.config.ts 的 webServer 与
  * scripts/e2e-stack.sh）：pnpm exec playwright test
  * CI 运行：.github/workflows/ci.yml 的 e2e job 自备空库服务端到端。
  */
 import { expect, test } from "@playwright/test";
-import * as XLSX from "../../apps/server/node_modules/xlsx/xlsx.mjs";
+import writeXlsxFile from "../../apps/server/node_modules/write-excel-file/node/index.js";
 
 const adminAccount = process.env.E2E_ADMIN_ACCOUNT ?? "admin";
 const adminPassword = process.env.E2E_ADMIN_PASSWORD ?? "123456";
@@ -52,10 +52,12 @@ function residentIdNo() {
 const studentIdNo = residentIdNo();
 
 function makeWorkbook(rows, sheetName) {
-  const sheet = XLSX.utils.json_to_sheet(rows);
-  const book = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(book, sheet, sheetName);
-  return XLSX.write(book, { type: "buffer", bookType: "xlsx" });
+  const headers = Object.keys(rows[0]);
+  const data = [
+    [...headers],
+    ...rows.map((row) => headers.map((key) => row[key])),
+  ];
+  return writeXlsxFile([{ sheet: sheetName, data }]).toBuffer();
 }
 
 test.describe.configure({ mode: "serial" });
