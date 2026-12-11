@@ -183,6 +183,7 @@ jobs:
           path: |
             test-results/
             playwright-report/
+            /tmp/smart-sport-e2e-stack.log
             /tmp/smart-sport-e2e-server.log
             /tmp/smart-sport-e2e-worker.log
             /tmp/smart-sport-e2e-web.log

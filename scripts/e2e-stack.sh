@@ -4,6 +4,12 @@
 # 端口整体偏移避免与本机开发栈（15432/16379/19000、3000、5173）冲突；
 # 结束时回收全部子进程与容器，数据不落本机开发库。
 set -eu
+# 全过程输出落盘到栈日志：Playwright 会吞掉 webServer 的 stdout，失败时无从追溯。
+# CI 的失败诊断 artifact 会上传该文件；本地也可直接 tail 查看。
+STACK_LOG=/tmp/smart-sport-e2e-stack.log
+: > "$STACK_LOG"
+exec >>"$STACK_LOG" 2>&1
+set -x
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 
@@ -55,6 +61,11 @@ export JWT_KEY_ID=e2e-v1 WORKER_QUEUE_PREFIX=smart-sport-e2e
 export INIT_ADMIN_USERNAME=admin INIT_ADMIN_PASSWORD=123456 INIT_ADMIN_NAME=超级管理员
 
 echo "启动隔离依赖（Postgres/Redis/MinIO）..."
+# 先清理同名残留：上一轮的容器删除可能是异步的，卷若未删净会以旧密码建库，
+# 与本轮随机凭据不一致导致 password authentication failed（概率性跨轮次污染）。
+docker ps -aq --filter "name=^${PROJECT}-" | xargs -r docker rm -f >/dev/null 2>&1 || true
+docker volume ls -q --filter "name=^${PROJECT}_" | xargs -r docker volume rm >/dev/null 2>&1 || true
+docker network ls -q --filter "name=^${PROJECT}_" | xargs -r docker network rm >/dev/null 2>&1 || true
 if ! docker compose -p "$PROJECT" -f deploy/compose.e2e.yaml up -d --wait; then
   echo "隔离依赖启动失败，容器状态与日志：" >&2
   docker compose -p "$PROJECT" -f deploy/compose.e2e.yaml ps >&2 || true
