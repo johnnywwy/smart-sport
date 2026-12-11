@@ -94,6 +94,24 @@ export const scoreErrors = {
   20604: { status: 409, message: "成绩已发布，如需修改请先撤回发布" },
 } as const;
 
+/** 智能跳绳（spec 20 第 5 节，T-230 落地）。 */
+export const ropeErrors = {
+  20701: {
+    status: 409,
+    message: "该跳绳正在被其他学生使用，请先解绑或更换设备",
+  },
+  20702: { status: 409, message: "跳绳正在计时中，当前不能解绑或换人" },
+  20703: { status: 400, message: "跳绳处于离线或故障报修状态，不可领用" },
+  20704: { status: 409, message: "场次当前状态不允许执行该控场操作" },
+  20705: {
+    status: 400,
+    message: "投屏码或 PK 邀请码无效或已过期，请刷新后重试",
+  },
+  20706: { status: 409, message: "该场次成绩已转存过体测草稿，请勿重复操作" },
+  20707: { status: 400, message: "该场次不属于你任教的班级或不可见" },
+  20708: { status: 409, message: "PK 房间人数已满或已开赛，不能再加入" },
+} as const;
+
 export const importErrors = {
   20301: { status: 409, message: "已超过批次可撤销时间" },
   20302: { status: 409, message: "该批次已撤销或正在撤销" },
@@ -159,6 +177,7 @@ export const apiErrors = {
   ...todoErrors,
   ...sportTaskErrors,
   ...scoreErrors,
+  ...ropeErrors,
   ...numberErrors,
   ...dictErrors,
   12008: { status: 409, message: "账号信息已存在，请使用追加身份" },

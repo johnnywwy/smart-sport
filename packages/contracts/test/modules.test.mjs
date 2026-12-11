@@ -10,18 +10,22 @@ import {
   navigationMenusQuerySchema,
 } from "../dist/index.js";
 
-test("两个模块使用现有权限功能，菜单名、路径和分组符合新版规格", () => {
+test("三个模块使用现有权限功能，菜单名、路径和分组符合新版规格", () => {
   assert.deepEqual(
     moduleDefinitions.map(({ code }) => code),
-    ["base", "platform-admin"],
+    ["base", "rope", "platform-admin"],
   );
-  assert.deepEqual(moduleDefinitions[1].identityTypes, ["company"]);
+  assert.deepEqual(moduleDefinitions[2].identityTypes, ["company"]);
   assert.equal(
     moduleDefinitions[0].groups.flatMap(({ menus }) => menus).length,
     15,
   );
   assert.equal(
     moduleDefinitions[1].groups.flatMap(({ menus }) => menus).length,
+    3,
+  );
+  assert.equal(
+    moduleDefinitions[2].groups.flatMap(({ menus }) => menus).length,
     12,
   );
   for (const module of moduleDefinitions) {
@@ -37,6 +41,24 @@ test("两个模块使用现有权限功能，菜单名、路径和分组符合�
       }
     }
   }
+});
+
+test("智能跳绳模块引用 rope 三个功能，路径位于模块内", () => {
+  const rope = moduleDefinitions[1];
+  assert.deepEqual(
+    rope.groups.flatMap(({ menus }) =>
+      menus.flatMap(({ features }) => features),
+    ),
+    [
+      { app: "rope", feature: "device" },
+      { app: "rope", feature: "session" },
+      { app: "rope", feature: "competition" },
+    ],
+  );
+  assert.deepEqual(
+    rope.groups.flatMap(({ menus }) => menus.map(({ path }) => path)),
+    ["/devices", "/sessions", "/competitions"],
+  );
 });
 
 test("院系专业为独立菜单，位于班级管理之前且不混入班级权限", () => {
@@ -125,7 +147,7 @@ test("迁移期菜单查询接受单一 app 或 module，拒绝混用", () => {
 });
 
 test("代理商授权总览是平台模块独立菜单，引用 grant 功能", () => {
-  const platform = moduleDefinitions[1];
+  const platform = moduleDefinitions[2];
   const menu = platform.groups
     .flatMap(({ menus }) => menus)
     .find(({ key }) => key === "grant");
