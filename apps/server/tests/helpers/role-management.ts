@@ -307,6 +307,9 @@ import {
   FaceRecognitionProvider,
   RopeController,
   RopeMutationsService,
+  RopePkController,
+  RopePkRepository,
+  RopePkService,
   RopeRepository,
   RopeScreenController,
   RopeScreenPublicController,
@@ -425,6 +428,7 @@ export async function roleManagementFixture(
       RopeController,
       RopeScreenController,
       RopeScreenPublicController,
+      RopePkController,
       SportsController,
       ScoresController,
       TransfersController,
@@ -610,6 +614,8 @@ export async function roleManagementFixture(
       RopeSessionBroadcastService,
       RopeScreenStore,
       FaceRecognitionProvider,
+      RopePkRepository,
+      RopePkService,
       // 未配置真实存储时，为会话拍照考勤的归属校验提供内存假存储，避免无 MinIO 的集成夹具无法解析 FilesService。
       // 配置了真实存储配置时，沿用上面的 ObjectStorage 真实实现，保证文件与导入导出测试不被假实现覆盖。
       ...(storage

@@ -7,6 +7,9 @@ export {
   RopeLeaseTimeoutService,
 } from "./rope-lease-timeout.service.js";
 export { RopeMutationsService } from "./rope-mutations.service.js";
+export { RopePkController } from "./rope-pk.controller.js";
+export { RopePkRepository } from "./rope-pk.repository.js";
+export { RopePkService } from "./rope-pk.service.js";
 export {
   RopeScreenController,
   RopeScreenPublicController,

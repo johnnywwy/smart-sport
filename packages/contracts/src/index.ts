@@ -51,6 +51,7 @@ export * from "./regions.js";
 export * from "./role-management.js";
 export * from "./rollover.js";
 export * from "./rope-devices.js";
+export * from "./rope-pk.js";
 export * from "./rope-screen.js";
 export * from "./rope-sessions.js";
 export * from "./rope-student.js";

@@ -31,6 +31,7 @@ export { numberIssues, numberRules } from "./numbers.js";
 export { organizations } from "./organizations.js";
 export { regions } from "./regions.js";
 export { schoolRollovers } from "./rollovers.js";
+export { ropePkParticipants, ropePkRooms } from "./rope-pk.js";
 export { users } from "./users.js";
 
 export const userSessions = pgTable(
