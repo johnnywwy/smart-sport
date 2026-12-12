@@ -1,4 +1,4 @@
-import { Button, Spinner } from "@heroui/react";
+import { Button, Spinner, Tabs } from "@heroui/react";
 import type { Teacher } from "@smart-sport/contracts";
 import { type ReactNode, useState } from "react";
 import { ExportDialog } from "../../../../shared/components/export-dialog/ExportDialog";
@@ -82,7 +82,6 @@ export function TeachersPage({
       identityId={identityId}
       schoolId={schoolId}
       period={academic.queryPeriod}
-      schoolPicker={schoolPicker}
     />
   );
 }
@@ -90,12 +89,10 @@ function TeacherWorkspace({
   identityId,
   schoolId,
   period,
-  schoolPicker,
 }: {
   identityId: string;
   schoolId: string;
   period: NonNullable<ReturnType<typeof useAcademicSelection>["queryPeriod"]>;
-  schoolPicker?: ReactNode;
 }) {
   const [teacherQuery, setTeacherQuery] = useState(initialTeacherQuery);
   const [assignmentQuery, setAssignmentQuery] = useState(initialTeacherQuery);
@@ -129,12 +126,12 @@ function TeacherWorkspace({
     page: assignmentQuery.page,
     pageSize: assignmentQuery.pageSize,
   };
+  const [activeTab, setActiveTab] = useState<"teachers" | "assignments">(
+    "teachers",
+  );
   if (importing) {
     return (
       <section className="teachers-page">
-        {schoolPicker && (
-          <div className="teachers-import-picker">{schoolPicker}</div>
-        )}
         <TeacherImportWizard
           schoolId={schoolId}
           onExit={() => setImporting(false)}
@@ -147,41 +144,72 @@ function TeacherWorkspace({
   }
   return (
     <section className="teachers-page">
-      <div className="teachers-heading">
-        <h1>教师管理</h1>
-        {schoolPicker}
-      </div>
-      <TeacherList
-        scopeKey={JSON.stringify([scope, "teachers"])}
-        data={teacherPage}
-        query={teacherQuery}
-        onQueryChange={setTeacherQuery}
-        status={{
-          loading: data.teachers.isPending,
-          error: data.teachers.isError,
-          onRetry: () => void data.teachers.refetch(),
-        }}
-        canCreate
-        canImport={canImport}
-        canExport={exportCaps.canExport}
-        onCreate={() => setCreateMode("new")}
-        onAppend={() => setCreateMode("existing")}
-        onImport={() => setImporting(true)}
-        onExport={() => exporter.setOpen(true)}
-        onAssign={setAssigningTeacher}
-        onEdit={setEditingTeacher}
-        onDelete={setDeletingTeacher}
-        onRestore={(row) => {
-          void mutations.restore(
-            row.id,
-            { version: row.version },
-            {
-              idempotencyKey: crypto.randomUUID(),
-              signal: new AbortController().signal,
-            },
-          );
-        }}
-      />
+      <Tabs
+        selectedKey={activeTab}
+        onSelectionChange={(key) =>
+          setActiveTab(key === "assignments" ? "assignments" : "teachers")
+        }
+      >
+        <Tabs.ListContainer>
+          <Tabs.List aria-label="教师管理视图">
+            <Tabs.Tab id="teachers">
+              教师档案
+              <Tabs.Indicator />
+            </Tabs.Tab>
+            <Tabs.Tab id="assignments">
+              任课安排
+              <Tabs.Indicator />
+            </Tabs.Tab>
+          </Tabs.List>
+        </Tabs.ListContainer>
+        <Tabs.Panel id="teachers">
+          <TeacherList
+            scopeKey={JSON.stringify([scope, "teachers"])}
+            data={teacherPage}
+            query={teacherQuery}
+            onQueryChange={setTeacherQuery}
+            status={{
+              loading: data.teachers.isPending,
+              error: data.teachers.isError,
+              onRetry: () => void data.teachers.refetch(),
+            }}
+            canCreate
+            canImport={canImport}
+            canExport={exportCaps.canExport}
+            onCreate={() => setCreateMode("new")}
+            onAppend={() => setCreateMode("existing")}
+            onImport={() => setImporting(true)}
+            onExport={() => exporter.setOpen(true)}
+            onAssign={setAssigningTeacher}
+            onEdit={setEditingTeacher}
+            onDelete={setDeletingTeacher}
+            onRestore={(row) => {
+              void mutations.restore(
+                row.id,
+                { version: row.version },
+                {
+                  idempotencyKey: crypto.randomUUID(),
+                  signal: new AbortController().signal,
+                },
+              );
+            }}
+          />
+        </Tabs.Panel>
+        <Tabs.Panel id="assignments">
+          <AssignmentList
+            scopeKey={JSON.stringify([scope, "assignments"])}
+            data={assignmentPage}
+            query={assignmentQuery}
+            onQueryChange={setAssignmentQuery}
+            onCopyLastYear={() => setCopyingAssignments(true)}
+            status={{
+              loading: data.assignments.isPending,
+              error: data.assignments.isError,
+              onRetry: () => void data.assignments.refetch(),
+            }}
+          />
+        </Tabs.Panel>
+      </Tabs>
       <ExportDialog
         open={exporter.open}
         label="教师"
@@ -191,18 +219,6 @@ function TeacherWorkspace({
         onIncludeSensitiveChange={exporter.setIncludeSensitive}
         onOpenChange={exporter.setOpen}
         onConfirm={() => void exporter.requestExport()}
-      />
-      <AssignmentList
-        scopeKey={JSON.stringify([scope, "assignments"])}
-        data={assignmentPage}
-        query={assignmentQuery}
-        onQueryChange={setAssignmentQuery}
-        onCopyLastYear={() => setCopyingAssignments(true)}
-        status={{
-          loading: data.assignments.isPending,
-          error: data.assignments.isError,
-          onRetry: () => void data.assignments.refetch(),
-        }}
       />
       {createMode && (
         <TeacherForm

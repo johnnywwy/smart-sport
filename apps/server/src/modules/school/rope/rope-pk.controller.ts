@@ -25,6 +25,7 @@ import {
   ropePkPublishSchema,
   ropePkReadySchema,
   ropePkRoomIdParamsSchema,
+  ropePkRoomListSchema,
   ropePkRoomQuerySchema,
   ropePkRoomSchema,
   successResponseSchema,
@@ -100,6 +101,19 @@ export class RopePkController {
     @Req() req: IncomingMessage,
   ) {
     return this.pk.joinRoom(input, this.actor(), this.meta(req));
+  }
+
+  @Get()
+  @RequireAnyPermissions("rope:competition:view", "rope:competition:control")
+  @ApiZodResponse(
+    200,
+    successResponseSchema(ropePkRoomListSchema),
+    "本校 PK 房间列表",
+  )
+  async list(
+    @ZodRequest("query", ropePkRoomQuerySchema) q: { schoolId: string },
+  ) {
+    return this.pk.listRooms(this.actor(), q.schoolId);
   }
 
   @Get(":id")

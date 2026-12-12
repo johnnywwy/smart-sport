@@ -1,4 +1,4 @@
-import { Button, Spinner } from "@heroui/react";
+import { Button, Spinner, Tabs } from "@heroui/react";
 import type { RopeBox, RopeDevice } from "@smart-sport/contracts";
 import { useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
@@ -70,18 +70,12 @@ export function RopeDevicesPage({
     <RopeDevicesWorkspace
       key={JSON.stringify([identityId, schoolId, academic.queryPeriod])}
       scope={{ identityId, schoolId, period: academic.queryPeriod }}
-      schoolPicker={schoolPicker}
     />
   );
 }
 
-function RopeDevicesWorkspace({
-  scope,
-  schoolPicker,
-}: {
-  scope: RopeScope;
-  schoolPicker?: ReactNode;
-}) {
+function RopeDevicesWorkspace({ scope }: { scope: RopeScope }) {
+  const [activeTab, setActiveTab] = useState<"devices" | "boxes">("devices");
   const [boxesQuery, setBoxesQuery] = useState(initialRopeQuery);
   const [devicesQuery, setDevicesQuery] = useState(initialRopeQuery);
   const [target, setTarget] = useState<RopeDeviceTarget | null>(null);
@@ -113,46 +107,68 @@ function RopeDevicesWorkspace({
 
   return (
     <section className="rope-devices-page">
-      <RopeBoxList
-        scopeKey={JSON.stringify([scope, "boxes"])}
-        headingAccessory={schoolPicker}
-        data={
-          data.boxes.data ?? {
-            items: [],
-            total: 0,
-            page: boxesQuery.page,
-            pageSize: boxesQuery.pageSize,
-          }
+      <Tabs
+        selectedKey={activeTab}
+        onSelectionChange={(key) =>
+          setActiveTab(key === "boxes" ? "boxes" : "devices")
         }
-        query={boxesQuery}
-        onQueryChange={setBoxesQuery}
-        status={{
-          loading: data.boxes.isPending,
-          error: data.boxes.isError,
-          onRetry: () => void data.boxes.refetch(),
-        }}
-        onOpen={setTarget}
-      />
-      <RopeDeviceList
-        scopeKey={JSON.stringify([scope, "devices"])}
-        boxes={boxes}
-        data={
-          data.devices.data ?? {
-            items: [],
-            total: 0,
-            page: devicesQuery.page,
-            pageSize: devicesQuery.pageSize,
-          }
-        }
-        query={devicesQuery}
-        onQueryChange={setDevicesQuery}
-        status={{
-          loading: data.devices.isPending,
-          error: data.devices.isError,
-          onRetry: () => void data.devices.refetch(),
-        }}
-        onOpen={setTarget}
-      />
+      >
+        <Tabs.ListContainer>
+          <Tabs.List aria-label="跳绳台账视图">
+            <Tabs.Tab id="devices">
+              跳绳设备
+              <Tabs.Indicator />
+            </Tabs.Tab>
+            <Tabs.Tab id="boxes">
+              充电箱
+              <Tabs.Indicator />
+            </Tabs.Tab>
+          </Tabs.List>
+        </Tabs.ListContainer>
+        <Tabs.Panel id="devices">
+          <RopeDeviceList
+            scopeKey={JSON.stringify([scope, "devices"])}
+            boxes={boxes}
+            data={
+              data.devices.data ?? {
+                items: [],
+                total: 0,
+                page: devicesQuery.page,
+                pageSize: devicesQuery.pageSize,
+              }
+            }
+            query={devicesQuery}
+            onQueryChange={setDevicesQuery}
+            status={{
+              loading: data.devices.isPending,
+              error: data.devices.isError,
+              onRetry: () => void data.devices.refetch(),
+            }}
+            onOpen={setTarget}
+          />
+        </Tabs.Panel>
+        <Tabs.Panel id="boxes">
+          <RopeBoxList
+            scopeKey={JSON.stringify([scope, "boxes"])}
+            data={
+              data.boxes.data ?? {
+                items: [],
+                total: 0,
+                page: boxesQuery.page,
+                pageSize: boxesQuery.pageSize,
+              }
+            }
+            query={boxesQuery}
+            onQueryChange={setBoxesQuery}
+            status={{
+              loading: data.boxes.isPending,
+              error: data.boxes.isError,
+              onRetry: () => void data.boxes.refetch(),
+            }}
+            onOpen={setTarget}
+          />
+        </Tabs.Panel>
+      </Tabs>
       {target?.mode === "create-box" || target?.mode === "update-box" ? (
         <RopeBoxForm
           scopeKey={scopeKey}

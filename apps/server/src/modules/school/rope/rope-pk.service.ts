@@ -12,6 +12,7 @@ import {
   type RopePkReady,
   ropePkControlResultSchema,
   ropePkPublishResultSchema,
+  ropePkRoomListSchema,
   ropePkRoomSchema,
   ropePkStreamEventSchema,
 } from "@smart-sport/contracts";
@@ -687,6 +688,18 @@ export class RopePkService {
       room: this.decorate(room, hydrated, actor, actor.orgId),
       serverTime: new Date().toISOString(),
     });
+  }
+
+  async listRooms(actor: IdentityContext, schoolId: string) {
+    const viewPerm = actor.permissions.has("rope:competition:view")
+      ? "rope:competition:view"
+      : "rope:competition:control";
+    await this.resolve(actor, viewPerm, schoolId);
+    const rows = await this.pkRepo.listRoomsBySchool(schoolId);
+    const items = rows.map(({ room, parts }) =>
+      this.decorate(room, parts, actor, schoolId),
+    );
+    return ropePkRoomListSchema.parse({ items, total: items.length });
   }
 
   async getRoom(roomId: string, actor: IdentityContext, schoolId?: string) {

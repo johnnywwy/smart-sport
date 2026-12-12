@@ -1,6 +1,5 @@
 import { Button, Spinner } from "@heroui/react";
-import { type ReactNode, useEffect, useState } from "react";
-import { CurrentSchoolPicker } from "../../../../shared/components/current-school-picker/CurrentSchoolPicker";
+import { type ReactNode, useEffect } from "react";
 import { useCurrentSchool } from "../../../../shared/hooks/use-current-school";
 import type { SchoolPermissions } from "../../../../shared/hooks/use-menu-schools";
 import { useMenuSchools } from "../../../../shared/hooks/use-menu-schools";
@@ -16,13 +15,13 @@ export function SchoolWorkspacePage({
   identityId: string;
   name: string;
   permissions: SchoolPermissions;
-  renderContent?: (school: SchoolChoice, picker: ReactNode) => ReactNode;
+  renderContent?: (school: SchoolChoice) => ReactNode;
 }) {
-  const [query, setQuery] = useState({ keyword: "", page: 1 });
   const schools = useMenuSchools(
     identityId,
     {
-      ...query,
+      keyword: "",
+      page: 1,
       pageSize: 20,
     },
     permissions,
@@ -51,32 +50,13 @@ export function SchoolWorkspacePage({
     context.select,
   ]);
 
-  const options = {
-    data: schools.isFetching ? undefined : schools.data,
-    query,
-    onQueryChange: setQuery,
-    recent: context.recent,
-    onSelect: context.select,
-    status: {
-      loading: schools.isPending || schools.isFetching,
-      error: schools.isError,
-      retry: () => void schools.refetch(),
-    },
-  };
-  if (context.selected && renderContent)
-    return renderContent(context.selected, null);
+  if (context.selected && renderContent) return renderContent(context.selected);
   const loadingInitial =
     context.checking ||
     schools.isPending ||
     (!context.selected && !schools.isError && Boolean(firstVisible));
   return (
     <section className="school-workspace">
-      <header className="school-workspace-heading">
-        <h1>{name}</h1>
-        {context.selected && (
-          <CurrentSchoolPicker name={context.selected.name} {...options} />
-        )}
-      </header>
       {loadingInitial ? (
         <div className="school-workspace-notice" role="status">
           <Spinner size="sm" />
@@ -102,8 +82,8 @@ export function SchoolWorkspacePage({
           <span>{context.selected.regionName}</span>
           <p>
             {name === "院系专业"
-              ? "院系专业仅适用于大学，学校类型与院系业务尚未开放。"
-              : `${name}业务暂未开放。你可以在标题旁切换学校，或从侧栏选择其他菜单。`}
+              ? "院系专业仅适用于大学学段。"
+              : `${name}业务暂未开放。你可以在顶部切换学校，或从左侧选择其他菜单。`}
           </p>
         </div>
       ) : (

@@ -1,5 +1,5 @@
 import { Inject, Injectable } from "@nestjs/common";
-import { and, asc, eq, gt, isNull } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, isNull, or } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { DRIZZLE } from "../../../database/registry.js";
 import type { SchoolTransaction } from "../../../infra/tenant/school-write.repository.js";
@@ -47,6 +47,53 @@ export class RopePkRepository {
         .from(ropePkRooms)
         .where(and(eq(ropePkRooms.id, id), isNull(ropePkRooms.deletedAt)))
     )[0];
+  }
+
+  async listRoomsBySchool(schoolId: string, limit = 50) {
+    const joinedRows = await this.db
+      .select({ roomId: ropePkParticipants.roomId })
+      .from(ropePkParticipants)
+      .where(
+        and(
+          eq(ropePkParticipants.schoolId, schoolId),
+          isNull(ropePkParticipants.deletedAt),
+        ),
+      );
+    const joinedIds = [...new Set(joinedRows.map((r) => r.roomId))];
+    const cond = joinedIds.length
+      ? or(
+          eq(ropePkRooms.hostSchoolId, schoolId),
+          inArray(ropePkRooms.id, joinedIds),
+        )
+      : eq(ropePkRooms.hostSchoolId, schoolId);
+    const rooms = await this.db
+      .select()
+      .from(ropePkRooms)
+      .where(and(cond, isNull(ropePkRooms.deletedAt)))
+      .orderBy(desc(ropePkRooms.createdAt))
+      .limit(limit);
+    if (!rooms.length) return [];
+    const roomIds = rooms.map((r) => r.id);
+    const allParts = await this.db
+      .select()
+      .from(ropePkParticipants)
+      .where(
+        and(
+          inArray(ropePkParticipants.roomId, roomIds),
+          isNull(ropePkParticipants.deletedAt),
+        ),
+      )
+      .orderBy(asc(ropePkParticipants.createdAt), asc(ropePkParticipants.id));
+    const partsByRoom = new Map<string, RopePkParticipantRow[]>();
+    for (const p of allParts) {
+      const list = partsByRoom.get(p.roomId) ?? [];
+      list.push(p);
+      partsByRoom.set(p.roomId, list);
+    }
+    return rooms.map((room) => ({
+      room,
+      parts: partsByRoom.get(room.id) ?? [],
+    }));
   }
 
   async lockRoom(tx: SchoolTransaction, id: string) {

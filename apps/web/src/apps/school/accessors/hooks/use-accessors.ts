@@ -6,9 +6,13 @@ import {
   accessRecordListOptions,
 } from "./accessor-requests";
 
-export function useAccessors(scope: AccessorScope, query: TableQuery) {
+export function useAccessors(
+  scope: AccessorScope,
+  peopleQuery: TableQuery,
+  recordsQuery: TableQuery = peopleQuery,
+) {
   return {
-    people: useQuery(accessorListOptions(scope, query)),
-    records: useQuery(accessRecordListOptions(scope, query)),
+    people: useQuery(accessorListOptions(scope, peopleQuery)),
+    records: useQuery(accessRecordListOptions(scope, recordsQuery)),
   };
 }
