@@ -64,10 +64,7 @@ export function SchoolWorkspacePage({
     },
   };
   if (context.selected && renderContent)
-    return renderContent(
-      context.selected,
-      <CurrentSchoolPicker name={context.selected.name} {...options} />,
-    );
+    return renderContent(context.selected, null);
   const loadingInitial =
     context.checking ||
     schools.isPending ||
