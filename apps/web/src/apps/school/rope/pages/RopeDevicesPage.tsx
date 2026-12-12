@@ -113,13 +113,9 @@ function RopeDevicesWorkspace({
 
   return (
     <section className="rope-devices-page">
-      <header className="rope-devices-header">
-        <h1>跳绳设备台账</h1>
-        <p>充电箱与跳绳统一台账，故障状态、个人绑定与回箱解绑在此维护。</p>
-        {schoolPicker}
-      </header>
       <RopeBoxList
         scopeKey={JSON.stringify([scope, "boxes"])}
+        headingAccessory={schoolPicker}
         data={
           data.boxes.data ?? {
             items: [],

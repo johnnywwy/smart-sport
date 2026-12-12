@@ -1,7 +1,6 @@
 import { Button, Spinner } from "@heroui/react";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { CurrentSchoolPicker } from "../../../../shared/components/current-school-picker/CurrentSchoolPicker";
-import { SchoolOptions } from "../../../../shared/components/school-options/SchoolOptions";
 import { useCurrentSchool } from "../../../../shared/hooks/use-current-school";
 import type { SchoolPermissions } from "../../../../shared/hooks/use-menu-schools";
 import { useMenuSchools } from "../../../../shared/hooks/use-menu-schools";
@@ -29,6 +28,29 @@ export function SchoolWorkspacePage({
     permissions,
   );
   const context = useCurrentSchool(identityId, permissions);
+  const firstVisible =
+    context.recent[0] ??
+    schools.data?.items.find((row) => row.allowedActions.includes("view"));
+
+  useEffect(() => {
+    if (
+      !context.selected &&
+      !context.checking &&
+      !context.error &&
+      !schools.isPending &&
+      firstVisible
+    ) {
+      context.select(firstVisible);
+    }
+  }, [
+    context.selected,
+    context.checking,
+    context.error,
+    schools.isPending,
+    firstVisible,
+    context.select,
+  ]);
+
   const options = {
     data: schools.isFetching ? undefined : schools.data,
     query,
@@ -46,31 +68,35 @@ export function SchoolWorkspacePage({
       context.selected,
       <CurrentSchoolPicker name={context.selected.name} {...options} />,
     );
+  const loadingInitial =
+    context.checking ||
+    schools.isPending ||
+    (!context.selected && !schools.isError && Boolean(firstVisible));
   return (
     <section className="school-workspace">
       <header className="school-workspace-heading">
-        <div>
-          <h1>{name}</h1>
-          {!context.selected && !context.checking && !context.error && (
-            <p className="school-workspace-description">
-              请先选择一所学校，再进入{name}。
-            </p>
-          )}
-        </div>
+        <h1>{name}</h1>
         {context.selected && (
           <CurrentSchoolPicker name={context.selected.name} {...options} />
         )}
       </header>
-      {context.checking ? (
+      {loadingInitial ? (
         <div className="school-workspace-notice" role="status">
           <Spinner size="sm" />
-          正在确认学校访问权限…
+          正在加载学校数据…
         </div>
       ) : context.error ? (
         <div className="school-workspace-notice" role="alert">
           学校访问权限校验失败，请重试。
           <Button variant="secondary" onPress={context.retry}>
             重新校验
+          </Button>
+        </div>
+      ) : schools.isError ? (
+        <div className="school-workspace-notice" role="alert">
+          学校列表加载失败，请重试。
+          <Button variant="secondary" onPress={() => void schools.refetch()}>
+            重新加载
           </Button>
         </div>
       ) : context.selected ? (
@@ -84,8 +110,8 @@ export function SchoolWorkspacePage({
           </p>
         </div>
       ) : (
-        <div className="school-workspace-candidates">
-          <SchoolOptions {...options} />
+        <div className="school-workspace-notice" role="status">
+          暂无可选学校，请联系管理员确认负责范围。
         </div>
       )}
     </section>

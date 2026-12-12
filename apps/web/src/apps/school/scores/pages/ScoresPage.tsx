@@ -170,16 +170,9 @@ function ScoresWorkspace({
 
   return (
     <section className="scores-page">
-      <header className="scores-page-header">
-        <h1>成绩管理</h1>
-        <p>
-          查看任教范围内的班级成绩，录入原始成绩后由服务端按标准算分，并可发布给学生与家长。
-        </p>
-        {schoolPicker}
-      </header>
       <ScoreList
         scopeKey={JSON.stringify(scope)}
-        headingAccessory={undefined}
+        headingAccessory={schoolPicker}
         data={page}
         query={query}
         onQueryChange={setQuery}

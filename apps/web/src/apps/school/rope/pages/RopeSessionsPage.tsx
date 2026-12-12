@@ -117,13 +117,9 @@ function RopeSessionsWorkspace({
 
   return (
     <section className="rope-sessions-page">
-      <header className="rope-sessions-header">
-        <h1>跳绳场次</h1>
-        <p>课堂场次历史与成绩回看，结束后一键转存体测草稿。</p>
-        {schoolPicker}
-      </header>
       <RopeSessionList
         scopeKey={JSON.stringify(scope)}
+        headingAccessory={schoolPicker}
         data={
           list.data ?? {
             items: [],
