@@ -49,8 +49,17 @@ export function SchoolWorkspacePage({
   return (
     <section className="school-workspace">
       <header className="school-workspace-heading">
-        <h1>{name}</h1>
-        <CurrentSchoolPicker name={context.selected?.name} {...options} />
+        <div>
+          <h1>{name}</h1>
+          {!context.selected && !context.checking && !context.error && (
+            <p className="school-workspace-description">
+              请先选择一所学校，再进入{name}。
+            </p>
+          )}
+        </div>
+        {context.selected && (
+          <CurrentSchoolPicker name={context.selected.name} {...options} />
+        )}
       </header>
       {context.checking ? (
         <div className="school-workspace-notice" role="status">
@@ -75,14 +84,9 @@ export function SchoolWorkspacePage({
           </p>
         </div>
       ) : (
-        <>
-          <p className="school-workspace-description">
-            请先选择一所学校，再查看{name}。
-          </p>
-          <div className="school-workspace-candidates">
-            <SchoolOptions {...options} />
-          </div>
-        </>
+        <div className="school-workspace-candidates">
+          <SchoolOptions {...options} />
+        </div>
       )}
     </section>
   );

@@ -60,9 +60,50 @@ export class PortalService {
   ): Promise<PortalKpis> {
     const today = shanghaiDate(new Date());
     if (module === "rope") {
-      // 跳绳工作台在 T-234/T-236 前没有真实聚合来源；按已接通的空口径返回，
-      // 不伪造设备数或场次趋势。权限由菜单存在性兜底，未开通时前端不进入本模块。
-      return { module, items: [] };
+      const scope: VisibleScope | null =
+        actor.identityType === "school" || actor.identityType === "teacher"
+          ? { kind: "schools", schoolIds: [actor.orgId] }
+          : await this.tryResolve(actor, "rope:device:view");
+      const summary = scope
+        ? await this.repository.ropeSummary(scope)
+        : { openedSchools: 0, activePkRooms: 0, totalPkRooms: 0 };
+      const items: PortalKpi[] =
+        actor.identityType === "school" || actor.identityType === "teacher"
+          ? [
+              {
+                key: "rope-active-pk",
+                label: "进行中 PK",
+                value: summary.activePkRooms,
+                href: "/m/rope/competitions",
+              },
+              {
+                key: "rope-total-pk",
+                label: "累计 PK 场次",
+                value: summary.totalPkRooms,
+                href: "/m/rope/competitions",
+              },
+            ]
+          : [
+              {
+                key: "rope-opened-schools",
+                label: "已开通跳绳学校",
+                value: summary.openedSchools,
+                href: "/m/rope/devices",
+              },
+              {
+                key: "rope-active-pk",
+                label: "进行中 PK 房间",
+                value: summary.activePkRooms,
+                href: "/m/rope/competitions",
+              },
+              {
+                key: "rope-total-pk",
+                label: "累计 PK 场次",
+                value: summary.totalPkRooms,
+                href: "/m/rope/competitions",
+              },
+            ];
+      return { module, items };
     }
     if (module === "platform-admin") {
       if (actor.identityType !== "company") throw new ApiException(90004);

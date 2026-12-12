@@ -8,6 +8,8 @@ import {
   organizations,
   promotionTransfers,
   regions,
+  ropePkRooms,
+  schoolApps,
   schoolSubscriptionRequests,
   schoolSubscriptions,
   transferRequests,
@@ -234,6 +236,51 @@ export class PortalRepository {
         ),
       );
     return (outgoing?.total ?? 0) + (incoming?.total ?? 0);
+  }
+
+  /** 智能跳绳平台级汇总：已开通跳绳学校数、进行中 PK 房间数与累计 PK 场次。 */
+  async ropeSummary(scope: VisibleScope) {
+    const [openedRow] = await this.db
+      .select({
+        openedSchools: sql<number>`count(DISTINCT ${schoolApps.schoolId})::int`,
+      })
+      .from(schoolApps)
+      .innerJoin(organizations, eq(organizations.id, schoolApps.schoolId))
+      .where(
+        and(
+          eq(schoolApps.appCode, "rope"),
+          isNull(schoolApps.deletedAt),
+          eq(organizations.type, "school"),
+          eq(organizations.status, 1),
+          isNull(organizations.deletedAt),
+          scope.kind === "all-schools"
+            ? undefined
+            : scope.kind === "schools" && scope.schoolIds.length
+              ? inArray(schoolApps.schoolId, scope.schoolIds)
+              : sql`false`,
+        ),
+      );
+    const [pkRow] = await this.db
+      .select({
+        totalPkRooms: sql<number>`count(*)::int`,
+        activePkRooms: sql<number>`count(*) FILTER (WHERE ${ropePkRooms.status} IN ('waiting', 'ready', 'running', 'paused'))::int`,
+      })
+      .from(ropePkRooms)
+      .where(
+        and(
+          isNull(ropePkRooms.deletedAt),
+          scope.kind === "all-schools"
+            ? undefined
+            : scope.kind === "schools" && scope.schoolIds.length
+              ? inArray(ropePkRooms.hostSchoolId, scope.schoolIds)
+              : sql`false`,
+        ),
+      );
+    return {
+      openedSchools: openedRow?.openedSchools ?? 0,
+      activePkRooms: pkRow?.activePkRooms ?? 0,
+      totalPkRooms: pkRow?.totalPkRooms ?? 0,
+    };
   }
 
   async bureauBoundary(orgId: string) {

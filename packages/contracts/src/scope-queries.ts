@@ -5,7 +5,9 @@ import { extraScopesSchema } from "./identity-scopes.js";
 import { actionSchema, dataScopeSchema } from "./permissions.js";
 
 const permissions = appDefinitions
-  .filter((app) => app.code === "school" || app.code === "ops")
+  .filter(
+    (app) => app.code === "school" || app.code === "ops" || app.code === "rope",
+  )
   .flatMap((app) =>
     Object.entries(app.features).flatMap(([feature, definition]) =>
       definition.actions.map(

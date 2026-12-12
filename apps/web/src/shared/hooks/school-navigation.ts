@@ -19,7 +19,10 @@ const schoolMenus = new Set([
 ]);
 /** 引用真实导航声明，不另造菜单或权限。 */
 export function schoolMenuPermissions(key: string) {
-  const isRopeMenu = key === "rope-device" || key === "rope-session";
+  const isRopeMenu =
+    key === "rope-device" ||
+    key === "rope-session" ||
+    key === "rope-competition";
   if (!schoolMenus.has(key) && !isRopeMenu) return [];
   let menu: ModuleMenuDefinition | undefined;
   for (const item of moduleDefinitions) {
