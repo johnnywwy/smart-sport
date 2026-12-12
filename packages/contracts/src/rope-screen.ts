@@ -130,6 +130,20 @@ export const ropeScreenWaitingSchema = z.strictObject({
   expiresAt: timestampSchema.optional(),
   serverTime: timestampSchema,
 });
+/**
+ * 配对成功桥接事件（T-237）：免登大屏的 waiting 流保持连接，老师用投屏码
+ * 授权后服务端经同一条流把 screenToken 推回大屏，大屏再凭令牌重连正式流。
+ * 令牌只经这条 SSE 回送，不进日志与审计明细。
+ */
+export const ropeScreenAuthorizedSchema = z.strictObject({
+  type: z.literal("authorized"),
+  screenToken: z.string().min(1).max(512),
+  sessionId: idSchema,
+  schoolId: idSchema,
+  expiresAt: timestampSchema,
+  serverTime: timestampSchema,
+});
+export type RopeScreenAuthorized = z.infer<typeof ropeScreenAuthorizedSchema>;
 export const ropeScreenRemoteEventSchema = z.strictObject({
   type: z.literal("remote"),
   command: ropeScreenRemoteSchema.shape.command,
@@ -143,6 +157,7 @@ export const ropeScreenRemoteEventSchema = z.strictObject({
 export const ropeScreenStreamEventSchema = z.discriminatedUnion("type", [
   ropeScreenStreamSnapshotSchema,
   ropeScreenWaitingSchema,
+  ropeScreenAuthorizedSchema,
   ropeScreenRemoteEventSchema,
   z.strictObject({
     type: z.literal("control"),

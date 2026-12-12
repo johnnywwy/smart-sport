@@ -6,6 +6,7 @@ import { LoginPage } from "../../pages/login/LoginPage";
 import { ModulesPage } from "../../pages/modules/ModulesPage";
 import { NotFoundPage } from "../../pages/not-found/NotFoundPage";
 import { ResetPasswordPage } from "../../pages/reset-password/ResetPasswordPage";
+import { ScreenPage } from "../../pages/screen/ScreenPage";
 import { SelectOrgPage } from "../../pages/select-org/SelectOrgPage";
 import { UpgradeBrowserPage } from "../../pages/upgrade-browser/UpgradeBrowserPage";
 import { WorkbenchPage } from "../../pages/workbench/WorkbenchPage";
@@ -13,6 +14,8 @@ import { WorkbenchPage } from "../../pages/workbench/WorkbenchPage";
 export function AppRouter() {
   return (
     <Routes>
+      {/* 免登投屏大屏（T-237）：不套后台布局、无登录守卫，一体机直接打开。 */}
+      <Route path="/screen" element={<ScreenPage />} />
       <Route path="/login" element={<LoginPage />} />
       <Route path="/change-password" element={<ChangePasswordPage />} />
       <Route path="/select-org" element={<SelectOrgPage />} />

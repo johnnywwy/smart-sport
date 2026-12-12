@@ -1,0 +1,72 @@
+.screen-page {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 24px;
+  background: #0b1220;
+  color: #f2f4f7;
+}
+
+.screen-page--waiting {
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+
+.screen-page h1 {
+  margin: 0;
+  font-size: 28px;
+}
+
+.screen-pair-code {
+  margin: 0;
+  font-size: 84px;
+  font-weight: 800;
+  letter-spacing: 12px;
+  color: #53b1fd;
+}
+
+.screen-waiting-tip {
+  margin: 0;
+  color: #d0d5dd;
+  font-size: 16px;
+}
+
+.screen-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.screen-status {
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: #1570ef;
+  color: #fff;
+  font-size: 13px;
+}
+
+.screen-footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-top: auto;
+  color: #98a2b3;
+  font-size: 13px;
+}
+
+.screen-attendance,
+.screen-podium {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.screen-podium-note {
+  margin: 0;
+  text-align: center;
+  font-size: 18px;
+  font-weight: 600;
+}

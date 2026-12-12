@@ -298,7 +298,50 @@ export class RopeScreenPublicController {
         expiresAt: issued.expiresAt,
         serverTime: new Date().toISOString(),
       };
-      return [{ data: waiting, type: "waiting" } as MessageEvent];
+      // T-237：waiting 流保活，订阅本投屏码的配对频道；
+      // 老师授权后经 authorized 事件把 screen_token 推回大屏，
+      // 大屏随后再凭令牌重连正式流。等待期间定时重发 waiting（码过期自动换新）。
+      const pairCode = issued.pairCode;
+      const live = new Observable<MessageEvent>((subscriber) => {
+        if (signal.aborted) {
+          subscriber.complete();
+          return;
+        }
+        const onAbort = () => subscriber.complete();
+        signal.addEventListener("abort", onAbort, { once: true });
+        const inner = this.sessions.screenPairStream(pairCode).subscribe({
+          next: (event) => {
+            subscriber.next({
+              data: event,
+              type: (event as { type: string }).type,
+            } as MessageEvent);
+            if ((event as { type: string }).type === "authorized")
+              subscriber.complete();
+          },
+          error: (err) => subscriber.error(err),
+          complete: () => subscriber.complete(),
+        });
+        const heartbeat = setInterval(() => {
+          subscriber.next({
+            data: {
+              type: "waiting",
+              pairCode,
+              expiresAt: issued.expiresAt,
+              serverTime: new Date().toISOString(),
+            },
+            type: "waiting",
+          } as MessageEvent);
+        }, 25_000);
+        return () => {
+          signal.removeEventListener("abort", onAbort);
+          clearInterval(heartbeat);
+          inner.unsubscribe();
+        };
+      });
+      return concat(
+        [{ data: waiting, type: "waiting" } as MessageEvent],
+        live,
+      ) as unknown as MessageEvent[];
     }
     const binding = await this.screenStore.resolveToken(token);
     if (!binding) throw new ApiException(20705);

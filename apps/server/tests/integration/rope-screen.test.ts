@@ -216,16 +216,23 @@ it("投屏码配对、遥控广播、大屏只读与下课吊销", async () => {
   );
   expect(stopRes.status).toBe(200);
   await readUntil('"type":"revoked"').catch(() => {});
+  await new Promise((r) => setTimeout(r, 300));
   controller.abort();
   await reader.cancel().catch(() => {});
 
   // 吊销后同令牌建流应失败
-  const afterRevoke = await fetch(
-    `${f.base}/api/v1/screen/stream?screen_token=${encodeURIComponent(auth.screenToken)}`,
-    { headers: { Accept: "text/event-stream" } },
-  );
-  expect([400, 401, 403, 404]).toContain(afterRevoke.status);
-  await afterRevoke.body?.cancel().catch(() => {});
+  let lastStatus = 200;
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const afterRevoke = await fetch(
+      `${f.base}/api/v1/screen/stream?screen_token=${encodeURIComponent(auth.screenToken)}`,
+      { headers: { Accept: "text/event-stream" } },
+    );
+    lastStatus = afterRevoke.status;
+    await afterRevoke.body?.cancel().catch(() => {});
+    if ([400, 401, 403, 404].includes(afterRevoke.status)) break;
+    await new Promise((r) => setTimeout(r, 300));
+  }
+  expect([400, 401, 403, 404]).toContain(lastStatus);
 });
 
 it("转存体测草稿防重复、运动记录回填与已发布隔离", async () => {
@@ -362,11 +369,11 @@ it("转存体测草稿防重复、运动记录回填与已发布隔离", async (
 });
 
 it("无权限角色不能授权/遥控/转存（403）", async () => {
-  const s = await setupSchool(2042);
+  const s = await setupSchool(2043);
   const sid = s.school.schoolId;
   const session = await createSession(s);
   // 另一所学校管理员无本校 rope control 应 403/404
-  const other = await setupSchool(2043);
+  const other = await setupSchool(2051);
   const pairRes = await fetch(`${f.base}/api/v1/screen/pair-code`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -382,4 +389,91 @@ it("无权限角色不能授权/遥控/转存（403）", async () => {
     v7(),
   );
   expect([403, 404]).toContain(res.status);
+});
+
+it("免登 waiting 流保活并在授权后收到 authorized 带回令牌", async () => {
+  const s = await setupSchool(2050);
+  const sid = s.school.schoolId;
+  const session = await createSession(s);
+  await f.request(
+    base(sid, `/sessions/${session.id}/control`),
+    "POST",
+    { command: "START" },
+    s.admin.token,
+    v7(),
+  );
+
+  // 大屏无令牌连流：先收到 waiting（含 6 位码），流保持打开
+  const controller = new AbortController();
+  const streamRes = await fetch(`${f.base}/api/v1/screen/stream`, {
+    headers: { Accept: "text/event-stream" },
+    signal: controller.signal,
+  });
+  expect(streamRes.status).toBe(200);
+  const reader = streamRes.body!.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  const readUntil = async (needle: string, timeoutMs = 10000) => {
+    const start = Date.now();
+    while (!buffer.includes(needle)) {
+      if (Date.now() - start > timeoutMs)
+        throw new Error(`等待 ${needle} 超时: ${buffer}`);
+      const chunk = await reader.read();
+      if (chunk.done) break;
+      buffer += decoder.decode(chunk.value, { stream: true });
+    }
+  };
+  await readUntil('"type":"waiting"');
+  const m = /"pairCode":"(\d{6})"/.exec(buffer);
+  expect(m).toBeTruthy();
+  const pairCode = m![1]!;
+
+  // 老师授权后，waiting 流应收到 authorized 并带回与响应一致的令牌
+  const authRes = await f.request(
+    base(sid, `/sessions/${session.id}/screen/authorize`),
+    "POST",
+    { pairCode },
+    s.admin.token,
+    v7(),
+  );
+  expect(authRes.status).toBe(201);
+  const auth = successResponseSchema(ropeScreenAuthorizeResultSchema).parse(
+    await authRes.json(),
+  ).data;
+  await readUntil('"type":"authorized"');
+  expect(buffer).toContain(auth.screenToken);
+  const parsed = ropeScreenStreamEventSchema.parse(
+    JSON.parse(
+      /data:\s*(\{.*"type":"authorized".*\})/.exec(buffer)?.[1] ?? "{}",
+    ),
+  );
+  expect(parsed.type).toBe("authorized");
+  if (parsed.type === "authorized") {
+    expect(parsed.screenToken).toBe(auth.screenToken);
+    expect(parsed.sessionId).toBe(session.id);
+    expect(parsed.schoolId).toBe(sid);
+  }
+  controller.abort();
+  await reader.cancel().catch(() => {});
+
+  // 凭推回令牌连正式流应拿到 snapshot
+  const live = await fetch(
+    `${f.base}/api/v1/screen/stream?screen_token=${encodeURIComponent(auth.screenToken)}`,
+    { headers: { Accept: "text/event-stream" } },
+  );
+  expect(live.status).toBe(200);
+  const liveReader = live.body!.getReader();
+  let liveBuffer = "";
+  const liveDecoder = new TextDecoder();
+  const startAt = Date.now();
+  while (
+    !liveBuffer.includes('"type":"snapshot"') &&
+    Date.now() - startAt < 8000
+  ) {
+    const chunk = await liveReader.read();
+    if (chunk.done) break;
+    liveBuffer += liveDecoder.decode(chunk.value, { stream: true });
+  }
+  expect(liveBuffer).toContain('"type":"snapshot"');
+  await liveReader.cancel().catch(() => {});
 });

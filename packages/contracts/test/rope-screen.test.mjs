@@ -122,3 +122,24 @@ test("转存请求默认跳绳项目与同步运动记录，重复学生被拒",
     }).success,
   );
 });
+
+import { ropeScreenAuthorizedSchema } from "../dist/index.js";
+
+test("配对桥接 authorized 事件只含令牌与场次绑定，不含敏感字段", () => {
+  const parsed = ropeScreenAuthorizedSchema.parse({
+    type: "authorized",
+    screenToken: "opaque-token-237",
+    sessionId,
+    schoolId,
+    expiresAt: "2026-09-01T10:00:00+08:00",
+    serverTime: "2026-09-01T08:05:00+08:00",
+  });
+  assert.ok(
+    ropeScreenStreamEventSchema.safeParse(parsed).success,
+    "authorized 应进入大屏流联合类型",
+  );
+  const json = JSON.stringify(parsed);
+  for (const forbidden of ["studentNo", "idCard", "phone", "name"]) {
+    assert.equal(json.includes(`"${forbidden}"`), false, forbidden);
+  }
+});

@@ -1537,6 +1537,15 @@ export class RopeSessionService {
       authorizedByIdentityId: actor.identityId,
       authorizedByUserId: actor.userId,
     });
+    // 把令牌经本投屏码的 waiting 流推回大屏（T-237），大屏再凭令牌重连正式流。
+    await this.broadcast.publishPairAuthorized(normalizedCode, {
+      type: "authorized",
+      screenToken: issued.token,
+      sessionId: result.sessionId,
+      schoolId: result.schoolId,
+      expiresAt: issued.expiresAt,
+      serverTime: new Date().toISOString(),
+    });
     return ropeScreenAuthorizeResultSchema.parse({
       screenToken: issued.token,
       sessionId: result.sessionId,
@@ -2149,6 +2158,11 @@ export class RopeSessionService {
 
   screenLiveStream(schoolId: string, sessionId: string) {
     return this.broadcast.screenStream(schoolId, sessionId);
+  }
+
+  /** T-237 投屏码配对频道：waiting 流订阅本码，授权成功后收到 authorized。 */
+  screenPairStream(pairCode: string) {
+    return this.broadcast.pairStream(pairCode);
   }
   // ── T-234 学生场次与家长只读 ──
 

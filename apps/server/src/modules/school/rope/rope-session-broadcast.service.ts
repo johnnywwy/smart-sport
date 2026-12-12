@@ -35,7 +35,13 @@ export class RopeSessionBroadcastService implements OnModuleDestroy {
     this.subscriber.on("error", () => {});
     this.subscriber.on("pmessage", (_pattern, channel, message) => {
       const screenPattern = /^rope:session:[0-9a-f-]{36}:[0-9a-f-]{36}:screen$/;
-      if (!this.pattern.test(channel) && !screenPattern.test(channel)) return;
+      const pairPattern = /^rope:screen-pair:[0-9a-f]{6}$/;
+      if (
+        !this.pattern.test(channel) &&
+        !screenPattern.test(channel) &&
+        !pairPattern.test(channel)
+      )
+        return;
       try {
         const event = JSON.parse(message) as never;
         this.subjects.get(channel)?.next(event);
@@ -85,6 +91,33 @@ export class RopeSessionBroadcastService implements OnModuleDestroy {
 
   screenStream(schoolId: string, sessionId: string): Observable<unknown> {
     const key = `${this.channel(schoolId, sessionId)}:screen`;
+    let subject = this.subjects.get(key) as unknown as
+      | Subject<unknown>
+      | undefined;
+    if (!subject) {
+      subject = new Subject<unknown>();
+      this.subjects.set(key, subject as never);
+    }
+    return subject.asObservable();
+  }
+
+  /** T-237 配对桥接：按投屏码分频，授权成功时把令牌推回免登 waiting 流。 */
+  pairChannel(pairCode: string) {
+    return `rope:screen-pair:${pairCode}`;
+  }
+
+  async publishPairAuthorized(pairCode: string, payload: unknown) {
+    const key = this.pairChannel(pairCode);
+    this.subjects.get(key)?.next(payload as never);
+    try {
+      await this.publisher.publish(key, JSON.stringify(payload));
+    } catch {
+      this.logger.warn("跳绳投屏配对广播发布失败，本实例订阅者已收到");
+    }
+  }
+
+  pairStream(pairCode: string): Observable<unknown> {
+    const key = this.pairChannel(pairCode);
     let subject = this.subjects.get(key) as unknown as
       | Subject<unknown>
       | undefined;
