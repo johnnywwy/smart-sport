@@ -89,17 +89,28 @@ export function RopeCompetitionsPage({
     <section className="rope-competitions-page">
       <header className="rope-competitions-header">
         <h1>跳绳 PK</h1>
-        {selectedRoom && (
+        <div className="rope-competitions-actions">
           <Button
             size="sm"
             variant="secondary"
-            isDisabled={!canExport || exportDownload.busy}
-            onPress={() => exportDownload.setOpen(true)}
+            onPress={() =>
+              window.open("/screen", "_blank", "noopener,noreferrer")
+            }
           >
-            {exportDownload.busy ? <Spinner size="sm" /> : null}
-            导出战报
+            打开投屏大屏
           </Button>
-        )}
+          {selectedRoom && (
+            <Button
+              size="sm"
+              variant="secondary"
+              isDisabled={!canExport || exportDownload.busy}
+              onPress={() => exportDownload.setOpen(true)}
+            >
+              {exportDownload.busy ? <Spinner size="sm" /> : null}
+              导出战报
+            </Button>
+          )}
+        </div>
       </header>
 
       {roomsQuery.isPending ? (

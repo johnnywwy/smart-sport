@@ -82,6 +82,18 @@ const icons: Record<string, ReactNode> = {
       <path d="M4 21a8 8 0 0 1 16 0" />
     </>
   ),
+  "teaching-class": (
+    <>
+      <rect x="3" y="4" width="18" height="13" rx="2" />
+      <path d="M8 21h8M12 17v4M7 9h6M7 13h4" />
+    </>
+  ),
+  "rope-screen": (
+    <>
+      <rect x="2" y="4" width="20" height="14" rx="2" />
+      <path d="M8 21h8M12 18v3" />
+    </>
+  ),
   teachers: (
     <>
       <circle cx="9" cy="8" r="3.5" />

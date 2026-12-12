@@ -40,7 +40,11 @@ export const classesOptions = (scope: ClassScope, query: TableQuery) => {
     queryKey: [...classKey(scope), "list", input],
     queryFn: ({ signal }) =>
       apiClient.request(
-        `/api/v1/schools/${scope.schoolId}/classes?${new URLSearchParams(Object.entries(input).map(([key, value]) => [key, String(value)]))}`,
+        `/api/v1/schools/${scope.schoolId}/classes?${new URLSearchParams(
+          Object.entries(input)
+            .filter(([, value]) => value !== undefined && value !== "")
+            .map(([key, value]) => [key, String(value)]),
+        )}`,
         administrativeClassListSchema,
         { signal, notify: false },
       ),

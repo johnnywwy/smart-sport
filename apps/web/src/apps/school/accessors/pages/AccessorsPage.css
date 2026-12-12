@@ -4,6 +4,11 @@
   gap: 16px;
   min-width: 0;
 }
+.accessors-heading h1 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+}
 .accessors-picker {
   display: flex;
   justify-content: flex-end;

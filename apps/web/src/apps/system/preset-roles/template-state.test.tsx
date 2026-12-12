@@ -138,10 +138,11 @@ describe("角色模板草稿和预览", () => {
       "编辑",
     ]);
     const classes = menus.find((menu) => menu.name === "班级管理");
-    expect(classes?.children.map((feature) => feature.name)).toEqual([
-      "行政班",
-      "教学班",
-    ]);
+    expect(classes).toBeDefined();
+    const teachingClasses = menus.find((menu) => menu.name === "教学班管理");
+    expect(teachingClasses?.children.map((action) => action.name)).toContain(
+      "查询",
+    );
     expect(menus.find((menu) => menu.name === "院系专业")).toBeDefined();
     expect(menus.findIndex((menu) => menu.name === "院系专业")).toBeLessThan(
       menus.findIndex((menu) => menu.name === "班级管理"),
@@ -182,15 +183,20 @@ describe("角色模板草稿和预览", () => {
     expect(html).toContain("disabled");
     expect(html).not.toContain("细调按钮");
   });
-  it("班级菜单只配置两类班级，院系专业单独配置，完整提交不会漏项", () => {
+  it("行政班、教学班与院系专业各自独立配置，完整提交不会漏项", () => {
     const groups = configurationGroups(role);
     const classes = groups
       .flatMap((group) => group.items)
       .find((item) => item.name === "班级管理");
     expect(classes?.features.map((feature) => feature.feature)).toEqual([
       "class",
-      "teaching-class",
     ]);
+    const teachingClasses = groups
+      .flatMap((group) => group.items)
+      .find((item) => item.name === "教学班管理");
+    expect(teachingClasses?.features.map((feature) => feature.feature)).toEqual(
+      ["teaching-class"],
+    );
     const colleges = groups
       .flatMap((group) => group.items)
       .find((item) => item.name === "院系专业");

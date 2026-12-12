@@ -77,17 +77,25 @@ export function TableWorkspace<T extends TableRecord>({
       onChange={onQueryChange}
     />
   );
+  const showHeading =
+    !config.hideTitle ||
+    Boolean(headingAccessory) ||
+    (!query.deleted && Boolean(config.actions?.length));
   return (
     <section className="data-table" aria-label={`${config.title}列表`}>
-      <header className="data-table-heading">
-        <div>
-          <div className="data-table-title-row">
-            <h1>{config.title}</h1>
-            {headingAccessory}
+      {showHeading && (
+        <header className="data-table-heading">
+          <div>
+            {(!config.hideTitle || headingAccessory) && (
+              <div className="data-table-title-row">
+                {!config.hideTitle && <h1>{config.title}</h1>}
+                {headingAccessory}
+              </div>
+            )}
           </div>
-        </div>
-        {!query.deleted && <TableActions config={config} />}
-      </header>
+          {!query.deleted && <TableActions config={config} />}
+        </header>
+      )}
       <TableTabs
         enabled={Boolean(config.recycleBin)}
         deleted={query.deleted}

@@ -44,6 +44,13 @@ export function RopeSessionList({
           ],
           actions: [
             {
+              id: "secondary",
+              label: "打开投屏大屏",
+              permission: "rope:session:view",
+              onPress: () =>
+                window.open("/screen", "_blank", "noopener,noreferrer"),
+            },
+            {
               id: "create",
               label: "新建场次",
               permission: "rope:session:create",

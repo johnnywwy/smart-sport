@@ -31,7 +31,9 @@ export function dictQueryString(query: TableQuery) {
   const raw = dictRequestQuery(query);
   dictItemQuerySchema.parse(raw);
   return new URLSearchParams(
-    Object.entries(raw).map(([key, value]) => [key, String(value)]),
+    Object.entries(raw)
+      .filter(([, value]) => value !== undefined && value !== "")
+      .map(([key, value]) => [key, String(value)]),
   ).toString();
 }
 export function selectedDictType(

@@ -31,6 +31,7 @@ export function AccessRecordList({
         }}
         config={{
           title: "最近 30 天访问记录",
+          hideTitle: true,
           description:
             "只显示外部人员访问本校的操作摘要；本校人员的操作请在操作记录中查看。",
           searchable: false,

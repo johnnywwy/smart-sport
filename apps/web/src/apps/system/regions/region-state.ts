@@ -19,7 +19,9 @@ export function regionQueryString(query: TableQuery, parent?: string) {
     sort: query.sort?.direction === "descending" ? "name:desc" : "name:asc",
   });
   return new URLSearchParams(
-    Object.entries(input).map(([k, v]) => [k, String(v)]),
+    Object.entries(input)
+      .filter(([, v]) => v !== undefined && v !== "")
+      .map(([k, v]) => [k, String(v)]),
   ).toString();
 }
 export const regionLevelName = (level: RegionManagementRow["level"]) =>

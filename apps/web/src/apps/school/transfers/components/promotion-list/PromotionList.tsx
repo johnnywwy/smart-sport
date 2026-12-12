@@ -35,6 +35,7 @@ export function PromotionList({
         data={{ ...table.data, items: toRows(table.data.items) }}
         config={{
           title: "毕业升学转入",
+          hideTitle: true,
           description:
             "原学校升级时送出，目标学校确认选班建档；未被确认前原学校可撤回。",
           searchable: false,

@@ -5,10 +5,12 @@ import { type RopeDeviceTarget, ropeDeviceStatusLabel } from "../../rope-state";
 import "./RopeDeviceList.css";
 
 export function RopeDeviceList({
+  title = "跳绳设备台账",
   boxes,
   onOpen,
   ...table
 }: Omit<DataTableProps<RopeDevice>, "config"> & {
+  title?: string;
   boxes: readonly RopeBox[];
   onOpen: (target: RopeDeviceTarget) => void;
 }) {
@@ -19,7 +21,7 @@ export function RopeDeviceList({
       <DataTable
         {...table}
         config={{
-          title: "跳绳设备台账",
+          title,
           description: "硬件绳与手机模拟绳统一台账，故障状态在此维护",
           searchPlaceholder: "设备序列号或二维码",
           searchMaxLength: 100,

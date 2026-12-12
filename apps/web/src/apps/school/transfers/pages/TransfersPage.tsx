@@ -121,6 +121,9 @@ function TransferWorkspace({ scope }: { scope: TransferScope }) {
 
   return (
     <section className="transfers-page">
+      <header className="transfers-heading">
+        <h1>转学管理</h1>
+      </header>
       <Tabs
         selectedKey={activeTab}
         onSelectionChange={(key) =>

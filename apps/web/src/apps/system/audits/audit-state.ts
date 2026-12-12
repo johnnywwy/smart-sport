@@ -42,6 +42,8 @@ export function auditQueryString(scope: AuditScope, query: TableQuery) {
       : {}),
   });
   return new URLSearchParams(
-    Object.entries(input).map(([key, value]) => [key, String(value)]),
+    Object.entries(input)
+      .filter(([, value]) => value !== undefined && value !== "")
+      .map(([key, value]) => [key, String(value)]),
   ).toString();
 }

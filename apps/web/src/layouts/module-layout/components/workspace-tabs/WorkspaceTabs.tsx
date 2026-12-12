@@ -8,11 +8,13 @@ export function WorkspaceTabs({
   tabs,
   current,
   onClose,
+  onCloseAll,
 }: {
   home: string;
   tabs: WorkspaceTab[];
   current: string;
   onClose: (path: string) => void;
+  onCloseAll?: () => void;
 }) {
   const navigate = useNavigate();
   const barRef = useRef<HTMLElement>(null);
@@ -40,6 +42,15 @@ export function WorkspaceTabs({
     bar.addEventListener("wheel", onWheel, { passive: false });
     return () => bar.removeEventListener("wheel", onWheel);
   }, []);
+  useEffect(() => {
+    if (!current) return;
+    const active = listRef.current?.querySelector<HTMLElement>(".is-active");
+    active?.scrollIntoView({
+      behavior: "smooth",
+      block: "nearest",
+      inline: "nearest",
+    });
+  }, [current]);
   return (
     <nav ref={barRef} className="workspace-tabs" aria-label="已打开的页面">
       <div ref={listRef} className="workspace-tabs-list">
@@ -92,6 +103,16 @@ export function WorkspaceTabs({
           </div>
         ))}
       </div>
+      {tabs.length >= 3 && onCloseAll && (
+        <Button
+          size="sm"
+          variant="ghost"
+          className="workspace-tabs-clear"
+          onPress={onCloseAll}
+        >
+          关闭全部
+        </Button>
+      )}
     </nav>
   );
 }

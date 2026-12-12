@@ -144,6 +144,9 @@ function TeacherWorkspace({
   }
   return (
     <section className="teachers-page">
+      <header className="teachers-heading">
+        <h1>教师管理</h1>
+      </header>
       <Tabs
         selectedKey={activeTab}
         onSelectionChange={(key) =>

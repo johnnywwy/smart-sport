@@ -45,6 +45,7 @@ export type TableRowAction<T> = {
 };
 export type TableConfig<T> = {
   title: string;
+  hideTitle?: boolean;
   description?: string;
   /** 接口没有关键字查询时关闭搜索输入，仍保留筛选。 */
   searchable?: boolean;

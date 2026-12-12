@@ -28,6 +28,7 @@ export function AccessorList({
         data={{ ...data, items: toRows(data.items as SchoolAccessor[]) }}
         config={{
           title: "当前可访问人员",
+          hideTitle: true,
           description:
             "公司人员按自身数据范围直接访问，代理商人员以学校授权为准；这里只显示姓名与能做的事。",
           searchable: false,

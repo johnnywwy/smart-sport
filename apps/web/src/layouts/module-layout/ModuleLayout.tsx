@@ -91,6 +91,12 @@ export function ModuleLayout({
           if (path === pathname)
             navigate(pathAfterClosingTab(visible, path, pathname, home));
         }}
+        onCloseAll={() => {
+          for (const tab of visible) {
+            useWorkspaceTabs.getState().close(scope, tab.path);
+          }
+          if (pathname !== home) navigate(home);
+        }}
       />
       <div className="module-workspace">
         <div

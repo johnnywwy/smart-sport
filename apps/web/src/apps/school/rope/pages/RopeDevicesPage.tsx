@@ -1,11 +1,9 @@
-import { Button, Spinner, Tabs } from "@heroui/react";
+import { Button, Spinner } from "@heroui/react";
 import type { RopeBox, RopeDevice } from "@smart-sport/contracts";
 import { useQuery } from "@tanstack/react-query";
-import type { ReactNode } from "react";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { useAcademicSelection } from "../../../../shared/hooks/use-academic-selection";
 import { RopeBoxForm } from "../components/rope-box-form/RopeBoxForm";
-import { RopeBoxList } from "../components/rope-box-list/RopeBoxList";
 import { RopeDeviceForm } from "../components/rope-device-form/RopeDeviceForm";
 import { RopeDeviceList } from "../components/rope-device-list/RopeDeviceList";
 import {
@@ -18,10 +16,13 @@ import { useRopeLedger } from "../hooks/use-ropes";
 import type { RopeDeviceTarget } from "../rope-state";
 import "./RopeDevicesPage.css";
 
+type ContainerSelection =
+  | { kind: "all" }
+  | { kind: "personal" }
+  | { kind: "box"; id: string };
+
 /**
- * Web 后台跳绳设备台账（T-236）：充电箱与跳绳 DataTable 台账，
- * 增改删、故障状态、个人绑定与回箱都走真实接口（allowedActions 按行点亮）；
- * 二维码以确定性方块图展示 qrToken 明文，不新增 QR 依赖。
+ * Web 后台跳绳设备台账（T-236）：左侧充电箱/归属窄栏 + 右侧跳绳设备主从台账。
  */
 export function RopeDevicesPage({
   identityId,
@@ -50,7 +51,8 @@ export function RopeDevicesPage({
         >
           {academic.status.loading ? (
             <>
-              <Spinner size="sm" /> 正在加载学年学期…
+              <Spinner size="sm" />
+              正在加载当前学年学期…
             </>
           ) : academic.status.error ? (
             <>
@@ -75,9 +77,14 @@ export function RopeDevicesPage({
 }
 
 function RopeDevicesWorkspace({ scope }: { scope: RopeScope }) {
-  const [activeTab, setActiveTab] = useState<"devices" | "boxes">("devices");
-  const [boxesQuery, setBoxesQuery] = useState(initialRopeQuery);
+  const [boxesQuery] = useState(() => ({
+    ...initialRopeQuery(),
+    pageSize: 50,
+  }));
   const [devicesQuery, setDevicesQuery] = useState(initialRopeQuery);
+  const [selection, setSelection] = useState<ContainerSelection>({
+    kind: "all",
+  });
   const [target, setTarget] = useState<RopeDeviceTarget | null>(null);
   const data = useRopeLedger(scope, boxesQuery, devicesQuery);
   const mutations = useRopeMutations(scope);
@@ -102,31 +109,144 @@ function RopeDevicesWorkspace({ scope }: { scope: RopeScope }) {
     return fresh;
   };
 
+  const selectContainer = (next: ContainerSelection) => {
+    setSelection(next);
+    setDevicesQuery((prev) => {
+      const nextFilters = { ...prev.filters };
+      delete nextFilters.boxId;
+      delete nextFilters.ownership;
+      if (next.kind === "personal") {
+        nextFilters.ownership = "personal";
+      } else if (next.kind === "box") {
+        nextFilters.boxId = next.id;
+      }
+      return { ...prev, page: 1, filters: nextFilters };
+    });
+  };
+
+  const selectedBox =
+    selection.kind === "box" ? findBox(selection.id) : undefined;
+  const listTitle =
+    selection.kind === "personal"
+      ? "学生个人绳"
+      : selectedBox
+        ? selectedBox.name
+        : "全部跳绳设备";
+
   const studentOptionsQuery = useQuery(ropeStudentOptions(scope));
   const studentOptions = studentOptionsQuery.data ?? [];
 
   return (
     <section className="rope-devices-page">
-      <Tabs
-        selectedKey={activeTab}
-        onSelectionChange={(key) =>
-          setActiveTab(key === "boxes" ? "boxes" : "devices")
-        }
-      >
-        <Tabs.ListContainer>
-          <Tabs.List aria-label="跳绳台账视图">
-            <Tabs.Tab id="devices">
-              跳绳设备
-              <Tabs.Indicator />
-            </Tabs.Tab>
-            <Tabs.Tab id="boxes">
-              充电箱
-              <Tabs.Indicator />
-            </Tabs.Tab>
-          </Tabs.List>
-        </Tabs.ListContainer>
-        <Tabs.Panel id="devices">
+      <header className="rope-devices-header">
+        <h1>跳绳设备台账</h1>
+      </header>
+      <div className="rope-devices-workspace">
+        <aside className="rope-box-sidebar" aria-label="充电箱与归属筛选">
+          <div className="rope-box-items">
+            <div
+              className="rope-box-row"
+              data-selected={selection.kind === "all"}
+            >
+              <Button
+                variant="ghost"
+                className="rope-box-item"
+                onPress={() => selectContainer({ kind: "all" })}
+              >
+                <span className="rope-box-name">全部设备</span>
+              </Button>
+            </div>
+            <div
+              className="rope-box-row"
+              data-selected={selection.kind === "personal"}
+            >
+              <Button
+                variant="ghost"
+                className="rope-box-item"
+                onPress={() => selectContainer({ kind: "personal" })}
+              >
+                <span className="rope-box-name">学生个人绳</span>
+              </Button>
+            </div>
+          </div>
+
+          <div className="rope-box-divider" />
+          <div className="rope-box-section-label">充电箱（{boxes.length}）</div>
+
+          {data.boxes.isPending ? (
+            <div className="rope-box-state" role="status">
+              <Spinner size="sm" />
+              <span>加载充电箱…</span>
+            </div>
+          ) : data.boxes.isError ? (
+            <div className="rope-box-state" role="alert">
+              <span>充电箱加载失败</span>
+              <Button
+                size="sm"
+                variant="secondary"
+                onPress={() => void data.boxes.refetch()}
+              >
+                重试
+              </Button>
+            </div>
+          ) : boxes.length === 0 ? (
+            <p className="rope-box-empty">暂无充电箱</p>
+          ) : (
+            <div className="rope-box-items">
+              {boxes.map((box) => {
+                const active =
+                  selection.kind === "box" && selection.id === box.id;
+                const canUpdate = box.allowedActions.includes("update");
+                return (
+                  <div
+                    key={box.id}
+                    className="rope-box-row"
+                    data-selected={active}
+                  >
+                    <Button
+                      variant="ghost"
+                      className="rope-box-item"
+                      onPress={() =>
+                        selectContainer({ kind: "box", id: box.id })
+                      }
+                    >
+                      <span className="rope-box-name" title={box.name}>
+                        {box.name}
+                      </span>
+                      <span className="rope-box-cap">{box.capacity}槽</span>
+                    </Button>
+                    {canUpdate && (
+                      <span className="rope-box-actions">
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="rope-box-action"
+                          onPress={() =>
+                            setTarget({ mode: "update-box", id: box.id })
+                          }
+                        >
+                          编辑
+                        </Button>
+                      </span>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          <Button
+            variant="secondary"
+            className="rope-box-create"
+            onPress={() => setTarget({ mode: "create-box" })}
+          >
+            新增充电箱
+          </Button>
+        </aside>
+
+        <div className="rope-devices-main">
           <RopeDeviceList
+            title={listTitle}
             scopeKey={JSON.stringify([scope, "devices"])}
             boxes={boxes}
             data={
@@ -146,29 +266,9 @@ function RopeDevicesWorkspace({ scope }: { scope: RopeScope }) {
             }}
             onOpen={setTarget}
           />
-        </Tabs.Panel>
-        <Tabs.Panel id="boxes">
-          <RopeBoxList
-            scopeKey={JSON.stringify([scope, "boxes"])}
-            data={
-              data.boxes.data ?? {
-                items: [],
-                total: 0,
-                page: boxesQuery.page,
-                pageSize: boxesQuery.pageSize,
-              }
-            }
-            query={boxesQuery}
-            onQueryChange={setBoxesQuery}
-            status={{
-              loading: data.boxes.isPending,
-              error: data.boxes.isError,
-              onRetry: () => void data.boxes.refetch(),
-            }}
-            onOpen={setTarget}
-          />
-        </Tabs.Panel>
-      </Tabs>
+        </div>
+      </div>
+
       {target?.mode === "create-box" || target?.mode === "update-box" ? (
         <RopeBoxForm
           scopeKey={scopeKey}

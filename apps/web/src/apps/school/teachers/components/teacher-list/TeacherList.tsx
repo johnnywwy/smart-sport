@@ -40,7 +40,7 @@ export function TeacherList(
         description: "教师资料与任课安排；手机号默认脱敏。",
         searchPlaceholder: "教师姓名",
         searchMaxLength: 100,
-        recycleBin: true,
+        hideTitle: true,
         permissions: [
           ...(canCreate ? ["school:teacher:create" as const] : []),
           ...(canImport ? ["school:teacher:import" as const] : []),

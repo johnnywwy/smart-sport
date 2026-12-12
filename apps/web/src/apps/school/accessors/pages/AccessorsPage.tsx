@@ -43,6 +43,9 @@ function AccessorsWorkspace({ scope }: { scope: AccessorScope }) {
   };
   return (
     <section className="accessors-page">
+      <header className="accessors-heading">
+        <h1>谁能访问本校数据</h1>
+      </header>
       <Tabs
         selectedKey={activeTab}
         onSelectionChange={(key) =>
