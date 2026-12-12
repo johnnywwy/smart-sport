@@ -31,7 +31,6 @@ export function OpsPage({ identityId }: { identityId: string }) {
       <header className="ops-page-header">
         <div>
           <h1>平台运维</h1>
-          <p>查看队列死信、学校库迁移状态与失败任务，并按权限重试。</p>
         </div>
         <Button variant="secondary" onPress={refresh}>
           刷新

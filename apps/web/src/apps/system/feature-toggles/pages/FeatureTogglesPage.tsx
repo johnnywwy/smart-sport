@@ -31,10 +31,6 @@ export function FeatureTogglesPage({ identityId }: { identityId: string }) {
       <header className="feature-toggles-header">
         <div>
           <h1>功能开关</h1>
-          <p>
-            按全局、学校、组织三级关停功能。最具体层级优先，无行默认开启；关闭后导航隐藏且接口返回
-            13007。
-          </p>
         </div>
         <Button variant="primary" onPress={() => setTarget({ kind: "create" })}>
           新增开关

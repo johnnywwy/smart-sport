@@ -52,7 +52,6 @@ export function DepartmentsPage({
         <div className="departments-heading-row">
           <div>
             <h1>组织架构</h1>
-            <p>部门是树形的，可以一层层往下建。拖动部门可以换上级。</p>
           </div>
           {canDelete ? (
             <Button variant="secondary" onPress={() => setRecycleOpen(true)}>

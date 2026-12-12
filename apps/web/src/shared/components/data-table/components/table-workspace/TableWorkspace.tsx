@@ -85,7 +85,6 @@ export function TableWorkspace<T extends TableRecord>({
             <h1>{config.title}</h1>
             {headingAccessory}
           </div>
-          {config.description && <p>{config.description}</p>}
         </div>
         {!query.deleted && <TableActions config={config} />}
       </header>
