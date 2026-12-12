@@ -1,11 +1,15 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { Cell, CellGroup } from "../../shared/components/cell/Cell";
 import { MobileShell } from "../../shared/components/mobile-shell/MobileShell";
 import { PullRefresh } from "../../shared/components/pull-refresh/PullRefresh";
 import { useCurrentCalendar } from "../../shared/hooks/mobile/use-current-calendar";
+import { useTeacherRopeSessions } from "../../shared/hooks/mobile/use-teacher-rope";
 import { useSession } from "../../shared/stores/session";
 import { ClassScoreEntry } from "./components/class-score-entry/ClassScoreEntry";
 import { ClassStudents } from "./components/class-students/ClassStudents";
+import { RopeConsole } from "./components/rope-console/RopeConsole";
+import { RopeSessionCreate } from "./components/rope-session-create/RopeSessionCreate";
 import { SportTaskForm } from "./components/sport-task-form/SportTaskForm";
 import { SportTasks } from "./components/sport-tasks/SportTasks";
 import { TeacherClasses } from "./components/teacher-classes/TeacherClasses";
@@ -17,8 +21,15 @@ type OpenClass = {
   className: string;
 };
 
+type OpenRopeSession = {
+  sessionId: string;
+  classKind: "admin" | "teaching";
+  classId: string;
+};
+
 /**
- * 教师班级页（T-214）：只列本人任教的行政班与教学班，点班进学生名单。
+ * 教师班级页（T-214）：只列本人任教的行政班与教学班，点班进学生名单，
+ * 并提供跳绳课堂群控与遥控台（T-235）入口：建场后进同一页控场。
  * 名单只展示姓名与学号，证件号与手机号不下发。
  * 点进班级后同页提供成绩录入与已录入回看（T-225 拆出项），
  * 学年学期未设置时只提示，不渲染录入表单。
@@ -27,6 +38,24 @@ export function TeacherClassesPage() {
   const identity = useSession((s) => s.currentIdentity);
   const queryClient = useQueryClient();
   const [openClass, setOpenClass] = useState<OpenClass | null>(null);
+  const [openRope, setOpenRope] = useState<OpenRopeSession | null>(null);
+  const schoolId = identity?.orgId ?? "";
+
+  if (openRope) {
+    return (
+      <MobileShell title="跳绳课堂群控" identityType={identity?.type}>
+        <main className="teacher-classes-page">
+          <RopeConsoleSection
+            schoolId={schoolId}
+            sessionId={openRope.sessionId}
+            classKind={openRope.classKind}
+            classId={openRope.classId}
+            onBack={() => setOpenRope(null)}
+          />
+        </main>
+      </MobileShell>
+    );
+  }
 
   if (openClass) {
     return (
@@ -37,6 +66,17 @@ export function TeacherClassesPage() {
             classId={openClass.classId}
             className={openClass.className}
             onBack={() => setOpenClass(null)}
+          />
+          <TeacherRopeOpenSection
+            kind={openClass.kind}
+            classId={openClass.classId}
+            onOpenRope={(sessionId) =>
+              setOpenRope({
+                sessionId,
+                classKind: openClass.kind,
+                classId: openClass.classId,
+              })
+            }
           />
           <TeacherClassScoreSection
             kind={openClass.kind}
@@ -69,9 +109,130 @@ export function TeacherClassesPage() {
             <h2 className="teacher-classes-section-title">我布置的运动任务</h2>
             <SportTasks />
           </section>
+          <section aria-label="跳绳课堂群控">
+            <h2 className="teacher-classes-section-title">跳绳课堂群控</h2>
+            <RopeSessionCreate
+              onCreated={(sessionId) =>
+                setOpenRope({ sessionId, classKind: "admin", classId: "" })
+              }
+            />
+            <TeacherRopeSessionList
+              onOpenRope={(sessionId, classId) =>
+                setOpenRope({ sessionId, classKind: "admin", classId })
+              }
+            />
+          </section>
         </main>
       </PullRefresh>
     </MobileShell>
+  );
+}
+
+function RopeConsoleSection({
+  schoolId,
+  sessionId,
+  classKind,
+  classId,
+  onBack,
+}: {
+  schoolId: string;
+  sessionId: string;
+  classKind: "admin" | "teaching";
+  classId: string;
+  onBack: () => void;
+}) {
+  const calendar = useCurrentCalendar();
+  const academicYearId = calendar.data?.academicYear?.id;
+  const semesterId = calendar.data?.semester?.id;
+  if (calendar.isPending) {
+    return <p>正在加载学年学期…</p>;
+  }
+  if (!academicYearId || !semesterId || !classId) {
+    return (
+      <p>学校尚未设置当前学年学期，或尚未选定班级，暂时无法进入群控台。</p>
+    );
+  }
+  return (
+    <RopeConsole
+      schoolId={schoolId}
+      sessionId={sessionId}
+      classKind={classKind}
+      classId={classId}
+      calendar={{ academicYearId, semesterId }}
+      onBack={onBack}
+    />
+  );
+}
+
+/** 班级页内跳绳入口：列出本人范围内场次，点进群控台；新建场次在班级页顶部完成。 */
+function TeacherRopeOpenSection({
+  kind,
+  classId,
+  onOpenRope,
+}: {
+  kind: "admin" | "teaching";
+  classId: string;
+  onOpenRope: (sessionId: string) => void;
+}) {
+  const sessions = useTeacherRopeSessions();
+  const items = (sessions.data?.items ?? []).filter((s) =>
+    s.classIds.includes(classId),
+  );
+  return (
+    <section aria-label="跳绳课堂群控">
+      <h2 className="teacher-classes-section-title">跳绳课堂群控</h2>
+      {sessions.isPending ? (
+        <p>正在加载跳绳场次…</p>
+      ) : sessions.isError ? (
+        <p>跳绳场次加载失败。</p>
+      ) : items.length === 0 ? (
+        <p>这个班还没有跳绳场次，回班级列表新建一场。</p>
+      ) : (
+        <CellGroup>
+          {items.map((s) => (
+            <Cell
+              key={s.id}
+              title={s.title}
+              value={s.status}
+              description="点进群控台考勤、领绳、投屏遥控"
+              onPress={() => onOpenRope(s.id)}
+            />
+          ))}
+        </CellGroup>
+      )}
+      <p className="teacher-classes-hint">
+        班型：{kind === "admin" ? "行政班" : "教学班"}
+      </p>
+    </section>
+  );
+}
+
+function TeacherRopeSessionList({
+  onOpenRope,
+}: {
+  onOpenRope: (sessionId: string, classId: string) => void;
+}) {
+  const sessions = useTeacherRopeSessions();
+  const items = sessions.data?.items ?? [];
+  if (sessions.isPending) return <p>正在加载跳绳场次…</p>;
+  if (sessions.isError) return <p>跳绳场次加载失败。</p>;
+  if (items.length === 0) {
+    return (
+      <p className="teacher-classes-hint">还没有跳绳场次，上方新建第一场。</p>
+    );
+  }
+  return (
+    <CellGroup>
+      {items.map((s) => (
+        <Cell
+          key={s.id}
+          title={s.title}
+          value={`${s.recordCount} 条成绩`}
+          description={`${s.status} · 到课 ${s.presentCount} 人`}
+          onPress={() => onOpenRope(s.id, s.classIds[0] ?? "")}
+        />
+      ))}
+    </CellGroup>
   );
 }
 
