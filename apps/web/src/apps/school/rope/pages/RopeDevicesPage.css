@@ -1,0 +1,33 @@
+.rope-devices-page {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.rope-devices-header {
+  display: flex;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.rope-devices-header h1 {
+  margin: 0;
+  font-size: 22px;
+}
+
+.rope-devices-header p {
+  margin: 4px 0 0;
+  width: 100%;
+  color: var(--muted, #667085);
+  font-size: 14px;
+}
+
+.rope-devices-state {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted, #667085);
+  font-size: 14px;
+}

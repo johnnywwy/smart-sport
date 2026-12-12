@@ -1,0 +1,60 @@
+.rope-session-detail {
+  max-width: 720px;
+}
+
+.rope-session-detail-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.rope-session-detail-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.rope-session-detail-meta {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0;
+}
+
+.rope-session-detail-meta dt {
+  color: var(--muted, #667085);
+  font-size: 12px;
+}
+
+.rope-session-detail-meta dd {
+  margin: 2px 0 0;
+  font-size: 14px;
+}
+
+.rope-session-detail-state {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--muted, #667085);
+  font-size: 14px;
+}
+
+.rope-session-detail-records {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.rope-session-detail-record {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 14px;
+}
+
+.rope-session-detail-sync p {
+  margin: 0 0 6px;
+  font-size: 14px;
+}

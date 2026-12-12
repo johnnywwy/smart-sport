@@ -15,14 +15,23 @@ const schoolMenus = new Set([
   "rollover",
   "transfers",
   "agent-grants",
+  "accessors",
 ]);
 /** 引用真实导航声明，不另造菜单或权限。 */
 export function schoolMenuPermissions(key: string) {
-  if (!schoolMenus.has(key)) return [];
-  const menu = moduleDefinitions
-    .find((item) => item.code === "base")
-    ?.groups.flatMap<ModuleMenuDefinition>((group) => group.menus)
-    .find((item) => item.key === key);
+  const isRopeMenu = key === "rope-device" || key === "rope-session";
+  if (!schoolMenus.has(key) && !isRopeMenu) return [];
+  let menu: ModuleMenuDefinition | undefined;
+  for (const item of moduleDefinitions) {
+    for (const group of item.groups) {
+      const found = group.menus.find((candidate) => candidate.key === key);
+      if (found) {
+        menu = found as ModuleMenuDefinition;
+        break;
+      }
+    }
+    if (menu) break;
+  }
   return (menu?.features ?? []).flatMap((feature) => {
     const parsed = scopePermissionSchema.safeParse(
       `${feature.app}:${feature.feature}:view`,
