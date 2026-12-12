@@ -33,8 +33,7 @@ export function MajorList({
       <DataTable
         {...table}
         config={{
-          title: "专业",
-          description: collegeName,
+          title: collegeName ? `${collegeName} · 专业` : "专业",
           searchPlaceholder: "专业名称",
           searchMaxLength: 100,
           permissions: [
