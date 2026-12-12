@@ -1,0 +1,78 @@
+.rope-pk {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.rope-pk-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.rope-pk-head h2 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.rope-pk-badge {
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--muted-bg, #eef2f6);
+  font-size: 12px;
+}
+
+.rope-pk-live {
+  color: #027a48;
+  font-size: 12px;
+}
+
+.rope-pk-offline {
+  color: var(--muted, #667085);
+  font-size: 12px;
+}
+
+.rope-pk-block {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px;
+  border: 1px solid var(--border, #e4e7ec);
+  border-radius: 16px;
+  background: var(--surface, #fff);
+}
+
+.rope-pk-block h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.rope-pk-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.rope-pk-invite {
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: 6px;
+}
+
+.rope-pk-side-red {
+  color: #b42318;
+  font-weight: 600;
+}
+
+.rope-pk-side-blue {
+  color: #175cd3;
+  font-weight: 600;
+}
+
+.rope-pk-winner {
+  color: #b54708;
+  font-weight: 700;
+}

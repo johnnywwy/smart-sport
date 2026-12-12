@@ -9,6 +9,7 @@ import { useSession } from "../../shared/stores/session";
 import { ClassScoreEntry } from "./components/class-score-entry/ClassScoreEntry";
 import { ClassStudents } from "./components/class-students/ClassStudents";
 import { RopeConsole } from "./components/rope-console/RopeConsole";
+import { RopePkConsole } from "./components/rope-pk/RopePkConsole";
 import { RopeSessionCreate } from "./components/rope-session-create/RopeSessionCreate";
 import { SportTaskForm } from "./components/sport-task-form/SportTaskForm";
 import { SportTasks } from "./components/sport-tasks/SportTasks";
@@ -27,6 +28,10 @@ type OpenRopeSession = {
   classId: string;
 };
 
+type OpenRopePk = {
+  active: true;
+};
+
 /**
  * 教师班级页（T-214）：只列本人任教的行政班与教学班，点班进学生名单，
  * 并提供跳绳课堂群控与遥控台（T-235）入口：建场后进同一页控场。
@@ -39,7 +44,21 @@ export function TeacherClassesPage() {
   const queryClient = useQueryClient();
   const [openClass, setOpenClass] = useState<OpenClass | null>(null);
   const [openRope, setOpenRope] = useState<OpenRopeSession | null>(null);
+  const [openPk, setOpenPk] = useState<OpenRopePk | null>(null);
   const schoolId = identity?.orgId ?? "";
+
+  if (openPk) {
+    return (
+      <MobileShell title="连麦 PK 控场" identityType={identity?.type}>
+        <main className="teacher-classes-page">
+          <TeacherRopePkSection
+            schoolId={schoolId}
+            onBack={() => setOpenPk(null)}
+          />
+        </main>
+      </MobileShell>
+    );
+  }
 
   if (openRope) {
     return (
@@ -122,9 +141,47 @@ export function TeacherClassesPage() {
               }
             />
           </section>
+          <section aria-label="连麦 PK">
+            <h2 className="teacher-classes-section-title">连麦 PK</h2>
+            <p className="teacher-classes-hint">
+              跨班/跨校连麦：发起建房或凭 6 位邀请码应战，双方就绪后房主发令。
+            </p>
+            <CellGroup>
+              <Cell
+                title="连麦 PK 控场"
+                value="进入"
+                description="建房/凭邀请码加入、就绪、远程发令与急停、赛后战报"
+                onPress={() => setOpenPk({ active: true })}
+              />
+            </CellGroup>
+          </section>
         </main>
       </PullRefresh>
     </MobileShell>
+  );
+}
+
+/** 连麦 PK 入口（T-239）：本校场次取本人范围内的场次列表，服务端按权限与订阅裁决。 */
+function TeacherRopePkSection({
+  schoolId,
+  onBack,
+}: {
+  schoolId: string;
+  onBack: () => void;
+}) {
+  const sessions = useTeacherRopeSessions();
+  if (sessions.isPending) {
+    return <p>正在加载跳绳场次…</p>;
+  }
+  if (sessions.isError) {
+    return <p>跳绳场次加载失败。</p>;
+  }
+  return (
+    <RopePkConsole
+      schoolId={schoolId}
+      sessions={sessions.data?.items ?? []}
+      onBack={onBack}
+    />
   );
 }
 
