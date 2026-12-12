@@ -1,0 +1,40 @@
+.rope-competitions-page {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 20px;
+}
+
+.rope-competitions-header h1 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.rope-competitions-block {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px;
+  border: 1px solid var(--border, #e4e7ec);
+  border-radius: 16px;
+  background: var(--surface, #fff);
+}
+
+.rope-competitions-block h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.rope-competitions-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.rope-competitions-winner {
+  color: #b54708;
+  font-weight: 700;
+}

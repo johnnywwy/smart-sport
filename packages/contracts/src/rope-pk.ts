@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { idSchema, timestampSchema, versionSchema } from "./common.js";
-import { ropePairCodeSchema } from "./rope-screen.js";
+import { ropePairCodeSchema } from "./rope-pair-code.js";
 import { ropeSessionModeSchema } from "./rope-sessions.js";
 
 /**

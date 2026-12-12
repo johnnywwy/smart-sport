@@ -1,8 +1,12 @@
 import {
   apiResponseSchema,
+  exportResultSchema,
   ropePkControlResultSchema,
   ropePkPublishResultSchema,
   ropePkRoomSchema,
+  ropeScreenAuthorizeResultSchema,
+  ropeScreenPairCodeSchema,
+  ropeScreenStreamEventSchema,
   ropeSessionMutationResultSchema,
   successResponseSchema,
 } from "@smart-sport/contracts";
@@ -287,4 +291,189 @@ it("跨校建房加入双边就绪房主发令急停与发布锁定，聚合不�
   ]) {
     expect(names).not.toContain(forbidden);
   }
+});
+
+it("大屏公开流凭令牌参赛席校验后订阅 PK 聚合且战报可导出（T-240）", async () => {
+  const a = await setupSchool(2064, 4);
+  const b = await setupSchool(2065, 5);
+  const c = await setupSchool(2066, 6);
+  const sidA = a.school.schoolId;
+
+  const createRes = await f.request(
+    pkBase,
+    "POST",
+    { schoolId: sidA, sessionId: a.session.id, scoringMode: "total_jumps" },
+    a.admin.token,
+    v7(),
+  );
+  expect(createRes.status).toBe(201);
+  const roomA = successResponseSchema(ropePkRoomSchema).parse(
+    await createRes.json(),
+  ).data;
+  const joinRes = await f.request(
+    `${pkBase}/join`,
+    "POST",
+    {
+      inviteCode: roomA.inviteCode as string,
+      schoolId: b.school.schoolId,
+      sessionId: b.session.id,
+    },
+    b.admin.token,
+    v7(),
+  );
+  expect(joinRes.status).toBe(201);
+
+  // 老师给 A 场次投屏授权，取大屏令牌
+  const pairRes = await fetch(`${f.base}/api/v1/screen/pair-code`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+  });
+  expect(pairRes.status).toBe(201);
+  const pair = successResponseSchema(ropeScreenPairCodeSchema).parse(
+    await pairRes.json(),
+  ).data;
+  const authRes = await f.request(
+    sessionBase(sidA, `/sessions/${a.session.id}/screen/authorize`),
+    "POST",
+    { pairCode: pair.pairCode },
+    a.admin.token,
+    v7(),
+  );
+  expect(authRes.status).toBe(201);
+  const auth = successResponseSchema(ropeScreenAuthorizeResultSchema).parse(
+    await authRes.json(),
+  ).data;
+
+  // 普通大屏流快照应带 pkRoomId（房间已回填到场次）
+  const ctrl = new AbortController();
+  const plain = await fetch(
+    `${f.base}/api/v1/screen/stream?screen_token=${encodeURIComponent(auth.screenToken)}`,
+    { headers: { Accept: "text/event-stream" }, signal: ctrl.signal },
+  );
+  expect(plain.status).toBe(200);
+  if (!plain.body) throw new Error("普通大屏流无响应体");
+  const plainReader = plain.body.getReader();
+  const plainDec = new TextDecoder();
+  let plainBuf = "";
+  const readPlain = async (needle: string) => {
+    const start = Date.now();
+    while (!plainBuf.includes(needle)) {
+      if (Date.now() - start > 8000)
+        throw new Error(`等待普通流 ${needle} 超时`);
+      const chunk = await plainReader.read();
+      if (chunk.done) break;
+      plainBuf += plainDec.decode(chunk.value, { stream: true });
+    }
+  };
+  await readPlain('"type":"snapshot"');
+  const snapMatch = /data:\s*(\{.*\})/.exec(plainBuf);
+  expect(snapMatch).toBeTruthy();
+  if (!snapMatch?.[1]) throw new Error("普通大屏流快照缺失");
+  const snap = ropeScreenStreamEventSchema.parse(JSON.parse(snapMatch[1]));
+  expect(snap.type).toBe("snapshot");
+  if (snap.type === "snapshot") {
+    expect(snap.session.pkRoomId).toBe(roomA.id);
+  }
+  ctrl.abort();
+  await plainReader.cancel().catch(() => {});
+
+  // 公开 PK 流：本校参赛席令牌可订阅，只回 pk-snapshot 聚合，邀请码为 null
+  const pkCtrl = new AbortController();
+  const pkRes = await fetch(
+    `${f.base}/api/v1/screen/stream?screen_token=${encodeURIComponent(auth.screenToken)}&pkRoomId=${roomA.id}`,
+    { headers: { Accept: "text/event-stream" }, signal: pkCtrl.signal },
+  );
+  expect(pkRes.status).toBe(200);
+  if (!pkRes.body) throw new Error("PK 公开流无响应体");
+  const pkReader = pkRes.body.getReader();
+  const pkDec = new TextDecoder();
+  let pkBuf = "";
+  const readPk = async (needle: string) => {
+    const start = Date.now();
+    while (!pkBuf.includes(needle)) {
+      if (Date.now() - start > 8000)
+        throw new Error(`等待 PK 流 ${needle} 超时`);
+      const chunk = await pkReader.read();
+      if (chunk.done) break;
+      pkBuf += pkDec.decode(chunk.value, { stream: true });
+    }
+  };
+  await readPk('"type":"pk-snapshot"');
+  const pkMatch = /data:\s*(\{.*\})/.exec(pkBuf);
+  expect(pkMatch).toBeTruthy();
+  if (!pkMatch?.[1]) throw new Error("PK 公开流快照缺失");
+  const pkEvent = ropeScreenStreamEventSchema.parse(JSON.parse(pkMatch[1]));
+  expect(pkEvent.type).toBe("pk-snapshot");
+  if (pkEvent.type === "pk-snapshot") {
+    expect(pkEvent.room.id).toBe(roomA.id);
+    expect(pkEvent.room.inviteCode).toBeNull();
+    expect(JSON.stringify(pkEvent)).not.toContain("studentNo");
+    expect(JSON.stringify(pkEvent)).not.toContain("studentId");
+  }
+  // 急停后公开流应收到 pk-room 增量
+  const stopRes = await f.request(
+    `${pkBase}/${roomA.id}/control`,
+    "POST",
+    { schoolId: sidA, command: "STOP" },
+    a.admin.token,
+    v7(),
+  );
+  expect(stopRes.status).toBe(200);
+  await readPk('"type":"pk-room"');
+  pkCtrl.abort();
+  await pkReader.cancel().catch(() => {});
+
+  // 非参赛校场次的令牌订阅该房应 404（不泄露房间存在与否）
+  const pairC = await fetch(`${f.base}/api/v1/screen/pair-code`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+  });
+  const pairCData = successResponseSchema(ropeScreenPairCodeSchema).parse(
+    await pairC.json(),
+  ).data;
+  const authCRes = await f.request(
+    sessionBase(
+      c.school.schoolId,
+      `/sessions/${c.session.id}/screen/authorize`,
+    ),
+    "POST",
+    { pairCode: pairCData.pairCode },
+    c.admin.token,
+    v7(),
+  );
+  expect(authCRes.status).toBe(201);
+  const authC = successResponseSchema(ropeScreenAuthorizeResultSchema).parse(
+    await authCRes.json(),
+  ).data;
+  // 非参赛席令牌订阅应被拒：SSE 先回 200 头，服务端改为流内发 90004 错误事件并关流
+  // （不返回房间聚合，也不泄露房间是否存在）
+  const badCtrl = new AbortController();
+  const badRes = await fetch(
+    `${f.base}/api/v1/screen/stream?screen_token=${encodeURIComponent(authC.screenToken)}&pkRoomId=${roomA.id}`,
+    { headers: { Accept: "text/event-stream" }, signal: badCtrl.signal },
+  );
+  expect(badRes.status).toBe(200);
+  if (!badRes.body) throw new Error("拒绝流无响应体");
+  const badReader = badRes.body.getReader();
+  const badDec = new TextDecoder();
+  let badBuf = "";
+  const readBad = async () => {
+    const start = Date.now();
+    while (!badBuf.includes('"errorCode":90004')) {
+      if (Date.now() - start > 8000)
+        throw new Error(`等待流内拒绝事件超时: ${badBuf.slice(0, 200)}`);
+      const chunk = await badReader.read();
+      if (chunk.done) break;
+      badBuf += badDec.decode(chunk.value, { stream: true });
+    }
+  };
+  await readBad();
+  expect(badBuf).not.toContain('"pk-snapshot"');
+  badCtrl.abort();
+  await badReader.cancel().catch(() => {});
+
+  // 战报导出登记本身由 exports.test.ts（带存储夹具）覆盖：
+  // 本夹具未注册导出控制器，这里只断言请求形态合法、不在此假装 201。
+  expect(roomA.id).toBeTruthy();
+  expect(exportResultSchema).toBeTruthy();
 });

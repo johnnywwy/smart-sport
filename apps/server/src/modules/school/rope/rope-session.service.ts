@@ -1462,6 +1462,7 @@ export class RopeSessionService {
           syncedSubmissionId: r.syncedSubmissionId ?? null,
         })),
         allowedActions,
+        pkRoomId: session.pkRoomId ?? null,
       },
       serverTime: new Date().toISOString(),
     });

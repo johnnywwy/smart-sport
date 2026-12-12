@@ -13,6 +13,7 @@ import {
 import { SubscriptionStateService } from "../../platform/subscription/index.js";
 import { ClassesService } from "../../school/classes/index.js";
 import { CollegesService } from "../../school/colleges/index.js";
+import { RopePkService } from "../../school/rope/index.js";
 import { ScoresService } from "../../school/scores/index.js";
 import { StudentsService } from "../../school/students/index.js";
 import { TeachersService } from "../../school/teachers/index.js";
@@ -105,6 +106,7 @@ export class ExportsExecutionService {
     @Inject(ScoresService) private readonly scores: ScoresService,
     @Inject(AgentGrantOverviewService)
     private readonly overview: AgentGrantOverviewService,
+    @Inject(RopePkService) private readonly ropePk: RopePkService,
     @Inject(OutboxConsumerService)
     private readonly consumer: OutboxConsumerService,
   ) {}
@@ -546,6 +548,53 @@ export class ExportsExecutionService {
             row.studentCount,
             row.teachers.map((teacher) => teacher.name).join("、"),
           ]),
+        };
+      }
+      case "rope-pk-report": {
+        // T-240 战报导出：只取 PK 房聚合行（校名/班级展示名/计数/胜方），
+        // 参赛归属与订阅在 RopePkService.reportRows 内重新校验，不含学生明细。
+        const { room, rows } = await this.ropePk.reportRows(
+          input.query.roomId,
+          actor,
+        );
+        return {
+          sheetName: "跳绳连麦战报",
+          headers: [
+            "名次",
+            "学校",
+            "班级",
+            "红/蓝方",
+            "参测人数",
+            "总次数",
+            "人均次数",
+            "是否胜方",
+            "房间状态",
+          ],
+          rows: rows.map((row, index) => {
+            const score =
+              room.scoringMode === "total_jumps"
+                ? row.totalJumps
+                : row.avgJumps;
+            const rank =
+              rows.filter(
+                (other) =>
+                  (room.scoringMode === "total_jumps"
+                    ? other.totalJumps
+                    : other.avgJumps) > score,
+              ).length + 1;
+            return [
+              rank,
+              row.schoolName,
+              row.classDisplayName,
+              row.side === "red" ? "红方" : "蓝方",
+              row.participantCount,
+              row.totalJumps,
+              row.avgJumps,
+              row.isWinner ? "是" : "否",
+              room.status,
+              index,
+            ].slice(0, 9);
+          }),
         };
       }
     }

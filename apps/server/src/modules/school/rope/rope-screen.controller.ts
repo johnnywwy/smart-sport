@@ -46,6 +46,7 @@ import { Idempotent } from "../../../idempotency.js";
 import { SkipRateLimit } from "../../../rate-limit.js";
 import { ApiZodResponse, ZodRequest } from "../../../zod-route.js";
 import type { IdentityContext } from "../../platform/identity-context/index.js";
+import { RopePkService } from "./rope-pk.service.js";
 import { RopeScreenStore } from "./rope-screen.store.js";
 import { RopeSessionService } from "./rope-session.service.js";
 
@@ -266,6 +267,7 @@ export class RopeScreenPublicController {
   constructor(
     @Inject(RopeSessionService) private readonly sessions: RopeSessionService,
     @Inject(RopeScreenStore) private readonly screenStore: RopeScreenStore,
+    @Inject(RopePkService) private readonly pk: RopePkService,
   ) {}
 
   @PublicRoute()
@@ -287,6 +289,7 @@ export class RopeScreenPublicController {
   async stream(
     @Query("screen_token") screenToken: string | undefined,
     @Headers("x-screen-token") headerToken: string | undefined,
+    @Query("pkRoomId") pkRoomId: string | undefined,
     @SseSignal() signal: AbortSignal,
   ): Promise<MessageEvent[]> {
     const token = (screenToken ?? headerToken ?? "").trim();
@@ -345,6 +348,74 @@ export class RopeScreenPublicController {
     }
     const binding = await this.screenStore.resolveToken(token);
     if (!binding) throw new ApiException(20705);
+    // T-240：带 pkRoomId 时先校验令牌绑定场次确属该房参赛席；
+    // SSE 已先回 200 头，方法体内抛错改不了状态码，故校验不过时在流内
+    // 发一条 pk-room 错误事件并立即关流（不泄露房间是否存在），普通单场流不受影响。
+    if (pkRoomId) {
+      let pkSnap: Awaited<ReturnType<RopePkService["screenRoomSnapshot"]>>;
+      try {
+        pkSnap = await this.pk.screenRoomSnapshot(pkRoomId, binding);
+      } catch {
+        const denied = new Observable<MessageEvent>((subscriber) => {
+          subscriber.next({
+            data: {
+              type: "pk-room",
+              room: null,
+              errorCode: 90004,
+              serverTime: new Date().toISOString(),
+            },
+            type: "pk-room",
+          } as MessageEvent);
+          subscriber.complete();
+        });
+        return denied as unknown as MessageEvent[];
+      }
+      const pkLive = new Observable<MessageEvent>((subscriber) => {
+        if (signal.aborted) {
+          subscriber.complete();
+          return;
+        }
+        const onAbort = () => subscriber.complete();
+        signal.addEventListener("abort", onAbort, { once: true });
+        const inner = this.pk.pkStream(pkRoomId).subscribe({
+          next: (event) => {
+            const roomEvent = event as {
+              type?: string;
+              room?: unknown;
+              serverTime?: string;
+            };
+            if (!roomEvent.room) return;
+            subscriber.next({
+              data: {
+                type: "pk-room",
+                room: roomEvent.room,
+                serverTime: roomEvent.serverTime ?? new Date().toISOString(),
+              },
+              type: "pk-room",
+            } as MessageEvent);
+          },
+          error: (err) => subscriber.error(err),
+          complete: () => subscriber.complete(),
+        });
+        return () => {
+          signal.removeEventListener("abort", onAbort);
+          inner.unsubscribe();
+        };
+      });
+      return concat(
+        [
+          {
+            data: {
+              type: "pk-snapshot",
+              room: pkSnap.room,
+              serverTime: pkSnap.serverTime,
+            },
+            type: "pk-snapshot",
+          } as MessageEvent,
+        ],
+        pkLive,
+      ) as unknown as MessageEvent[];
+    }
     const snapshot = await this.sessions.screenSnapshotByToken(
       binding.schoolId,
       binding.sessionId,

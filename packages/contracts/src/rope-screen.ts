@@ -1,5 +1,7 @@
 import { z } from "zod";
 import { idSchema, timestampSchema, versionSchema } from "./common.js";
+import { ropePairCodeSchema } from "./rope-pair-code.js";
+import { ropePkRoomSchema } from "./rope-pk.js";
 import {
   ropeControlResultSchema,
   ropeSessionAllowedActionSchema,
@@ -11,12 +13,10 @@ import { sportItemCodeSchema } from "./sports.js";
  * T-233 免登投屏、手机遥控与成绩联动契约（spec 20 第 4.4/4.6/6 节）。
  * 投屏码与 screenToken 只做不透明字符串形状校验，签发、TTL 与吊销在服务端。
  * 大屏 payload 只含班级展示名与计数，姓名、学号、证件、手机号永不出现。
+ * 配对码 schema 已抽到 rope-pair-code.ts 叶子模块，避免与 rope-pk 循环依赖，
+ * 并经 index.ts 统一再导出，调用方仍从 contracts 根导入。
  */
-export const ropePairCodeSchema = z
-  .string()
-  .trim()
-  .regex(/^\d{6}$/, "投屏码应为 6 位数字");
-export type RopePairCode = z.infer<typeof ropePairCodeSchema>;
+export { type RopePairCode, ropePairCodeSchema } from "./rope-pair-code.js";
 
 export const ropeScreenPairParamsSchema = z.strictObject({
   pairCode: ropePairCodeSchema,
@@ -115,6 +115,8 @@ export const ropeScreenSessionSchema = z.strictObject({
   classNames: z.array(z.string().trim().min(1).max(128)),
   students: z.array(ropeScreenStudentSchema),
   allowedActions: z.array(ropeSessionAllowedActionSchema),
+  /** T-240：本场次所属 PK 房（未建房为 null），大屏据此订阅公开 PK 聚合流。 */
+  pkRoomId: idSchema.nullable(),
 });
 
 /** 大屏快照：只给计数与班级展示名；状态 finished/locked 后 screen_token 由服务端吊销，流为 waiting。 */
@@ -154,11 +156,30 @@ export const ropeScreenRemoteEventSchema = z.strictObject({
   soundOn: z.boolean().nullable(),
   serverTime: timestampSchema,
 });
+/**
+ * T-240 大屏 PK 事件：免登流按 screen_token 校验参赛场次后订阅 PK 房聚合流，
+ * 事件只含房间聚合快照（校名、班级展示名、计数、胜方），不含学生明细；
+ * 邀请码在公开流里恒为 null，由服务端 decorate 时按校过滤。
+ */
+export const ropeScreenPkSnapshotSchema = z.strictObject({
+  type: z.literal("pk-snapshot"),
+  room: ropePkRoomSchema,
+  serverTime: timestampSchema,
+});
+export type RopeScreenPkSnapshot = z.infer<typeof ropeScreenPkSnapshotSchema>;
+export const ropeScreenPkRoomSchema = z.strictObject({
+  type: z.literal("pk-room"),
+  room: ropePkRoomSchema,
+  serverTime: timestampSchema,
+});
+export type RopeScreenPkRoomEvent = z.infer<typeof ropeScreenPkRoomSchema>;
 export const ropeScreenStreamEventSchema = z.discriminatedUnion("type", [
   ropeScreenStreamSnapshotSchema,
   ropeScreenWaitingSchema,
   ropeScreenAuthorizedSchema,
   ropeScreenRemoteEventSchema,
+  ropeScreenPkSnapshotSchema,
+  ropeScreenPkRoomSchema,
   z.strictObject({
     type: z.literal("control"),
     sessionId: idSchema,
@@ -262,6 +283,7 @@ export const ropeScreenSnapshotExample: RopeScreenStreamEvent = {
       },
     ],
     allowedActions: ["control"],
+    pkRoomId: null,
   },
   serverTime: "2026-09-01T08:01:00+08:00",
 };

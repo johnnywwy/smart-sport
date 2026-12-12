@@ -14,7 +14,7 @@ const calendar = {
 };
 const studentQuery = { ...calendar, page: 1, pageSize: 100 };
 
-test("导出功能白名单固定为当前已接入的七个列表", () => {
+test("导出功能白名单固定为当前已接入的列表（含跳绳连麦战报）", () => {
   assert.deepEqual(exportFeatureSchema.options, [
     "student",
     "class",
@@ -24,8 +24,27 @@ test("导出功能白名单固定为当前已接入的七个列表", () => {
     "major",
     "score",
     "agent-grant-overview",
+    "rope-pk-report",
   ]);
   assert.throws(() => exportOptionsQuerySchema.parse({ feature: "member" }));
+});
+
+test("连麦战报导出只接受 roomId 聚合查询并拒绝额外字段", () => {
+  const parsed = exportRequestSchema.parse({
+    feature: "rope-pk-report",
+    query: { roomId: "01955635-2780-7000-8000-000000000401" },
+  });
+  assert.equal(parsed.feature, "rope-pk-report");
+  assert.equal(parsed.query.roomId, "01955635-2780-7000-8000-000000000401");
+  assert.throws(() =>
+    exportRequestSchema.parse({
+      feature: "rope-pk-report",
+      query: {
+        roomId: "01955635-2780-7000-8000-000000000401",
+        studentId: "01955635-2780-7000-8000-000000000999",
+      },
+    }),
+  );
 });
 
 test("导出能力只返回两个独立布尔值", () => {

@@ -20,7 +20,11 @@ import { ClassesPage } from "../../apps/school/classes";
 import { CollegesPage } from "../../apps/school/colleges";
 import { SchoolProfilePage } from "../../apps/school/profiles";
 import { RolloverPage } from "../../apps/school/rollover";
-import { RopeDevicesPage, RopeSessionsPage } from "../../apps/school/rope";
+import {
+  RopeCompetitionsPage,
+  RopeDevicesPage,
+  RopeSessionsPage,
+} from "../../apps/school/rope";
 import { ScoresPage } from "../../apps/school/scores";
 import { SportsPage } from "../../apps/school/sports";
 import { StudentsPage } from "../../apps/school/students";
@@ -397,6 +401,29 @@ export function WorkbenchPage() {
         renderContent={(school, picker) => (
           <RopeSessionsPage
             key={`${identity.id}:${school.id}:rope-sessions`}
+            identityId={identity.id}
+            schoolId={school.id}
+            schoolPicker={picker}
+          />
+        )}
+      />
+    ) : routeSelected?.key === "rope-competition" &&
+      module.code === "rope" &&
+      (identity.type === "school" || identity.type === "teacher") ? (
+      <RopeCompetitionsPage
+        key={`${identity.id}:${identity.orgId}:rope-competitions`}
+        identityId={identity.id}
+        schoolId={identity.orgId}
+      />
+    ) : routeSelected?.key === "rope-competition" && module.code === "rope" ? (
+      <SchoolWorkspacePage
+        key={`${identity.id}:rope-competitions`}
+        identityId={identity.id}
+        name="跳绳 PK 战报"
+        permissions={ropeSchoolPermission(routeSelected)}
+        renderContent={(school, picker) => (
+          <RopeCompetitionsPage
+            key={`${identity.id}:${school.id}:rope-competitions`}
             identityId={identity.id}
             schoolId={school.id}
             schoolPicker={picker}

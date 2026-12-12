@@ -8,7 +8,8 @@ export type ExportFeatureCode =
   | "college"
   | "major"
   | "score"
-  | "agent-grant-overview";
+  | "agent-grant-overview"
+  | "rope-pk-report";
 
 export type ExportFeatureDefinition = {
   label: string;
@@ -60,6 +61,11 @@ export const exportFeatureDefinitions: Record<
   "agent-grant-overview": {
     label: "代理商授权总览",
     permission: "platform:grant:export",
+    sensitivePermission: null,
+  },
+  "rope-pk-report": {
+    label: "跳绳连麦战报",
+    permission: "rope:competition:publish",
     sensitivePermission: null,
   },
 };

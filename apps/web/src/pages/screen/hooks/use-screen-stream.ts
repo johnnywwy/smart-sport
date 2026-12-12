@@ -31,8 +31,14 @@ export function saveScreenToken(token: string | null) {
  * - 有令牌：直接连正式流；收到 revoked：清令牌回 waiting；
  * - 流断开（服务端关闭/网络抖动）：等待 2 秒以新一轮状态重连（waiting 取新码、live 重取快照）。
  * 用 EventSource 而非 fetch：免登接口不需要 Authorization 头，浏览器自动重连也由其托管。
+ * T-240：传入 pkRoomId 时，正式流改连带 pkRoomId 的公开 PK 聚合流
+ * （服务端凭 screen_token 校验本场次属该房参赛席，事件只含聚合快照）。
  */
-export function useScreenStream() {
+export function useScreenStream(
+  pkRoomId?: string | null,
+  options?: { enabled?: boolean },
+) {
+  const enabled = options?.enabled ?? true;
   const [token, setToken] = useState<string | null>(() => loadScreenToken());
   const [events, setEvents] = useState<RopeScreenStreamEvent[]>([]);
   const [connection, setConnection] = useState<"waiting" | "live" | "closed">(
@@ -44,6 +50,7 @@ export function useScreenStream() {
     setEvents((prev) => {
       // snapshot 全量覆盖，waiting 只留最新码，增量事件追加（上限 200 防内存膨胀）。
       if (event.type === "snapshot") return [event];
+      if (event.type === "pk-snapshot") return [event];
       if (event.type === "waiting")
         return [...prev.filter((e) => e.type !== "waiting"), event];
       return [...prev.slice(-199), event];
@@ -52,13 +59,17 @@ export function useScreenStream() {
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: 首轮连接，令牌变化由 authorized/revoked 分支内部重连
   useEffect(() => {
+    if (!enabled) return;
     let source: EventSource | null = null;
     let disposed = false;
     const connect = (currentToken: string | null) => {
       if (disposed) return;
-      const url = currentToken
-        ? `/api/v1/screen/stream?screen_token=${encodeURIComponent(currentToken)}`
-        : "/api/v1/screen/stream";
+      const base = pkRoomId
+        ? `/api/v1/screen/stream?screen_token=${encodeURIComponent(currentToken ?? "")}&pkRoomId=${encodeURIComponent(pkRoomId)}`
+        : currentToken
+          ? `/api/v1/screen/stream?screen_token=${encodeURIComponent(currentToken)}`
+          : "/api/v1/screen/stream";
+      const url = base;
       source = new EventSource(url);
       source.onopen = () => setConnection(currentToken ? "live" : "waiting");
       source.onmessage = (message) => {
@@ -102,6 +113,6 @@ export function useScreenStream() {
       if (timerRef.current != null) window.clearTimeout(timerRef.current);
     };
     // token 变化已由 authorized/revoked 分支内部重连，这里只跑首轮。
-  }, []);
+  }, [pkRoomId, enabled]);
   return { token, events, connection };
 }

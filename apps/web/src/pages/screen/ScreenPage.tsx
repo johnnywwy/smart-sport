@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { ScreenLive } from "./components/screen-live/ScreenLive";
+import { ScreenPk } from "./components/screen-pk/ScreenPk";
 import { useCountdownSound } from "./hooks/use-countdown-sound";
 import { useScreenStream } from "./hooks/use-screen-stream";
 import {
@@ -20,11 +21,32 @@ import "./ScreenPage.css";
  * 令牌存 sessionStorage（仅本标签页），刷新可续连；不写 localStorage。
  */
 export function ScreenPage() {
-  const { events } = useScreenStream();
   const [view, setView] = useState<ScreenView>("live");
   const [layout, setLayout] = useState<ScreenLayout>("bubble");
   const [soundOn, setSoundOn] = useState(true);
   const beep = useCountdownSound(soundOn);
+  // T-240：场次带 PK 房时，PK 视图改订阅公开聚合流；非 PK 视图仍走普通大屏流。
+  const { events } = useScreenStream();
+  const pkRoomId = useMemo(() => {
+    const snap = [...events].reverse().find((e) => e.type === "snapshot") as
+      | Extract<(typeof events)[number], { type: "snapshot" }>
+      | undefined;
+    return snap?.session.pkRoomId ?? null;
+  }, [events]);
+  const pkStream = useScreenStream(pkRoomId, {
+    enabled: Boolean(pkRoomId) && (view === "pk" || view === "podium"),
+  });
+  const pkRoom = useMemo(() => {
+    const pkEvent = [...pkStream.events]
+      .reverse()
+      .find((e) => e.type === "pk-snapshot" || e.type === "pk-room") as
+      | Extract<
+          (typeof pkStream.events)[number],
+          { type: "pk-snapshot" | "pk-room" }
+        >
+      | undefined;
+    return pkEvent?.room ?? null;
+  }, [pkStream.events]);
 
   const waiting = useMemo(
     () =>
@@ -93,7 +115,16 @@ export function ScreenPage() {
           {sessionStatusLabel(session.status)}
         </span>
       </header>
-      {view === "attendance" ? (
+      {view === "pk" || view === "podium" ? (
+        pkRoom ? (
+          <ScreenPk room={pkRoom} />
+        ) : (
+          <section aria-label="PK 对决" className="screen-podium">
+            <p>正在连接 PK 房间聚合流…</p>
+            <ScreenLive session={session} layout={layout} />
+          </section>
+        )
+      ) : view === "attendance" ? (
         <section aria-label="考勤领绳" className="screen-attendance">
           <p>已考勤进度与领绳状态由老师手机端同步，本屏只展示计数进度。</p>
           <p>
@@ -101,11 +132,6 @@ export function ScreenPage() {
             {session.students.filter((s) => s.durationSec > 0).length} 人
           </p>
           <ScreenLive session={session} layout={layout} />
-        </section>
-      ) : view === "podium" ? (
-        <section aria-label="领奖台" className="screen-podium">
-          <ScreenLive session={session} layout="ranking" />
-          <p className="screen-podium-note">比赛结束，成绩已锁定展示。</p>
         </section>
       ) : (
         <ScreenLive session={session} layout={layout} />

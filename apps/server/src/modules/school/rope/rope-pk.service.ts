@@ -727,6 +727,59 @@ export class RopePkService {
     return this.broadcast.pkStream(roomId);
   }
 
+  /**
+   * T-240 大屏免登订阅校验：凭据方必须用已授权投屏令牌绑定的
+   * (schoolId, sessionId) 命中本房参赛席之一，否则 404 不泄露房间存在与否。
+   * 返回恒不含邀请码的聚合视图（decorate 传 mySchoolId=null）。
+   */
+  async screenRoomSnapshot(
+    roomId: string,
+    binding: { schoolId: string; sessionId: string },
+  ) {
+    const { room, parts } = await this.loadRoom(roomId);
+    const mine = parts.find(
+      (p) =>
+        p.schoolId === binding.schoolId.toLowerCase() &&
+        p.sessionId === binding.sessionId.toLowerCase(),
+    );
+    if (!mine) throw notFound();
+    const hydrated = await Promise.all(
+      parts.map(async (p) => {
+        try {
+          return { ...p, ...(await this.hydrateAggregate(p)) };
+        } catch {
+          return p;
+        }
+      }),
+    );
+    const actorLike = {
+      identityId: room.hostIdentityId,
+    } as IdentityContext;
+    return ropePkStreamEventSchema.parse({
+      type: "snapshot",
+      room: this.decorate(room, hydrated, actorLike, null),
+      serverTime: new Date().toISOString(),
+    });
+  }
+
+  /** T-240 战报导出取数：仅参赛校、凭本校 competition publish/control 权限可取聚合行。 */
+  async reportRows(roomId: string, actor: IdentityContext) {
+    const { room, parts } = await this.loadRoom(roomId);
+    const withMine = parts.find((p) => p.schoolId === actor.orgId);
+    if (!withMine && room.hostIdentityId !== actor.identityId) throw notFound();
+    const hydrated = await Promise.all(
+      parts.map(async (p) => {
+        try {
+          return { ...p, ...(await this.hydrateAggregate(p)) };
+        } catch {
+          return p;
+        }
+      }),
+    );
+    const view = this.decorate(room, hydrated, actor, actor.orgId);
+    return { room: view, rows: view.participants };
+  }
+
   // 供集成测试与运维直接水合单场
   async hydrateParticipant(participantId: string) {
     const db = this.pkRepo.dbHandle();

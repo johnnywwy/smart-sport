@@ -35,6 +35,7 @@ export class ExportsController {
     "school:teaching-class:export",
     "school:college:export",
     "school:score:export",
+    "rope:competition:publish",
   )
   @ApiZodResponse(
     200,
@@ -58,6 +59,7 @@ export class ExportsController {
     "school:teacher:export",
     "school:teaching-class:export",
     "school:college:export",
+    "rope:competition:publish",
     "school:score:export",
   )
   @Idempotent("school.export.create", (context) => {
