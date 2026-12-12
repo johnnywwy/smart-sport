@@ -76,6 +76,7 @@ function GlobalSchoolSwitcherInner({
     <div className="global-school-switcher">
       <CurrentSchoolPicker
         name={context.selected?.name}
+        selectedId={context.selected?.id}
         data={schools.isFetching ? undefined : schools.data}
         query={query}
         onQueryChange={setQuery}

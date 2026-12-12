@@ -16,8 +16,23 @@ export function CurrentSchoolPicker({
         className="current-school-trigger"
         aria-busy={options.status.loading}
       >
+        <svg
+          className="current-school-icon"
+          width="15"
+          height="15"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.8"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M3 21h18M5 21V8l7-4 7 4v13M10 21v-5h4v5" />
+        </svg>
         <span>{name ?? "请选择学校"}</span>
         <svg
+          className="current-school-chevron"
           width="14"
           height="14"
           viewBox="0 0 24 24"
@@ -30,7 +45,7 @@ export function CurrentSchoolPicker({
         </svg>
       </Button>
       <Popover.Content
-        placement="bottom start"
+        placement="bottom end"
         className="current-school-popover"
       >
         <Popover.Dialog aria-label="选择当前学校">

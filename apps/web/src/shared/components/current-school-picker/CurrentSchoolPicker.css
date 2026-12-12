@@ -4,26 +4,36 @@
   height: 36px;
   min-height: 36px;
   max-width: min(360px, 70vw);
-  padding: 0 12px 0 14px;
+  padding: 0 12px;
   border-radius: 999px;
   background: var(--school-trigger-background);
   color: var(--school-trigger-foreground);
   gap: 6px;
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 500;
 }
 .current-school-trigger > span {
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
 }
-.current-school-trigger > svg {
+.current-school-icon {
   flex-shrink: 0;
+  opacity: 0.72;
+}
+.current-school-chevron {
+  flex-shrink: 0;
+  opacity: 0.65;
+  transition: transform 160ms ease-out;
+}
+.current-school-trigger[aria-expanded="true"] .current-school-chevron {
+  transform: rotate(180deg);
 }
 .current-school-popover {
   width: 320px;
-  max-width: 80vw;
-  border-radius: 14px;
-  padding: 6px;
+  max-width: calc(100vw - 24px);
+  border-radius: 16px;
+  padding: 10px;
 }
 .current-school-popover [data-slot="popover-dialog"] {
   padding: 0;
