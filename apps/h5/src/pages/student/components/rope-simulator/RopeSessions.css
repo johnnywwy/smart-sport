@@ -1,0 +1,19 @@
+.rope-sessions-state {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  color: var(--muted, #667085);
+}
+.rope-sessions-empty {
+  font-size: 14px;
+  color: var(--muted, #667085);
+}
+.rope-sessions-title {
+  margin: 16px 0 10px;
+  font-size: 16px;
+  font-weight: 600;
+}
+.rope-sessions-actions {
+  padding: 6px 0 10px;
+}

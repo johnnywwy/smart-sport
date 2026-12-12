@@ -9,6 +9,7 @@ import { SportTaskForm } from "../teacher/components/sport-task-form/SportTaskFo
 import { SportTasks } from "../teacher/components/sport-tasks/SportTasks";
 import { TeacherClasses } from "../teacher/components/teacher-classes/TeacherClasses";
 import { BindChildForm } from "./components/bind-child-form/BindChildForm";
+import { ChildRopeRecords } from "./components/child-rope-records/ChildRopeRecords";
 import { ChildSportsToday } from "./components/child-sports-today/ChildSportsToday";
 import { ChildSwitcher } from "./components/child-switcher/ChildSwitcher";
 import { MyChildren } from "./components/my-children/MyChildren";
@@ -117,7 +118,10 @@ export function HomePage() {
                 children.find((c) => c.studentIndexId === selectedId) ??
                 children[0];
               return selectedChild ? (
-                <ChildSportsToday child={selectedChild} />
+                <>
+                  <ChildSportsToday child={selectedChild} />
+                  <ChildRopeRecords child={selectedChild} />
+                </>
               ) : null;
             })()}
             {children.length === 0 ? (

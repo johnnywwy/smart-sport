@@ -20,7 +20,8 @@
     "react-aria-components": "1.22.1",
     "react-dom": "19.2.0",
     "react-router": "7.18.5",
-    "zustand": "5.1.0"
+    "zustand": "5.1.0",
+    "@smart-sport/domain": "workspace:*"
   },
   "devDependencies": {
     "@smart-sport/config": "workspace:*",

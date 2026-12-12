@@ -1,6 +1,7 @@
 import { Button, Spinner } from "@heroui/react";
 import { Cell, CellGroup } from "../../../../shared/components/cell/Cell";
 import { useSportItems } from "../../../../shared/hooks/mobile/use-student-sports";
+import { RopeSessions } from "../rope-simulator/RopeSessions";
 import { SportRecords } from "../sport-records/SportRecords";
 import { TodayTasks } from "../today-tasks/TodayTasks";
 import "./StudentSports.css";
@@ -43,6 +44,9 @@ export function StudentSports() {
             ))}
           </CellGroup>
         )}
+      </section>
+      <section aria-label="跳绳场次">
+        <RopeSessions />
       </section>
       <section aria-label="我的运动记录">
         <h2 className="student-sports-title">我的运动记录</h2>

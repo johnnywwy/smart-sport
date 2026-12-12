@@ -53,6 +53,7 @@ export * from "./rollover.js";
 export * from "./rope-devices.js";
 export * from "./rope-screen.js";
 export * from "./rope-sessions.js";
+export * from "./rope-student.js";
 export * from "./school-accessors.js";
 export * from "./school-profiles.js";
 export * from "./scope.js";

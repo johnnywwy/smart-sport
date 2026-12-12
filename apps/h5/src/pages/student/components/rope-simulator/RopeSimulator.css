@@ -1,0 +1,20 @@
+.rope-simulator {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.rope-sim-status {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.7;
+}
+.rope-sim-error {
+  margin: 0;
+  color: var(--danger, #b42318);
+  font-size: 13px;
+}
+.rope-sim-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}

@@ -70,6 +70,7 @@ export class RopeService {
           actor.identityId,
           "rope:device:view",
           schoolId,
+          actor.client,
         );
         const school = await this.tenants.forSchool(scope.schoolId);
         const result = await this.repository.boxList(
@@ -83,6 +84,7 @@ export class RopeService {
             actor.identityId,
             "rope:device:update",
             schoolId,
+            actor.client,
           );
           canUpdate =
             this.wholeSelection(s) || s.selection.schoolId === scope.schoolId;
@@ -150,6 +152,7 @@ export class RopeService {
           actor.identityId,
           "rope:device:view",
           schoolId,
+          actor.client,
         );
         const school = await this.tenants.forSchool(scope.schoolId);
         const studentRowIds = await this.studentRows(actor, scope.schoolId);
@@ -179,6 +182,7 @@ export class RopeService {
               actor.identityId,
               `rope:device:${action}`,
               schoolId,
+              actor.client,
             );
             caps[action] = true;
           } catch (e) {

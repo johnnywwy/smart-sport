@@ -16,6 +16,8 @@ import {
   ropeAttendanceMutationResultSchema,
   ropeAttendanceSchema,
   ropeControlResultSchema,
+  ropeGuardianRecordsQuerySchema,
+  ropeGuardianRecordsSchema,
   ropePublishResultSchema,
   ropeRecordListSchema,
   ropeRecordSchema,
@@ -26,6 +28,8 @@ import {
   ropeSessionListSchema,
   ropeSessionMutationResultSchema,
   ropeSessionSchema,
+  ropeStudentRecordsSchema,
+  ropeStudentSessionsSchema,
   type SubmitRopeAttendance,
   type SyncRopeScores,
   scoreLevelForScore,
@@ -40,6 +44,7 @@ import { TenantService } from "../../../infra/tenant/index.js";
 import { FilesService } from "../../foundation/files/index.js";
 import type { IdentityContext } from "../../platform/identity-context/index.js";
 import { IdentityContextService } from "../../platform/identity-context/index.js";
+import { GuardianLinksRepository } from "../../platform/mobile/index.js";
 import { SchoolDataScopeService } from "../data-scope/index.js";
 import { ScoresRepository } from "../scores/index.js";
 import { SportsRepository } from "../sports/index.js";
@@ -85,6 +90,8 @@ export class RopeSessionService {
     @Inject(ScoresRepository)
     private readonly scoreRepo: ScoresRepository,
     @Inject(SportsRepository) private readonly sportRepo: SportsRepository,
+    @Inject(GuardianLinksRepository)
+    private readonly guardianLinks: GuardianLinksRepository,
   ) {}
 
   private whole(scope: RopeScope) {
@@ -105,6 +112,7 @@ export class RopeSessionService {
       actor.identityId,
       permission as never,
       schoolId,
+      actor.client,
     );
   }
 
@@ -2141,5 +2149,199 @@ export class RopeSessionService {
 
   screenLiveStream(schoolId: string, sessionId: string) {
     return this.broadcast.screenStream(schoolId, sessionId);
+  }
+  // ── T-234 学生场次与家长只读 ──
+
+  private async ownStudentRows(
+    school: Awaited<ReturnType<typeof this.tenants.forSchool>>,
+    userId: string,
+  ) {
+    return this.ropeRepo.studentRowsForUser(school as never, userId);
+  }
+
+  async studentSessions(schoolId: string, actor: IdentityContext) {
+    const scope = await this.resolve(actor, "rope:session:view", schoolId);
+    const school = await this.tenants.forSchool(scope.schoolId);
+    const ownRows = await this.ownStudentRows(school, actor.userId);
+    if (!ownRows.length) return ropeStudentSessionsSchema.parse({ items: [] });
+    const classMap = await this.sessions.studentClassIds(
+      school.db as never,
+      school as never,
+      ownRows,
+    );
+    const ownClassIds = new Set(classMap.map((r) => r.classId));
+    const result = await this.sessions.sessionList(school as never, scope, {
+      page: 1,
+      pageSize: 100,
+    } as never);
+    const visible = result.items.filter((row) =>
+      row.classIds.some((id) => ownClassIds.has(id)),
+    );
+    const items = await Promise.all(
+      visible.map(async (row) => {
+        const records = await this.sessions.allRecords(school as never, row.id);
+        const mine = records.find((r) => ownRows.includes(r.studentId));
+        return {
+          id: row.id,
+          title: row.title,
+          sessionType: row.sessionType,
+          mode: row.mode,
+          status: row.status,
+          serverStartAt: row.serverStartAt?.toISOString() ?? null,
+          endedAt: row.endedAt?.toISOString() ?? null,
+          myRecord: mine
+            ? {
+                jumps: mine.jumps,
+                trips: mine.trips,
+                durationSec: mine.durationSec,
+              }
+            : null,
+          canReport:
+            actor.identityType === "student" && row.status === "running",
+        };
+      }),
+    );
+    return ropeStudentSessionsSchema.parse({ items });
+  }
+
+  async studentRecords(
+    schoolId: string,
+    query: { page: number; pageSize: number },
+    actor: IdentityContext,
+  ) {
+    const scope = await this.resolve(actor, "rope:session:view", schoolId);
+    const school = await this.tenants.forSchool(scope.schoolId);
+    const ownRows = await this.ownStudentRows(school, actor.userId);
+    if (!ownRows.length)
+      return ropeStudentRecordsSchema.parse({
+        items: [],
+        total: 0,
+        page: query.page,
+        pageSize: query.pageSize,
+      });
+    const sessions = await this.sessions.sessionList(school as never, scope, {
+      page: 1,
+      pageSize: 100,
+    } as never);
+    const rows: Array<{
+      id: string;
+      sessionId: string;
+      sessionTitle: string;
+      sessionStatus: string;
+      jumps: number;
+      trips: number;
+      durationSec: number;
+      rpmAvg: number | null;
+      rank: number | null;
+      recordedAt: string;
+    }> = [];
+    for (const session of sessions.items) {
+      const records = await this.sessions.allRecords(
+        school as never,
+        session.id,
+      );
+      for (const record of records) {
+        if (!ownRows.includes(record.studentId)) continue;
+        rows.push({
+          id: record.id,
+          sessionId: session.id,
+          sessionTitle: session.title,
+          sessionStatus: session.status,
+          jumps: record.jumps,
+          trips: record.trips,
+          durationSec: record.durationSec,
+          rpmAvg: record.rpmAvg ?? null,
+          rank: record.rank ?? null,
+          recordedAt: (record.updatedAt ?? record.createdAt).toISOString(),
+        });
+      }
+    }
+    rows.sort((a, b) => b.recordedAt.localeCompare(a.recordedAt));
+    const total = rows.length;
+    const start = (query.page - 1) * query.pageSize;
+    return ropeStudentRecordsSchema.parse({
+      items: rows.slice(start, start + query.pageSize),
+      total,
+      page: query.page,
+      pageSize: query.pageSize,
+    });
+  }
+
+  async guardianRecords(
+    schoolId: string,
+    query: { studentIndexId: string; page: number; pageSize: number },
+    actor: IdentityContext,
+  ) {
+    if (actor.identityType !== "parent") throw new ApiException(90004);
+    const sid = schoolId.toLowerCase();
+    const parsed = ropeGuardianRecordsQuerySchema.parse({
+      ...query,
+      studentIndexId: query.studentIndexId.toLowerCase(),
+    });
+    const link = await this.guardianLinks.findByUserAndStudent(
+      actor.userId,
+      parsed.studentIndexId,
+    );
+    if (!link || link.revokedAt) throw new ApiException(90004);
+    const scope = await this.resolve(actor, "rope:session:view", sid);
+    const school = await this.tenants.forSchool(scope.schoolId);
+    // 按平台绑定解析学校内学生行：guardian link 的 studentIndexId 对应 students.studentIndexId
+    const st = school.t.students;
+    const studentRows = await school.db
+      .select()
+      .from(st)
+      .where(eq(st.studentIndexId, parsed.studentIndexId))
+      .limit(1);
+    const student = studentRows[0];
+    if (!student || student.deletedAt) throw new ApiException(90004);
+    const sessions = await this.sessions.sessionList(school as never, scope, {
+      page: 1,
+      pageSize: 100,
+    } as never);
+    const rows: Array<{
+      id: string;
+      sessionId: string;
+      sessionTitle: string;
+      sessionStatus: string;
+      jumps: number;
+      trips: number;
+      durationSec: number;
+      rpmAvg: number | null;
+      rank: number | null;
+      recordedAt: string;
+    }> = [];
+    for (const session of sessions.items) {
+      const records = await this.sessions.allRecords(
+        school as never,
+        session.id,
+      );
+      for (const record of records) {
+        if (record.studentId !== student.id) continue;
+        rows.push({
+          id: record.id,
+          sessionId: session.id,
+          sessionTitle: session.title,
+          sessionStatus: session.status,
+          jumps: record.jumps,
+          trips: record.trips,
+          durationSec: record.durationSec,
+          rpmAvg: record.rpmAvg ?? null,
+          rank: record.rank ?? null,
+          recordedAt: (record.updatedAt ?? record.createdAt).toISOString(),
+        });
+      }
+    }
+    rows.sort((a, b) => b.recordedAt.localeCompare(a.recordedAt));
+    const total = rows.length;
+    const start = (parsed.page - 1) * parsed.pageSize;
+    return ropeGuardianRecordsSchema.parse({
+      studentIndexId: parsed.studentIndexId,
+      studentId: student.id,
+      studentName: student.name,
+      items: rows.slice(start, start + parsed.pageSize),
+      total,
+      page: parsed.page,
+      pageSize: parsed.pageSize,
+    });
   }
 }

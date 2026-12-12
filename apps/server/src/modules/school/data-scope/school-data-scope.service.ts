@@ -256,12 +256,15 @@ export class SchoolDataScopeService {
     identityId: string,
     permission: DeclaredPermissionCode,
     schoolId: string,
+    client: "admin" | "mobile" = "admin",
   ): Promise<Pick<SchoolRowScope, "schoolId" | "stageYears" | "selection">> {
     if (!idSchema.safeParse(schoolId).success) throw new ApiException(90004);
     schoolId = schoolId.toLowerCase();
     for (let attempt = 0; attempt < 3; attempt++) {
-      const { context: actor, revision } =
-        await this.contexts.loadSnapshot(identityId);
+      const { context: actor, revision } = await this.contexts.loadSnapshot(
+        identityId,
+        client,
+      );
       const option = actor.permissions.get(permission);
       if (!option || !permission.startsWith("rope:"))
         throw new ApiException(11101);

@@ -2,6 +2,7 @@ import type { IncomingMessage } from "node:http";
 import {
   Controller,
   Delete,
+  Get,
   Headers,
   HttpCode,
   Inject,
@@ -15,8 +16,11 @@ import {
 import {
   type RopeScreenAuthorize,
   type RopeScreenRemote,
+  ropeGuardianRecordsQuerySchema,
+  ropeGuardianRecordsSchema,
   ropePublishRequestSchema,
   ropePublishResultSchema,
+  ropeSchoolParamsSchema,
   ropeScoreSyncResultSchema,
   ropeScreenAuthorizeResultSchema,
   ropeScreenAuthorizeSchema,
@@ -25,12 +29,15 @@ import {
   ropeScreenRemoteResultSchema,
   ropeScreenRemoteSchema,
   ropeSessionParamsSchema,
+  ropeStudentRecordsSchema,
+  ropeStudentSessionsSchema,
   type SyncRopeScores,
   successResponseSchema,
   syncRopeScoresSchema,
 } from "@smart-sport/contracts";
 import { ClsService } from "nestjs-cls";
 import { concat, Observable } from "rxjs";
+import { z } from "zod";
 import { ApiException } from "../../../api-response.js";
 import { PublicRoute } from "../../../core/auth-policy.js";
 import { RequirePermissions } from "../../../core/permission.guard.js";
@@ -174,6 +181,58 @@ export class RopeScreenController {
       this.actor(),
       this.meta(req),
     );
+  }
+
+  @Get("student/sessions")
+  @RequirePermissions("rope:session:view")
+  @ApiZodResponse(
+    200,
+    successResponseSchema(ropeStudentSessionsSchema),
+    "学生本人场次",
+  )
+  studentSessions(
+    @ZodRequest("params", ropeSchoolParamsSchema) p: { schoolId: string },
+  ) {
+    return this.sessions.studentSessions(p.schoolId, this.actor());
+  }
+
+  @Get("student/records")
+  @RequirePermissions("rope:session:view")
+  @ApiZodResponse(
+    200,
+    successResponseSchema(ropeStudentRecordsSchema),
+    "学生本人跳绳记录",
+  )
+  studentRecords(
+    @ZodRequest("params", ropeSchoolParamsSchema) p: { schoolId: string },
+    @ZodRequest(
+      "query",
+      z.strictObject({
+        page: z.coerce.number().int().positive().default(1),
+        pageSize: z.coerce.number().int().positive().max(100).default(20),
+      }),
+    )
+    q: { page: number; pageSize: number },
+  ) {
+    return this.sessions.studentRecords(p.schoolId, q, this.actor());
+  }
+
+  @Get("guardian/records")
+  @RequirePermissions("rope:session:view")
+  @ApiZodResponse(
+    200,
+    successResponseSchema(ropeGuardianRecordsSchema),
+    "家长查看孩子跳绳记录",
+  )
+  guardianRecords(
+    @ZodRequest("params", ropeSchoolParamsSchema) p: { schoolId: string },
+    @ZodRequest("query", ropeGuardianRecordsQuerySchema) q: {
+      studentIndexId: string;
+      page: number;
+      pageSize: number;
+    },
+  ) {
+    return this.sessions.guardianRecords(p.schoolId, q, this.actor());
   }
 
   @Post("sessions/:sessionId/publish")

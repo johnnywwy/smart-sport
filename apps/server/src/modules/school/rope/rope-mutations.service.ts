@@ -121,6 +121,7 @@ export class RopeMutationsService {
       actor.identityId,
       perm as never,
       schoolId,
+      actor.client,
     );
     if (
       [
@@ -169,6 +170,7 @@ export class RopeMutationsService {
           actor.identityId,
           "rope:device:create",
           school.schoolId,
+          actor.client,
         );
         this.assertLedgerRange(scope);
         const id = v7();
@@ -228,6 +230,7 @@ export class RopeMutationsService {
         actor.identityId,
         "rope:device:update",
         school.schoolId,
+        actor.client,
       );
       this.assertLedgerRange(scope);
       const before = await this.repository.lockBox(
@@ -344,6 +347,7 @@ export class RopeMutationsService {
           actor.identityId,
           "rope:device:create",
           school.schoolId,
+          actor.client,
         );
         this.assertLedgerRange(scope);
         this.validateDeviceInput(
@@ -428,6 +432,7 @@ export class RopeMutationsService {
           actor.identityId,
           "rope:device:update",
           school.schoolId,
+          actor.client,
         );
         this.assertLedgerRange(scope);
         const before = await this.repository.lockDevice(
@@ -536,6 +541,7 @@ export class RopeMutationsService {
         actor.identityId,
         "rope:device:delete",
         school.schoolId,
+        actor.client,
       );
       this.assertLedgerRange(scope);
       const before = await this.repository.lockDevice(
@@ -641,6 +647,7 @@ export class RopeMutationsService {
         actor.identityId,
         "rope:device:bind",
         school.schoolId,
+        actor.client,
       );
       const targetStudentId = input.studentId.toLowerCase();
       if (actor.identityType === "student") {
@@ -727,6 +734,7 @@ export class RopeMutationsService {
         actor.identityId,
         "rope:device:bind",
         school.schoolId,
+        actor.client,
       );
       const before = await this.repository.lockDevice(
         tx,
@@ -811,6 +819,7 @@ export class RopeMutationsService {
         actor.identityId,
         "rope:device:bind",
         school.schoolId,
+        actor.client,
       );
       const before = await this.repository.lockDevice(
         tx,
@@ -1070,6 +1079,7 @@ export class RopeMutationsService {
           actor.identityId,
           "rope:device:bind",
           school.schoolId,
+          actor.client,
         );
         const session = await this.repository.lockSession(
           tx,
@@ -1216,6 +1226,7 @@ export class RopeMutationsService {
           actor.identityId,
           "rope:device:bind",
           school.schoolId,
+          actor.client,
         );
         const session = await this.repository.lockSession(
           tx,
@@ -1372,6 +1383,7 @@ export class RopeMutationsService {
         actor.identityId,
         "rope:device:bind",
         school.schoolId,
+        actor.client,
       );
       const session = await this.repository.lockSession(
         tx,
@@ -1445,12 +1457,18 @@ export class RopeMutationsService {
       await this.repository.lockFor(datasourceKey, tx, school.schoolId);
       // session_ended 由结束场次的权限在调用方校验；此处要求 bind 或 control 任一已在控制器层校验，服务层再按 bind 解析范围兜底
       await this.scopes
-        .resolveRope(actor.identityId, "rope:device:bind", school.schoolId)
+        .resolveRope(
+          actor.identityId,
+          "rope:device:bind",
+          school.schoolId,
+          actor.client,
+        )
         .catch(async () =>
           this.scopes.resolveRope(
             actor.identityId,
             "rope:session:control",
             school.schoolId,
+            actor.client,
           ),
         );
       const session = await this.repository.lockSession(
