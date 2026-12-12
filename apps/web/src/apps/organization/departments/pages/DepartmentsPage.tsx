@@ -2,7 +2,6 @@ import { Button, Spinner } from "@heroui/react";
 import type { Department, IdentitySummary } from "@smart-sport/contracts";
 import { type ReactNode, useState } from "react";
 import { DeleteDepartmentDialog } from "../components/delete-department-dialog/DeleteDepartmentDialog";
-import { DeletedDepartmentsPanel } from "../components/deleted-departments-panel/DeletedDepartmentsPanel";
 import { DepartmentDetail } from "../components/department-detail/DepartmentDetail";
 import {
   DepartmentDialog,
@@ -33,7 +32,6 @@ export function DepartmentsPage({
   const [selectedId, setSelectedId] = useState<string>();
   const [draft, setDraft] = useState<DepartmentDraft | null>(null);
   const [deletion, setDeletion] = useState<Department | null>(null);
-  const [recycleOpen, setRecycleOpen] = useState(false);
   const tree = data.tree.data;
   const rows = flattenDepartments(tree?.items ?? []);
   const selected =
@@ -45,7 +43,6 @@ export function DepartmentsPage({
   const selectSaved = (row: Department) => {
     setSelectedId(row.id);
   };
-  const canDelete = rows.some((row) => row.allowedActions.includes("delete"));
   return (
     <main className="departments-page">
       <header className="departments-heading">
@@ -53,11 +50,6 @@ export function DepartmentsPage({
           <div>
             <h1>组织架构</h1>
           </div>
-          {canDelete ? (
-            <Button variant="secondary" onPress={() => setRecycleOpen(true)}>
-              部门回收站
-            </Button>
-          ) : null}
         </div>
       </header>
       {data.tree.isPending ? (
@@ -153,18 +145,6 @@ export function DepartmentsPage({
           }}
         />
       )}
-      <DeletedDepartmentsPanel
-        identityId={identity.id}
-        open={recycleOpen}
-        onOpenChange={setRecycleOpen}
-        onRestore={async (row) => {
-          const restored = await data.restore(row.id, {
-            version: row.version,
-          });
-          setSelectedId(restored.id);
-          return restored;
-        }}
-      />
     </main>
   );
 }

@@ -36,7 +36,6 @@ export function TeachingClassList({
           description: "管理当前学年学期的选修教学班与学生名单",
           searchPlaceholder: "教学班名称",
           searchMaxLength: 100,
-          recycleBin: true,
           permissions: [
             ...(canCreate ? ["school:teaching-class:create" as const] : []),
             ...(canImport ? ["school:teaching-class:import" as const] : []),

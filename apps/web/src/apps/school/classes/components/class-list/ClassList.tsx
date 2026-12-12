@@ -60,7 +60,6 @@ export function ClassList({
           title: "班级管理",
           searchPlaceholder: "班级名称",
           searchMaxLength: 100,
-          recycleBin: true,
           permissions: [
             ...(canCreate ? ["school:class:create" as const] : []),
             ...(canImport ? ["school:class:import" as const] : []),

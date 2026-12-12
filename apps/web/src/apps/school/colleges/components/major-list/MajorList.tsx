@@ -69,7 +69,6 @@ export function MajorList({
               onPress: () => onOpen({ kind: "major", mode: "create" }),
             },
           ],
-          recycleBin: true,
           columns: [
             {
               id: "name",

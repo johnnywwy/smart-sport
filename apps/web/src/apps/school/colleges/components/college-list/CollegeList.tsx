@@ -43,31 +43,6 @@ export function CollegeList({
 
   return (
     <aside className="college-sidebar" aria-label="学院列表">
-      <div
-        className="college-sidebar-tabs"
-        role="tablist"
-        aria-label="学院视图"
-      >
-        <Button
-          size="sm"
-          variant="ghost"
-          className="college-sidebar-tab"
-          data-active={!query.deleted}
-          onPress={() => onQueryChange({ ...query, deleted: false, page: 1 })}
-        >
-          全部学院
-        </Button>
-        <Button
-          size="sm"
-          variant="ghost"
-          className="college-sidebar-tab"
-          data-active={Boolean(query.deleted)}
-          onPress={() => onQueryChange({ ...query, deleted: true, page: 1 })}
-        >
-          回收站
-        </Button>
-      </div>
-
       <Input
         aria-label="搜索学院名称"
         className="college-sidebar-search"
