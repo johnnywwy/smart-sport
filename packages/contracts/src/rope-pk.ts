@@ -120,6 +120,12 @@ export const ropePkRoomSchema = z.strictObject({
 });
 export type RopePkRoom = z.infer<typeof ropePkRoomSchema>;
 
+export const ropePkRoomListSchema = z.strictObject({
+  items: z.array(ropePkRoomSchema),
+  total: z.int().min(0),
+});
+export type RopePkRoomList = z.infer<typeof ropePkRoomListSchema>;
+
 export const ropePkControlResultSchema = z.strictObject({
   id: idSchema,
   version: versionSchema,
