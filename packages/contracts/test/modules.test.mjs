@@ -18,7 +18,7 @@ test("三个模块使用现有权限功能，菜单名、路径和分组符合�
   assert.deepEqual(moduleDefinitions[2].identityTypes, ["company"]);
   assert.equal(
     moduleDefinitions[0].groups.flatMap(({ menus }) => menus).length,
-    15,
+    16,
   );
   assert.equal(
     moduleDefinitions[1].groups.flatMap(({ menus }) => menus).length,
@@ -61,7 +61,7 @@ test("智能跳绳模块引用 rope 三个功能，路径位于模块内", () =>
   );
 });
 
-test("院系专业为独立菜单，位于班级管理之前且不混入班级权限", () => {
+test("院系专业与教学班管理为独立菜单，体育教学拆为独立分组", () => {
   const school = moduleDefinitions[0].groups.find(
     (group) => group.key === "school",
   );
@@ -71,19 +71,28 @@ test("院系专业为独立菜单，位于班级管理之前且不混入班级�
       "schools",
       "colleges",
       "classes",
+      "teaching-class",
       "students",
       "teachers",
-      "sports",
-      "scores",
     ],
+  );
+  const pe = moduleDefinitions[0].groups.find(
+    (group) => group.key === "pe-teaching",
+  );
+  assert.deepEqual(
+    pe.menus.map(({ key }) => key),
+    ["sports", "scores"],
   );
   const colleges = school.menus.find(({ key }) => key === "colleges");
   assert.equal(colleges.name, "院系专业");
   assert.equal(colleges.path, "/colleges");
   assert.deepEqual(colleges.features, [{ app: "school", feature: "college" }]);
   const classes = school.menus.find(({ key }) => key === "classes");
-  assert.deepEqual(classes.features, [
-    { app: "school", feature: "class" },
+  assert.deepEqual(classes.features, [{ app: "school", feature: "class" }]);
+  const teachingClass = school.menus.find(
+    ({ key }) => key === "teaching-class",
+  );
+  assert.deepEqual(teachingClass.features, [
     { app: "school", feature: "teaching-class" },
   ]);
   assert.equal(appRegistry.school.features.college.name, colleges.name);

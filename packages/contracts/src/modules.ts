@@ -94,10 +94,14 @@ export const moduleDefinitions = [
             name: "班级管理",
             path: "/classes",
             icon: "users",
-            features: [
-              { app: "school", feature: "class" },
-              { app: "school", feature: "teaching-class" },
-            ],
+            features: [{ app: "school", feature: "class" }],
+          },
+          {
+            key: "teaching-class",
+            name: "教学班管理",
+            path: "/teaching-classes",
+            icon: "users",
+            features: [{ app: "school", feature: "teaching-class" }],
           },
           {
             key: "students",
@@ -113,6 +117,12 @@ export const moduleDefinitions = [
             icon: "user-check",
             features: [{ app: "school", feature: "teacher" }],
           },
+        ],
+      },
+      {
+        key: "pe-teaching",
+        name: "体育教学",
+        menus: [
           {
             key: "sports",
             name: "运动任务",
