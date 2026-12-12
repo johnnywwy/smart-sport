@@ -13,3 +13,19 @@
   gap: 20px;
   min-width: 0;
 }
+.accessors-page > .tabs {
+  gap: 16px;
+}
+.accessors-page > .tabs > .tabs__list-container {
+  align-self: flex-start;
+  width: max-content;
+}
+.accessors-page > .tabs > .tabs__list-container .tabs__tab {
+  flex: none;
+  width: auto;
+  min-width: 96px;
+  white-space: nowrap;
+}
+.accessors-page > .tabs > .tabs__panel {
+  padding: 0;
+}

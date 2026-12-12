@@ -28,3 +28,20 @@
   display: flex;
   justify-content: flex-end;
 }
+
+.transfers-page > .tabs {
+  gap: 16px;
+}
+.transfers-page > .tabs > .tabs__list-container {
+  align-self: flex-start;
+  width: max-content;
+}
+.transfers-page > .tabs > .tabs__list-container .tabs__tab {
+  flex: none;
+  width: auto;
+  min-width: 88px;
+  white-space: nowrap;
+}
+.transfers-page > .tabs > .tabs__panel {
+  padding: 0;
+}

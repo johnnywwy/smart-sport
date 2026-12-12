@@ -41,7 +41,9 @@ export const teacherKey = (scope: TeacherScope) =>
 const defaults = { retry: false, staleTime: 0, refetchOnWindowFocus: true };
 const params = (input: Record<string, unknown>) =>
   new URLSearchParams(
-    Object.entries(input).map(([key, value]) => [key, String(value)]),
+    Object.entries(input)
+      .filter(([, value]) => value !== undefined && value !== "")
+      .map(([key, value]) => [key, String(value)]),
   );
 export const teachersOptions = (scope: TeacherScope, query: TableQuery) => {
   const input = teacherListInput(scope, query);

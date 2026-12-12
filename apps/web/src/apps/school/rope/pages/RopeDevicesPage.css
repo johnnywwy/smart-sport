@@ -31,3 +31,20 @@
   color: var(--muted, #667085);
   font-size: 14px;
 }
+
+.rope-devices-page > .tabs {
+  gap: 16px;
+}
+.rope-devices-page > .tabs > .tabs__list-container {
+  align-self: flex-start;
+  width: max-content;
+}
+.rope-devices-page > .tabs > .tabs__list-container .tabs__tab {
+  flex: none;
+  width: auto;
+  min-width: 88px;
+  white-space: nowrap;
+}
+.rope-devices-page > .tabs > .tabs__panel {
+  padding: 0;
+}
