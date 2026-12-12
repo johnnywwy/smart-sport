@@ -1,5 +1,26 @@
 # 地基 M1 进度记录
 
+## 2026-12-12 · 跳绳免登投屏、手机遥控与成绩联动后端（T-233）
+
+- 投屏码走 Redis：公开 `POST /api/v1/screen/pair-code` 签发 6 位数字码（5 分钟、一次性），
+  错码累计 5 次作废（20705）；`POST /sessions/:id/screen/authorize` 校验
+  `rope:session:control` 与任教/带班范围后消费码并签发 `screen_token`（2 小时，仅绑定单
+  `schoolId + sessionId`，纯只读）。大屏 `GET /api/v1/screen/stream` 无令牌时回 waiting，
+  有令牌时先发 snapshot（只有计数、班级展示名与场次标题，不含姓名/学号/证件/手机号），
+  后续只转发脱敏 telemetry/control/remote；DELETE screen 与 STOP/FINISH/LOCK 后立即吊销令牌并广播 revoked。
+- 手机遥控 `POST /sessions/:id/screen/remote`：VIEW_SWITCH/LAYOUT_SWITCH/SOUND_TOGGLE
+  只广播大屏事件并审计，START/PAUSE/STOP 复用群控状态机；STOP 同步吊销大屏令牌。
+- 成绩联动 `POST /sessions/:id/sync-scores`：仅 finished/locked 可转存，权限
+  `rope:session:sync_score`；按本校评分标准算分写入未发布草稿并回填 `syncedScoreId`，
+  同步写入关闭任务的运动记录回填 `syncedSubmissionId`；已转存/已有成绩/无标准均跳过计数，
+  重复调用幂等不新增。`POST /sessions/:id/publish` 复用 LOCK 锁定场次。
+- 验证：契约 188 项、全仓类型、Lint 通过；新增集成 3 项覆盖配对/错码/一次性、遥控广播、
+  大屏只读脱敏、下课吊销、转存草稿与运动记录防重及跨校 403；rope-sessions/rope-devices/scores 回归 7 项通过。
+- 部署注意：投屏码与令牌存 Redis，无新增迁移；大屏前端（T-237）与 H5 遥控台（T-235）、
+  Web 管理页（T-236）待接真实接口。
+
+# 地基 M1 进度记录
+
 ## 2026-12-12 · 跳绳拍照考勤与课堂群控实时后端（T-232）
 
 - 场次接口落地状态机：`draft → ready → running → paused → finished → locked`，

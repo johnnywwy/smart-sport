@@ -7,6 +7,11 @@ export {
   RopeLeaseTimeoutService,
 } from "./rope-lease-timeout.service.js";
 export { RopeMutationsService } from "./rope-mutations.service.js";
+export {
+  RopeScreenController,
+  RopeScreenPublicController,
+} from "./rope-screen.controller.js";
+export { RopeScreenStore } from "./rope-screen.store.js";
 export { RopeSessionRepository } from "./rope-session.repository.js";
 export { RopeSessionService } from "./rope-session.service.js";
 export { RopeSessionBroadcastService } from "./rope-session-broadcast.service.js";

@@ -7,18 +7,28 @@ import {
   type CreateRopeSession,
   createRopeSessionSchema,
   type RopeControl,
+  type RopeScoreSyncResult,
+  type RopeScreenRemote,
+  type RopeScreenRemoteResult,
   type RopeSessionListQuery,
   type RopeTelemetry,
   ropeAttendanceListSchema,
   ropeAttendanceMutationResultSchema,
   ropeAttendanceSchema,
   ropeControlResultSchema,
+  ropePublishResultSchema,
   ropeRecordListSchema,
   ropeRecordSchema,
+  ropeScoreSyncResultSchema,
+  ropeScreenAuthorizeResultSchema,
+  ropeScreenRemoteResultSchema,
+  ropeScreenStreamEventSchema,
   ropeSessionListSchema,
   ropeSessionMutationResultSchema,
   ropeSessionSchema,
   type SubmitRopeAttendance,
+  type SyncRopeScores,
+  scoreLevelForScore,
   type UpdateRopeSession,
   updateRopeSessionSchema,
 } from "@smart-sport/contracts";
@@ -31,8 +41,11 @@ import { FilesService } from "../../foundation/files/index.js";
 import type { IdentityContext } from "../../platform/identity-context/index.js";
 import { IdentityContextService } from "../../platform/identity-context/index.js";
 import { SchoolDataScopeService } from "../data-scope/index.js";
+import { ScoresRepository } from "../scores/index.js";
+import { SportsRepository } from "../sports/index.js";
 import { FaceRecognitionProvider } from "./face-recognition.provider.js";
 import { RopeRepository, type RopeScope } from "./rope.repository.js";
+import { RopeScreenStore } from "./rope-screen.store.js";
 import { RopeSessionRepository } from "./rope-session.repository.js";
 import { RopeSessionBroadcastService } from "./rope-session-broadcast.service.js";
 
@@ -68,6 +81,10 @@ export class RopeSessionService {
     @Inject(IdentityContextService)
     private readonly contexts: IdentityContextService,
     @Inject(TenantService) private readonly tenants: TenantService,
+    @Inject(RopeScreenStore) private readonly screenStore: RopeScreenStore,
+    @Inject(ScoresRepository)
+    private readonly scoreRepo: ScoresRepository,
+    @Inject(SportsRepository) private readonly sportRepo: SportsRepository,
   ) {}
 
   private whole(scope: RopeScope) {
@@ -1010,6 +1027,14 @@ export class RopeSessionService {
         version: parsed.version,
         serverTime: parsed.serverTime,
       });
+    if (parsed.status === "finished" || parsed.status === "locked") {
+      await this.screenStore.revokeToken(schoolId, pending?.id ?? sessionId);
+      await this.broadcast.publishScreen(schoolId, pending?.id ?? sessionId, {
+        type: "revoked",
+        sessionId: pending?.id ?? sessionId.toLowerCase(),
+        serverTime: parsed.serverTime,
+      });
+    }
     return parsed;
   }
 
@@ -1358,5 +1383,763 @@ export class RopeSessionService {
 
   sessionStream(schoolId: string, sessionId: string) {
     return this.broadcast.stream(schoolId, sessionId);
+  }
+
+  // ── T-233 投屏/遥控/转存 ──
+
+  private async classDisplayNames(
+    school: Awaited<ReturnType<typeof this.tenants.forSchool>>,
+    classIds: readonly string[],
+  ) {
+    const rows = await this.sessions.classRows(
+      school.db as never,
+      school as never,
+      classIds,
+    );
+    return rows.map((row) => {
+      const r = row as {
+        name?: string | null;
+        stage: number;
+        entryYear: number;
+        classNo: number;
+      };
+      return r.name ?? `${r.stage}年级${r.entryYear}级 ${r.classNo}班`;
+    });
+  }
+
+  async issueScreenPairCode() {
+    return this.screenStore.issuePairCode();
+  }
+
+  async screenSnapshot(
+    schoolId: string,
+    sessionId: string,
+    actor: IdentityContext,
+  ) {
+    const scope = await this.resolve(actor, "rope:session:view", schoolId);
+    const school = await this.tenants.forSchool(scope.schoolId);
+    const session = await this.visibleSession(
+      school.db as never,
+      school,
+      scope,
+      sessionId,
+      actor,
+    );
+    const records = await this.sessions.allRecords(school as never, session.id);
+    const classNames = await this.classDisplayNames(school, session.classIds);
+    const recordAllowed =
+      session.status === "finished" || session.status === "locked"
+        ? records.some((r) => !r.syncedScoreId && !r.syncedSubmissionId)
+        : false;
+    const allowedActions = [
+      ...(actor.permissions.has("rope:session:control") ? ["control"] : []),
+      ...(recordAllowed ? ["sync_score"] : []),
+    ] as never[];
+    return ropeScreenStreamEventSchema.parse({
+      type: "snapshot",
+      screenState: "live",
+      session: {
+        id: session.id,
+        title: session.title,
+        status: session.status,
+        serverStartAt: session.serverStartAt?.toISOString() ?? null,
+        endedAt: session.endedAt?.toISOString() ?? null,
+        classNames,
+        students: records.map((r) => ({
+          studentId: r.studentId,
+          jumps: r.jumps,
+          trips: r.trips,
+          durationSec: r.durationSec,
+          syncedScoreId: r.syncedScoreId ?? null,
+          syncedSubmissionId: r.syncedSubmissionId ?? null,
+        })),
+        allowedActions,
+      },
+      serverTime: new Date().toISOString(),
+    });
+  }
+
+  async authorizeScreen(
+    schoolId: string,
+    sessionId: string,
+    pairCode: string,
+    actor: IdentityContext,
+    meta: Metadata,
+  ) {
+    const normalizedCode = pairCode.trim();
+    const revision = await this.snapshotActors(actor);
+    if (!(await this.screenStore.pairExists(normalizedCode))) {
+      await this.screenStore.recordPairFailure(normalizedCode);
+      throw new ApiException(20705);
+    }
+    const result = await this.withTx(
+      schoolId,
+      async (tx, datasourceKey, school) => {
+        const scope = await this.resolve(
+          actor,
+          "rope:session:control",
+          schoolId,
+        );
+        await this.ropeRepo.lockFor(
+          datasourceKey,
+          tx as never,
+          school.schoolId,
+        );
+        const session = await this.sessions.lockSession(
+          tx as never,
+          school as never,
+          sessionId.toLowerCase(),
+        );
+        if (!session) throw new ApiException(90004);
+        if (["finished", "locked"].includes(session.status))
+          throw new ApiException(20704);
+        if (
+          !(await this.sessionClassesInScope(
+            tx as never,
+            school,
+            scope,
+            session.classIds,
+          ))
+        )
+          throw new ApiException(20707);
+        await this.audit(tx as never, datasourceKey, {
+          orgId: school.schoolId,
+          schoolId: school.schoolId,
+          userId: actor.userId,
+          identityId: actor.identityId,
+          action: "rope.screen.authorize",
+          targetType: "rope_session",
+          targetId: session.id,
+          changes: { screen: true },
+          ...meta,
+          createdAt: new Date(),
+        });
+        return { sessionId: session.id, schoolId: school.schoolId };
+      },
+    );
+    await this.assertCurrent(revision);
+    const consumed = await this.screenStore.consumePairCode(normalizedCode);
+    if (!consumed) {
+      await this.screenStore.recordPairFailure(normalizedCode);
+      throw new ApiException(20705);
+    }
+    const issued = await this.screenStore.issueToken({
+      schoolId: result.schoolId,
+      sessionId: result.sessionId,
+      authorizedByIdentityId: actor.identityId,
+      authorizedByUserId: actor.userId,
+    });
+    return ropeScreenAuthorizeResultSchema.parse({
+      screenToken: issued.token,
+      sessionId: result.sessionId,
+      schoolId: result.schoolId,
+      expiresAt: issued.expiresAt,
+    });
+  }
+
+  async disconnectScreen(
+    schoolId: string,
+    sessionId: string,
+    actor: IdentityContext,
+    meta: Metadata,
+  ) {
+    const revision = await this.snapshotActors(actor);
+    const targetId = sessionId.toLowerCase();
+    await this.withTx(schoolId, async (tx, datasourceKey, school) => {
+      const scope = await this.resolve(actor, "rope:session:control", schoolId);
+      await this.ropeRepo.lockFor(datasourceKey, tx as never, school.schoolId);
+      const session = await this.sessions.lockSession(
+        tx as never,
+        school as never,
+        targetId,
+      );
+      if (!session) throw new ApiException(90004);
+      if (
+        !(await this.sessionClassesInScope(
+          tx as never,
+          school,
+          scope,
+          session.classIds,
+        ))
+      )
+        throw new ApiException(20707);
+      await this.audit(tx as never, datasourceKey, {
+        orgId: school.schoolId,
+        schoolId: school.schoolId,
+        userId: actor.userId,
+        identityId: actor.identityId,
+        action: "rope.screen.disconnect",
+        targetType: "rope_session",
+        targetId: session.id,
+        changes: { screen: false },
+        ...meta,
+        createdAt: new Date(),
+      });
+      return session.id;
+    });
+    await this.assertCurrent(revision);
+    await this.screenStore.revokeToken(schoolId, targetId);
+    await this.broadcast.publishScreen(schoolId, targetId, {
+      type: "revoked",
+      sessionId: targetId,
+      serverTime: new Date().toISOString(),
+    });
+    return { revoked: true as const };
+  }
+
+  async remoteScreen(
+    schoolId: string,
+    sessionId: string,
+    input: RopeScreenRemote,
+    actor: IdentityContext,
+    meta: Metadata,
+  ): Promise<RopeScreenRemoteResult> {
+    const targetId = sessionId.toLowerCase();
+    let detail:
+      | {
+          id: string;
+          version: number;
+          status: string;
+          command: string;
+          serverTime: string;
+        }
+      | undefined;
+    const needsControl = ["START", "PAUSE", "STOP"].includes(input.command);
+    const serverTime = new Date().toISOString();
+    if (needsControl) {
+      const revision = await this.snapshotActors(actor);
+      const command = input.command as "START" | "PAUSE" | "STOP";
+      const controlled = await this.control(
+        schoolId,
+        targetId,
+        {
+          command,
+          ...(input.version !== undefined ? { version: input.version } : {}),
+        },
+        actor,
+        meta,
+      );
+      detail = {
+        id: controlled.id,
+        version: controlled.version,
+        status: controlled.status,
+        command: controlled.command,
+        serverTime: controlled.serverTime,
+      };
+      await this.assertCurrent(revision);
+      if (command === "STOP") {
+        await this.screenStore.revokeToken(schoolId, targetId);
+        await this.broadcast.publishScreen(schoolId, targetId, {
+          type: "revoked",
+          sessionId: targetId,
+          serverTime,
+        });
+        return ropeScreenRemoteResultSchema.parse({
+          command: input.command,
+          view: input.view ?? null,
+          layout: input.layout ?? null,
+          soundOn: input.soundOn ?? null,
+          sessionStatus: detail.status,
+          sessionVersion: detail.version,
+          serverTime,
+          detail,
+        });
+      }
+    } else {
+      const revision = await this.snapshotActors(actor);
+      await this.withTx(schoolId, async (tx, datasourceKey, school) => {
+        const scope = await this.resolve(
+          actor,
+          "rope:session:control",
+          schoolId,
+        );
+        await this.ropeRepo.lockFor(
+          datasourceKey,
+          tx as never,
+          school.schoolId,
+        );
+        const session = await this.sessions.lockSession(
+          tx as never,
+          school as never,
+          targetId,
+        );
+        if (!session) throw new ApiException(90004);
+        if (
+          !(await this.sessionClassesInScope(
+            tx as never,
+            school,
+            scope,
+            session.classIds,
+          ))
+        )
+          throw new ApiException(20707);
+        await this.audit(tx as never, datasourceKey, {
+          orgId: school.schoolId,
+          schoolId: school.schoolId,
+          userId: actor.userId,
+          identityId: actor.identityId,
+          action: "rope.screen.remote",
+          targetType: "rope_session",
+          targetId: session.id,
+          changes: {
+            command: input.command,
+            view: input.view ?? null,
+            layout: input.layout ?? null,
+            soundOn: input.soundOn ?? null,
+          },
+          ...meta,
+          createdAt: new Date(),
+        });
+        return session;
+      });
+      await this.assertCurrent(revision);
+    }
+    await this.broadcast.publishScreen(schoolId, targetId, {
+      type: "remote",
+      command: input.command,
+      view: input.view ?? null,
+      layout: input.layout ?? null,
+      soundOn: input.soundOn ?? null,
+      serverTime,
+    });
+    const current = detail
+      ? { status: detail.status, version: detail.version }
+      : await (async () => {
+          const scope = await this.resolve(
+            actor,
+            "rope:session:control",
+            schoolId,
+          );
+          const school = await this.tenants.forSchool(scope.schoolId);
+          const session = await this.visibleSession(
+            school.db as never,
+            school,
+            scope,
+            targetId,
+            actor,
+          );
+          return { status: session.status, version: session.version };
+        })();
+    return ropeScreenRemoteResultSchema.parse({
+      command: input.command,
+      view: input.view ?? null,
+      layout: input.layout ?? null,
+      soundOn: input.soundOn ?? null,
+      sessionStatus: current.status,
+      sessionVersion: current.version,
+      serverTime,
+      ...(detail ? { detail } : {}),
+    });
+  }
+
+  private async resolveSyncStandard(
+    school: Awaited<ReturnType<typeof this.tenants.forSchool>>,
+    sportItemCode: string,
+    gender: number,
+    rawValue: number,
+  ) {
+    const byGender = await this.scoreRepo.findStandard(
+      school as never,
+      sportItemCode,
+      (gender === 1 ? 1 : gender === 2 ? 2 : 0) as 0 | 1 | 2,
+    );
+    const standard =
+      byGender ??
+      (await this.scoreRepo.findStandard(school as never, sportItemCode, 0));
+    if (!standard) return null;
+    const segment = standard.segments.find(
+      (s) =>
+        (s.minRaw === null || rawValue >= s.minRaw) &&
+        (s.maxRaw === null || rawValue < s.maxRaw),
+    );
+    if (!segment) return null;
+    return { score: segment.score, level: scoreLevelForScore(segment.score) };
+  }
+
+  async syncScores(
+    schoolId: string,
+    sessionId: string,
+    input: SyncRopeScores,
+    actor: IdentityContext,
+    meta: Metadata,
+  ): Promise<RopeScoreSyncResult> {
+    const revision = await this.snapshotActors(actor);
+    const result = await this.withTx(
+      schoolId,
+      async (tx, datasourceKey, school) => {
+        const scope = await this.resolve(
+          actor,
+          "rope:session:sync_score",
+          schoolId,
+        );
+        await this.ropeRepo.lockFor(
+          datasourceKey,
+          tx as never,
+          school.schoolId,
+        );
+        const session = await this.sessions.lockSession(
+          tx as never,
+          school as never,
+          sessionId.toLowerCase(),
+        );
+        if (!session) throw new ApiException(90004);
+        if (session.status !== "finished" && session.status !== "locked")
+          throw new ApiException(20704);
+        if (
+          !(await this.sessionClassesInScope(
+            tx as never,
+            school,
+            scope,
+            session.classIds,
+          ))
+        )
+          throw new ApiException(20707);
+        const records = await this.sessions.lockRecordsForSession(
+          tx as never,
+          school as never,
+          session.id,
+        );
+        const selectedIds = input.studentIds?.map((id) => id.toLowerCase());
+        const selected = selectedIds
+          ? records.filter((r) => selectedIds.includes(r.studentId))
+          : [...records];
+        // 选中了不存在/不在班学生时整批拒绝，避免静默少转。
+        if (selectedIds && selected.length !== new Set(selectedIds).size)
+          throw new ApiException(20707);
+        const studentIds = [...new Set(selected.map((r) => r.studentId))];
+        const students = await this.sessions.studentRows(
+          tx as never,
+          school as never,
+          studentIds,
+        );
+        const studentById = new Map(students.map((s) => [s.id, s as never]));
+        const items: Array<{
+          studentId: string;
+          recordId: string;
+          syncedScoreId: string | null;
+          syncedSubmissionId: string | null;
+          scoreId: string | null;
+          score: number | null;
+          level: "excellent" | "good" | "pass" | "fail" | null;
+          skippedReason:
+            | "already_synced"
+            | "score_exists"
+            | "no_standard"
+            | "submission_only"
+            | null;
+        }> = [];
+        let syncedCount = 0;
+        let submissionCount = 0;
+        let skippedCount = 0;
+        const sportItemCode = input.sportItemCode;
+        const dictItems = await this.scoreRepo.enabledSportItems();
+        const localItems = await this.scoreRepo.enabledItems(school as never);
+        const dictItem = dictItems.find((d) => d.code === sportItemCode);
+        const localItem = localItems.find(
+          (r) => r.sportItemCode === sportItemCode,
+        );
+        const unit =
+          (localItems.length ? localItem?.unit : dictItem?.unit) ?? "次";
+        const taskId = v7();
+        const now = new Date();
+        const tasksT = school.t.sportTasks;
+        const [taskRow] = await (
+          tx as never as {
+            insert: (t: unknown) => {
+              values: (v: unknown) => { returning: () => Promise<unknown[]> };
+            };
+          }
+        )
+          .insert(tasksT)
+          .values({
+            id: taskId,
+            academicYearId: session.academicYearId,
+            semesterId: session.semesterId,
+            sportItemCode,
+            requirementType: "count",
+            requirementValue: 1,
+            label: session.title.slice(0, 128),
+            deadline: session.endedAt ?? now,
+            status: "closed",
+            creatorIdentityId: actor.identityId,
+            creatorName: null,
+            createdBy: actor.userId,
+            updatedBy: actor.userId,
+            createdAt: now,
+            updatedAt: now,
+          })
+          .returning();
+        void taskRow;
+        const classIds = [
+          ...new Set(
+            selected
+              .map((r) =>
+                studentById.get(r.studentId)
+                  ? (
+                      studentById.get(r.studentId) as unknown as {
+                        classId: string;
+                      }
+                    ).classId
+                  : "",
+              )
+              .filter(Boolean),
+          ),
+        ];
+        const deliveryByClass = new Map<string, string>();
+        if (classIds.length) {
+          const deliveryRows = await (
+            tx as never as {
+              insert: (t: unknown) => {
+                values: (v: unknown[]) => {
+                  returning: () => Promise<unknown[]>;
+                };
+              };
+            }
+          )
+            .insert(school.t.sportTaskDeliveries)
+            .values(
+              classIds.map((classId) => ({
+                id: v7(),
+                taskId,
+                classKind: "admin",
+                classId,
+                expectedCount: selected.filter(
+                  (r) =>
+                    (
+                      studentById.get(r.studentId) as unknown as
+                        | { classId: string }
+                        | undefined
+                    )?.classId === classId,
+                ).length,
+                createdBy: actor.userId,
+                updatedBy: actor.userId,
+                createdAt: now,
+                updatedAt: now,
+              })),
+            )
+            .returning();
+          for (const row of deliveryRows as Array<{
+            id: string;
+            classId: string;
+          }>)
+            deliveryByClass.set(row.classId, row.id);
+        }
+        for (const record of selected) {
+          const student = studentById.get(record.studentId) as
+            | { id: string; gender: number; classId: string; status: string }
+            | undefined;
+          if (!student || student.status !== "studying") {
+            items.push({
+              studentId: record.studentId,
+              recordId: record.id,
+              syncedScoreId: record.syncedScoreId ?? null,
+              syncedSubmissionId: record.syncedSubmissionId ?? null,
+              scoreId: null,
+              score: null,
+              level: null,
+              skippedReason: "score_exists",
+            });
+            skippedCount += 1;
+            continue;
+          }
+          let syncedScoreId: string | null = record.syncedScoreId ?? null;
+          let syncedSubmissionId: string | null =
+            record.syncedSubmissionId ?? null;
+          let scoreId: string | null = null;
+          let score: number | null = null;
+          let level: "excellent" | "good" | "pass" | "fail" | null = null;
+          let skippedReason: (typeof items)[number]["skippedReason"] = null;
+          if (!syncedScoreId) {
+            const existingScore =
+              await this.scoreRepo.findRecordByStudentItemYear(
+                school as never,
+                student.id,
+                session.academicYearId,
+                sportItemCode,
+              );
+            if (existingScore) {
+              skippedReason = "score_exists";
+              skippedCount += 1;
+              syncedScoreId = existingScore.id;
+            } else {
+              const computed = await this.resolveSyncStandard(
+                school as never,
+                sportItemCode,
+                student.gender,
+                record.jumps,
+              );
+              if (!computed) {
+                skippedReason = "no_standard";
+                skippedCount += 1;
+              } else {
+                const createdScore = await this.scoreRepo.insertRecord(
+                  tx as never,
+                  school as never,
+                  {
+                    id: v7(),
+                    studentId: student.id,
+                    academicYearId: session.academicYearId,
+                    semesterId: session.semesterId,
+                    sportItemCode,
+                    rawValue: record.jumps,
+                    unit,
+                    score: computed.score,
+                    level: computed.level,
+                    published: false,
+                    recorderIdentityId: actor.identityId,
+                    recorderName: null,
+                    createdBy: actor.userId,
+                    updatedBy: actor.userId,
+                  },
+                );
+                if (createdScore) {
+                  syncedScoreId = createdScore.id;
+                  scoreId = createdScore.id;
+                  score = computed.score;
+                  level = computed.level;
+                  syncedCount += 1;
+                }
+              }
+            }
+          } else {
+            skippedReason = "already_synced";
+            skippedCount += 1;
+          }
+          if (
+            input.syncSportSubmission &&
+            !syncedSubmissionId &&
+            record.jumps > 0
+          ) {
+            const deliveryId = deliveryByClass.get(student.classId);
+            if (deliveryId) {
+              const createdSubmission = await this.sportRepo.insertSubmission(
+                tx as never,
+                school as never,
+                {
+                  id: v7(),
+                  taskId,
+                  deliveryId,
+                  studentId: student.id,
+                  value: record.jumps,
+                  idempotencyKey: `rope-sync:${record.id}`,
+                  submittedAt: session.endedAt ?? now,
+                  createdBy: actor.userId,
+                  updatedBy: actor.userId,
+                },
+              );
+              if (createdSubmission) {
+                syncedSubmissionId = createdSubmission.id;
+                submissionCount += 1;
+                if (skippedReason === "no_standard")
+                  skippedReason = "submission_only";
+              }
+            }
+          }
+          if (
+            syncedScoreId !== (record.syncedScoreId ?? null) ||
+            syncedSubmissionId !== (record.syncedSubmissionId ?? null)
+          ) {
+            const t = school.t.ropeSessionRecords;
+            await (
+              tx as never as {
+                update: (tbl: unknown) => {
+                  set: (v: unknown) => {
+                    where: (c: unknown) => {
+                      returning: () => Promise<unknown[]>;
+                    };
+                  };
+                };
+              }
+            )
+              .update(t)
+              .set({
+                syncedScoreId,
+                syncedSubmissionId,
+                updatedAt: now,
+                updatedBy: actor.userId,
+                version: sql`${t.version} + 1`,
+              })
+              .where(eq(t.id, record.id))
+              .returning();
+          }
+          items.push({
+            studentId: record.studentId,
+            recordId: record.id,
+            syncedScoreId,
+            syncedSubmissionId,
+            scoreId,
+            score,
+            level,
+            skippedReason,
+          });
+        }
+        await this.audit(tx as never, datasourceKey, {
+          orgId: school.schoolId,
+          schoolId: school.schoolId,
+          userId: actor.userId,
+          identityId: actor.identityId,
+          action: "rope.session.sync_scores",
+          targetType: "rope_session",
+          targetId: session.id,
+          changes: {
+            sportItemCode,
+            syncedCount,
+            submissionCount,
+            skippedCount,
+          },
+          ...meta,
+          createdAt: now,
+        });
+        return {
+          sessionId: session.id,
+          sportItemCode,
+          syncedCount,
+          submissionCount,
+          skippedCount,
+          items,
+        };
+      },
+    );
+    await this.assertCurrent(revision);
+    return ropeScoreSyncResultSchema.parse(result);
+  }
+
+  async publishSession(
+    schoolId: string,
+    sessionId: string,
+    input: { version?: number },
+    actor: IdentityContext,
+    meta: Metadata,
+  ) {
+    const controlled = await this.control(
+      schoolId,
+      sessionId,
+      {
+        command: "LOCK",
+        ...(input.version !== undefined ? { version: input.version } : {}),
+      },
+      actor,
+      meta,
+    );
+    return ropePublishResultSchema.parse({
+      id: controlled.id,
+      version: controlled.version,
+      status: "locked",
+    });
+  }
+
+  async screenSnapshotByToken(
+    schoolId: string,
+    sessionId: string,
+    tokenBinding: { authorizedByIdentityId: string },
+  ) {
+    const { context: actor } = await this.contexts.loadSnapshot(
+      tokenBinding.authorizedByIdentityId,
+    );
+    return this.screenSnapshot(schoolId, sessionId, actor);
+  }
+
+  screenLiveStream(schoolId: string, sessionId: string) {
+    return this.broadcast.screenStream(schoolId, sessionId);
   }
 }

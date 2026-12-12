@@ -34,9 +34,10 @@ export class RopeSessionBroadcastService implements OnModuleDestroy {
     this.publisher.on("error", () => {});
     this.subscriber.on("error", () => {});
     this.subscriber.on("pmessage", (_pattern, channel, message) => {
-      if (!this.pattern.test(channel)) return;
+      const screenPattern = /^rope:session:[0-9a-f-]{36}:[0-9a-f-]{36}:screen$/;
+      if (!this.pattern.test(channel) && !screenPattern.test(channel)) return;
       try {
-        const event = JSON.parse(message) as RopeStreamEvent;
+        const event = JSON.parse(message) as never;
         this.subjects.get(channel)?.next(event);
       } catch {
         this.logger.warn("跳绳场次广播消息解析失败");
@@ -69,6 +70,29 @@ export class RopeSessionBroadcastService implements OnModuleDestroy {
     } catch {
       this.logger.warn("跳绳场次广播发布失败，本实例订阅者已收到");
     }
+  }
+
+  /** T-233 大屏专用通道：与场次流同键不同频段，避免大屏事件污染教师端契约。 */
+  async publishScreen(schoolId: string, sessionId: string, payload: unknown) {
+    const key = `${this.channel(schoolId, sessionId)}:screen`;
+    this.subjects.get(key)?.next(payload as never);
+    try {
+      await this.publisher.publish(key, JSON.stringify(payload));
+    } catch {
+      this.logger.warn("跳绳大屏广播发布失败，本实例订阅者已收到");
+    }
+  }
+
+  screenStream(schoolId: string, sessionId: string): Observable<unknown> {
+    const key = `${this.channel(schoolId, sessionId)}:screen`;
+    let subject = this.subjects.get(key) as unknown as
+      | Subject<unknown>
+      | undefined;
+    if (!subject) {
+      subject = new Subject<unknown>();
+      this.subjects.set(key, subject as never);
+    }
+    return subject.asObservable();
   }
 
   onModuleDestroy() {

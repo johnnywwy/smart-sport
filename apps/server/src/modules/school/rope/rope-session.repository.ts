@@ -341,6 +341,42 @@ export class RopeSessionRepository {
       .where(inArray(st.id, [...studentIds]));
   }
 
+  async studentRows(
+    db: SchoolTransaction | SchoolDatabase["db"],
+    school: SchoolDatabase,
+    studentIds: readonly string[],
+  ) {
+    if (!studentIds.length) return [];
+    const st = school.t.students;
+    return db
+      .select()
+      .from(st)
+      .where(and(inArray(st.id, [...studentIds]), isNull(st.deletedAt)))
+      .for("update");
+  }
+
+  async studentsByIds(school: SchoolDatabase, studentIds: readonly string[]) {
+    if (!studentIds.length) return [];
+    const st = school.t.students;
+    return school.db
+      .select()
+      .from(st)
+      .where(and(inArray(st.id, [...studentIds]), isNull(st.deletedAt)));
+  }
+
+  async lockRecordsForSession(
+    tx: SchoolTransaction,
+    school: SchoolDatabase,
+    sessionId: string,
+  ) {
+    const r = school.t.ropeSessionRecords;
+    return tx
+      .select()
+      .from(r)
+      .where(and(eq(r.sessionId, sessionId), isNull(r.deletedAt)))
+      .for("update");
+  }
+
   /** 计数单调合并：jumps/trips/duration 只增不减，rpm 取最新上报（非空时覆盖），电量只更新设备广播不落记录主字段。 */
   mergeTelemetry(
     existing:
