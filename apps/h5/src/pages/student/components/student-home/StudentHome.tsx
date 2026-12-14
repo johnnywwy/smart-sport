@@ -1,5 +1,6 @@
-import { Card, Spinner } from "@heroui/react";
+import { Button, Card, Spinner } from "@heroui/react";
 import { type IdentitySummary, scoreLevelLabels } from "@smart-sport/contracts";
+import { useNavigate } from "react-router";
 import { useCurrentCalendar } from "../../../../shared/hooks/mobile/use-current-calendar";
 import { useMyScoreSummary } from "../../../../shared/hooks/mobile/use-scores";
 import { useStudentToday } from "../../../../shared/hooks/mobile/use-student-sports";
@@ -12,30 +13,40 @@ import "./StudentHome.css";
  * 汇总总分，无数据时只显示空状态，不编造分数。
  */
 export function StudentHome({ identity }: { identity: IdentitySummary }) {
+  const navigate = useNavigate();
   const today = useStudentToday();
   const weekDays = today.data?.weekSportDays;
   const calendar = useCurrentCalendar();
   const scoreSummary = useMyScoreSummary(calendar.data?.academicYear?.id);
   return (
     <div className="student-home">
-      <Card>
-        <Card.Header>
-          <Card.Title>你好，{identity.orgName}</Card.Title>
-          <Card.Description>
+      <section className="student-home-hero" aria-label="学生运动概览">
+        <div>
+          <h2>你好，{identity.orgName}</h2>
+          <p>
             {[identity.departmentName, identity.title]
               .filter(Boolean)
-              .join(" · ") || "查看你的任务、运动与成绩都在这里。"}
-          </Card.Description>
-        </Card.Header>
-      </Card>
-      <Card>
-        <Card.Header>
-          <Card.Title>今日任务</Card.Title>
-        </Card.Header>
-        <Card.Content>
-          <TodayTasks />
-        </Card.Content>
-      </Card>
+              .join(" · ") || "查看你的任务、跳绳与成绩都在这里。"}
+          </p>
+        </div>
+        <div className="student-home-hero-actions">
+          <Button
+            size="sm"
+            variant="secondary"
+            onPress={() => void navigate("/sports")}
+          >
+            去运动与跳绳
+          </Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            onPress={() => void navigate("/scores")}
+          >
+            查看成绩
+          </Button>
+        </div>
+      </section>
+
       <div className="student-home-row">
         <Card className="student-home-mini">
           <Card.Header>
@@ -79,12 +90,13 @@ export function StudentHome({ identity }: { identity: IdentitySummary }) {
           </Card.Content>
         </Card>
       </div>
+
       <Card>
         <Card.Header>
-          <Card.Title>最新通知</Card.Title>
+          <Card.Title>今日任务</Card.Title>
         </Card.Header>
         <Card.Content>
-          <p className="student-home-empty">消息页会显示老师通知与任务提醒。</p>
+          <TodayTasks />
         </Card.Content>
       </Card>
     </div>

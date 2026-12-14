@@ -16,6 +16,15 @@ import { SportTasks } from "./components/sport-tasks/SportTasks";
 import { TeacherClasses } from "./components/teacher-classes/TeacherClasses";
 import "./TeacherClassesPage.css";
 
+const ROPE_SESSION_STATUS_LABELS: Record<string, string> = {
+  draft: "待开赛",
+  ready: "准备就绪",
+  running: "进行中",
+  paused: "已暂停",
+  finished: "已结束",
+  locked: "已锁定",
+};
+
 type OpenClass = {
   kind: "admin" | "teaching";
   classId: string;
@@ -250,7 +259,7 @@ function TeacherRopeOpenSection({
             <Cell
               key={s.id}
               title={s.title}
-              value={s.status}
+              value={ROPE_SESSION_STATUS_LABELS[s.status] ?? s.status}
               description="点进群控台考勤、领绳、投屏遥控"
               onPress={() => onOpenRope(s.id)}
             />
@@ -285,7 +294,7 @@ function TeacherRopeSessionList({
           key={s.id}
           title={s.title}
           value={`${s.recordCount} 条成绩`}
-          description={`${s.status} · 到课 ${s.presentCount} 人`}
+          description={`${ROPE_SESSION_STATUS_LABELS[s.status] ?? s.status} · 到课 ${s.presentCount} 人`}
           onPress={() => onOpenRope(s.id, s.classIds[0] ?? "")}
         />
       ))}

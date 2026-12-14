@@ -2,9 +2,10 @@
   min-height: 100dvh;
   display: flex;
   flex-direction: column;
+  background: #f7f8fa;
 }
 
 .mobile-shell-body {
   flex: 1 1 auto;
-  padding-bottom: calc(64px + env(safe-area-inset-bottom, 0px));
+  padding-bottom: calc(86px + env(safe-area-inset-bottom, 0px));
 }
