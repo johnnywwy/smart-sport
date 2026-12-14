@@ -15,21 +15,22 @@
   box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
 }
 
-.student-sports-seg-btn {
+.student-sports-seg .student-sports-seg-btn {
   width: 100%;
   height: 36px;
   min-width: 0;
   border-radius: 13px;
+  background: transparent;
   font-size: 13px;
   font-weight: 600;
-  color: #64748b;
+  color: #71717a;
 }
 
-.student-sports-seg-btn--active {
-  background: linear-gradient(135deg, #2563eb, #0ea5e9);
+.student-sports-seg .student-sports-seg-btn--active {
+  background: linear-gradient(135deg, #10b981, #0d9488);
   color: #fff;
   font-weight: 700;
-  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.24);
+  box-shadow: 0 4px 12px rgba(16, 185, 129, 0.24);
 }
 
 .student-sports-title {

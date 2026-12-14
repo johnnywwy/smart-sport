@@ -193,7 +193,7 @@ function tabsFromMenus(
   return items;
 }
 
-function routeForMenuKey(key: string): string {
+function routeForMenuKey(key: string, identityType?: string): string {
   switch (key) {
     case "m-home":
       return "/";
@@ -202,7 +202,7 @@ function routeForMenuKey(key: string): string {
     case "m-sports":
       return "/sports";
     case "m-scores":
-      return "/grades";
+      return identityType === "parent" ? "/grades" : "/student-scores";
     case "m-teacher-classes":
       return "/classes";
     case "m-messages":
@@ -257,7 +257,7 @@ export function MobileShell({
 
   const go = (id: string) => {
     if (usingServer) {
-      void navigate(routeForMenuKey(id), { replace: true });
+      void navigate(routeForMenuKey(id, identityType), { replace: true });
       return;
     }
     void navigate(
@@ -270,7 +270,9 @@ export function MobileShell({
             : id === "sports"
               ? "/sports"
               : id === "grades"
-                ? "/student-scores"
+                ? identityType === "parent"
+                  ? "/grades"
+                  : "/student-scores"
                 : id === "messages"
                   ? "/messages"
                   : id === "profile"
@@ -283,7 +285,7 @@ export function MobileShell({
   const currentTabId = usingServer
     ? (serverTabs.find(
         (tab) =>
-          routeForMenuKey(tab.id) === pathname ||
+          routeForMenuKey(tab.id, identityType) === pathname ||
           (tab.id === "m-home" && pathname === "/"),
       )?.id ?? activeId)
     : activeId;

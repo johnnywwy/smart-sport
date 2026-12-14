@@ -9,15 +9,15 @@
   gap: 4px;
   padding: 6px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.94);
+  background: rgba(255, 255, 255, 0.92);
   backdrop-filter: blur(20px);
-  border: 1px solid rgba(226, 232, 240, 0.9);
+  border: 1px solid rgba(228, 228, 231, 0.85);
   box-shadow:
-    0 12px 32px rgba(15, 23, 42, 0.12),
+    0 12px 32px rgba(15, 23, 42, 0.1),
     0 2px 6px rgba(15, 23, 42, 0.05);
 }
 
-.h5-tab-bar-item {
+.h5-tab-bar .h5-tab-bar-item {
   position: relative;
   flex: 1 1 0;
   height: auto;
@@ -25,12 +25,13 @@
   min-width: 44px;
   padding: 6px 4px;
   border-radius: 999px;
+  background: transparent;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 3px;
-  color: #64748b;
+  color: #a1a1aa;
   font-size: 11px;
   font-weight: 500;
   transition:
@@ -38,10 +39,10 @@
     color 0.2s ease;
 }
 
-.h5-tab-bar-item--active {
-  background: rgba(16, 185, 129, 0.14);
+.h5-tab-bar .h5-tab-bar-item--active {
+  background: rgba(16, 185, 129, 0.15);
   color: #059669;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .h5-tab-bar-icon {
@@ -69,7 +70,7 @@
   height: 16px;
   padding: 0 4px;
   border-radius: 999px;
-  background: var(--danger, #f31260);
+  background: #f43f5e;
   color: #fff;
   font-size: 10px;
   font-weight: 700;

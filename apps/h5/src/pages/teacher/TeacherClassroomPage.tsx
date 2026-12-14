@@ -129,7 +129,7 @@ export function TeacherClassroomPage() {
                   }
                 }}
               >
-                📷 拍照点名考勤
+                拍照点名考勤
               </Button>
             </div>
           </section>
@@ -261,7 +261,7 @@ export function TeacherClassroomPage() {
                 </svg>
               </span>
               <strong>协助绑跳绳</strong>
-              <span>给本班学生现场绑定/解绑自购绳</span>
+              <span>本班学生现场绑定与解绑</span>
             </Button>
           </section>
 

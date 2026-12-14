@@ -5,17 +5,18 @@
   margin-bottom: 10px;
 }
 
-.teacher-classes-chip {
+.teacher-classes-chips .teacher-classes-chip {
   height: 28px;
   min-height: 28px;
   padding: 0 12px;
   border-radius: 999px;
+  background: transparent;
   font-size: 12px;
   font-weight: 600;
   color: #71717a;
 }
 
-.teacher-classes-chip--active {
+.teacher-classes-chips .teacher-classes-chip--active {
   background: #fffbeb;
   color: #b45309;
   border: 1px solid rgba(253, 230, 138, 0.9);

@@ -122,8 +122,8 @@ export function HomePage() {
               </Card>
             ) : (
               <p className="h5-home-hint">
-                已绑定 {children.length} 位孩子，切换顶部卡片查看不同孩子的
-                情况，成绩在“成绩”页查看。
+                已绑定 {children.length}{" "}
+                位孩子，切换顶部卡片查看不同孩子的情况，成绩可在底部「成绩」页查看。
               </p>
             )}
             <MyChildren items={children} onAdd={() => setShowBind((v) => !v)} />
