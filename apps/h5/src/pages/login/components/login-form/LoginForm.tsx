@@ -1,12 +1,4 @@
-import {
-  Button,
-  Input,
-  Label,
-  ListBox,
-  Select,
-  Spinner,
-  Tabs,
-} from "@heroui/react";
+import { Button, Input, Label, ListBox, Select, Spinner } from "@heroui/react";
 import type { SchoolSearchItem } from "@smart-sport/contracts";
 import { useState } from "react";
 import { useNavigate } from "react-router";
@@ -44,7 +36,7 @@ function useLoginSubmit() {
   return { busy, error, run, currentIdentity };
 }
 
-/** 登录页（T-212）：手机号或用户名页签 + 学生页签（学校搜索 + 学号）。 */
+/** 登录页（T-212）：教师/家长手机号或用户名页签 + 学生页签（学校搜索 + 学号）。 */
 export function LoginForm() {
   const [tab, setTab] = useState<TabKey>("account");
   const [account, setAccount] = useState("");
@@ -73,26 +65,33 @@ export function LoginForm() {
   };
 
   return (
-    <Tabs
-      variant="secondary"
-      align="center"
-      selectedKey={tab}
-      onSelectionChange={(key) => setTab(key as TabKey)}
-      className="h5-login-tabs"
-    >
-      <Tabs.ListContainer>
-        <Tabs.List aria-label="登录方式">
-          <Tabs.Tab id="account">
-            手机号登录
-            <Tabs.Indicator />
-          </Tabs.Tab>
-          <Tabs.Tab id="student">
-            学生登录
-            <Tabs.Indicator />
-          </Tabs.Tab>
-        </Tabs.List>
-      </Tabs.ListContainer>
-      <Tabs.Panel id="account">
+    <div className="h5-login-wrap">
+      <div className="h5-login-seg" role="tablist" aria-label="登录方式">
+        <Button
+          variant="ghost"
+          className={
+            tab === "account"
+              ? "h5-login-seg-btn h5-login-seg-btn--active"
+              : "h5-login-seg-btn"
+          }
+          onPress={() => setTab("account")}
+        >
+          教师 / 家长
+        </Button>
+        <Button
+          variant="ghost"
+          className={
+            tab === "student"
+              ? "h5-login-seg-btn h5-login-seg-btn--active"
+              : "h5-login-seg-btn"
+          }
+          onPress={() => setTab("student")}
+        >
+          学生登录
+        </Button>
+      </div>
+
+      {tab === "account" ? (
         <div className="h5-login-form">
           <div className="h5-login-field">
             <Label htmlFor="h5-login-account">手机号或用户名</Label>
@@ -105,7 +104,7 @@ export function LoginForm() {
             />
           </div>
           <div className="h5-login-field">
-            <Label htmlFor="h5-login-password">密码</Label>
+            <Label htmlFor="h5-login-password">登录密码</Label>
             <Input
               id="h5-login-password"
               type="password"
@@ -128,17 +127,16 @@ export function LoginForm() {
               void run(() => loginByAccount(account.trim(), password))
             }
           >
-            {busy ? <Spinner size="sm" /> : null} 登录
+            {busy ? <Spinner size="sm" /> : null} 立即登录
           </Button>
           <p className="h5-login-hint">
             教师和家长请用手机号或用户名登录；忘记密码请联系学校管理员重置。
           </p>
         </div>
-      </Tabs.Panel>
-      <Tabs.Panel id="student">
+      ) : (
         <div className="h5-login-form">
           <div className="h5-login-field">
-            <Label htmlFor="h5-student-school-keyword">学校</Label>
+            <Label htmlFor="h5-student-school-keyword">所属学校</Label>
             <div className="h5-login-school-row">
               <Input
                 id="h5-student-school-keyword"
@@ -203,7 +201,7 @@ export function LoginForm() {
             />
           </div>
           <div className="h5-login-field">
-            <Label htmlFor="h5-student-password">密码</Label>
+            <Label htmlFor="h5-student-password">登录密码</Label>
             <Input
               id="h5-student-password"
               type="password"
@@ -230,13 +228,13 @@ export function LoginForm() {
               )
             }
           >
-            {busy ? <Spinner size="sm" /> : null} 登录
+            {busy ? <Spinner size="sm" /> : null} 立即登录
           </Button>
           <p className="h5-login-hint">
             忘记密码请找班主任或体育老师重置，班主任会在后台统一处理。
           </p>
         </div>
-      </Tabs.Panel>
-    </Tabs>
+      )}
+    </div>
   );
 }
