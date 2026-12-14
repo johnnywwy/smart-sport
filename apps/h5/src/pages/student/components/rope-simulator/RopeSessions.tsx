@@ -1,6 +1,11 @@
-import { Button, Spinner } from "@heroui/react";
+import { Button, Input, Spinner } from "@heroui/react";
 import { useState } from "react";
 import { Cell, CellGroup } from "../../../../shared/components/cell/Cell";
+import {
+  useClaimPersonalRope,
+  usePersonalRopes,
+  useUnbindPersonalRope,
+} from "../../../../shared/hooks/mobile/use-personal-rope";
 import {
   useStudentRopeRecords,
   useStudentRopeSessions,
@@ -10,12 +15,33 @@ import "./RopeSessions.css";
 
 /**
  * 学生跳绳场次与历史（T-234）：列表只含本人班级场次；
- * running 场次可开手机模拟并收 SSE 发令上报；下方历史只看本人记录。
+ * 顶部支持学生/家长自绑个人自购跳绳；下方历史只看本人记录。
  */
 export function RopeSessions() {
   const sessions = useStudentRopeSessions();
   const records = useStudentRopeRecords(1);
+  const personalRopes = usePersonalRopes();
+  const claimMutation = useClaimPersonalRope();
+  const unbindMutation = useUnbindPersonalRope();
   const [openId, setOpenId] = useState<string | null>(null);
+  const [ropeCode, setRopeCode] = useState("");
+  const [bindFeedback, setBindFeedback] = useState<string | null>(null);
+
+  const handleBind = async () => {
+    const code = ropeCode.trim();
+    if (code.length < 2) {
+      setBindFeedback("请输入或扫描跳绳编号");
+      return;
+    }
+    setBindFeedback(null);
+    try {
+      await claimMutation.mutateAsync({ code });
+      setRopeCode("");
+      setBindFeedback("个人跳绳绑定成功！");
+    } catch (e) {
+      setBindFeedback(e instanceof Error ? e.message : "绑定失败，请重试");
+    }
+  };
   if (sessions.isLoading)
     return (
       <p role="status" className="rope-sessions-state">
@@ -36,8 +62,71 @@ export function RopeSessions() {
       </div>
     );
   const items = sessions.data?.items ?? [];
+  const myRopes = personalRopes.data?.items ?? [];
   return (
     <section aria-label="跳绳场次">
+      <div className="rope-personal-card">
+        <h3 className="rope-personal-title">我的自购跳绳</h3>
+        {myRopes.length > 0 && (
+          <CellGroup>
+            {myRopes.map((rope) => (
+              <div key={rope.id} className="rope-personal-row">
+                <Cell
+                  title={rope.deviceSn}
+                  value={
+                    rope.battery != null ? `电量 ${rope.battery}%` : "已绑定"
+                  }
+                  description={
+                    rope.ownerStudentName
+                      ? `绑定给：${rope.ownerStudentName}`
+                      : "个人专属跳绳"
+                  }
+                />
+                {rope.allowedActions.includes("unbind") && (
+                  <div className="rope-sessions-actions">
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      isDisabled={unbindMutation.isPending}
+                      onPress={() =>
+                        void unbindMutation.mutateAsync({
+                          deviceId: rope.id,
+                          version: rope.version,
+                        })
+                      }
+                    >
+                      解绑
+                    </Button>
+                  </div>
+                )}
+              </div>
+            ))}
+          </CellGroup>
+        )}
+        <div className="rope-personal-bind-row">
+          <Input
+            aria-label="自购跳绳编号"
+            placeholder="输入或扫描绳柄编号绑定"
+            value={ropeCode}
+            onChange={(e) => setRopeCode(e.target.value)}
+          />
+          <Button
+            size="sm"
+            variant="primary"
+            isDisabled={claimMutation.isPending}
+            onPress={() => void handleBind()}
+          >
+            绑定跳绳
+          </Button>
+        </div>
+        {bindFeedback && (
+          <p role="status" className="rope-personal-feedback">
+            {bindFeedback}
+          </p>
+        )}
+      </div>
+
+      <h3 className="rope-sessions-title">班级跳绳场次</h3>
       {items.length === 0 ? (
         <p className="rope-sessions-empty">当前没有跳绳场次。</p>
       ) : (

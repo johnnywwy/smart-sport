@@ -1,13 +1,15 @@
-import { Button, Modal, Spinner } from "@heroui/react";
+import { Button, Input, ListBox, Modal, Select, Spinner } from "@heroui/react";
 import type { RopeBox, RopeDevice } from "@smart-sport/contracts";
 import { useQuery } from "@tanstack/react-query";
 import { type ReactNode, useState } from "react";
 import { useAcademicSelection } from "../../../../shared/hooks/use-academic-selection";
+import { useApiEvents } from "../../../../shared/stores/api-events";
 import { RopeBoxForm } from "../components/rope-box-form/RopeBoxForm";
 import { RopeDeviceForm } from "../components/rope-device-form/RopeDeviceForm";
 import { RopeDeviceList } from "../components/rope-device-list/RopeDeviceList";
 import { RopeQrCode } from "../components/rope-qr-code/RopeQrCode";
 import {
+  claimPersonalRope,
   initialRopeQuery,
   type RopeScope,
   ropeOverviewOptions,
@@ -89,6 +91,11 @@ function RopeDevicesWorkspace({ scope }: { scope: RopeScope }) {
   });
   const [target, setTarget] = useState<RopeDeviceTarget | null>(null);
   const [printOpen, setPrintOpen] = useState(false);
+  const [claimOpen, setClaimOpen] = useState(false);
+  const [claimCode, setClaimCode] = useState("");
+  const [claimStuKeyword, setClaimStuKeyword] = useState("");
+  const [claimStudentId, setClaimStudentId] = useState("");
+  const [claiming, setClaiming] = useState(false);
   const overviewQuery = useQuery(
     ropeOverviewOptions(scope.identityId, scope.schoolId),
   );
@@ -140,8 +147,39 @@ function RopeDevicesWorkspace({ scope }: { scope: RopeScope }) {
         ? selectedBox.name
         : "全部跳绳设备";
 
-  const studentOptionsQuery = useQuery(ropeStudentOptions(scope));
+  const studentOptionsQuery = useQuery(
+    ropeStudentOptions(scope, claimOpen ? claimStuKeyword : ""),
+  );
   const studentOptions = studentOptionsQuery.data ?? [];
+
+  const handleClaimPersonal = async () => {
+    const code = claimCode.trim();
+    if (code.length < 2) {
+      useApiEvents.getState().notifyError("请输入或扫描跳绳编号");
+      return;
+    }
+    if (!claimStudentId) {
+      useApiEvents.getState().notifyError("请先搜索并选择要绑定的学生");
+      return;
+    }
+    setClaiming(true);
+    try {
+      await claimPersonalRope(scope, { code, studentId: claimStudentId });
+      useApiEvents.getState().notifySuccess("个人自购跳绳已登记并绑定成功");
+      setClaimOpen(false);
+      setClaimCode("");
+      setClaimStudentId("");
+      setClaimStuKeyword("");
+      void data.devices.refetch();
+      void overviewQuery.refetch();
+    } catch (e) {
+      useApiEvents
+        .getState()
+        .notifyError(e instanceof Error ? e.message : "绑定失败，请重试");
+    } finally {
+      setClaiming(false);
+    }
+  };
 
   const setStatusFilter = (statusVal: string) => {
     setDevicesQuery((prev) => {
@@ -157,14 +195,23 @@ function RopeDevicesWorkspace({ scope }: { scope: RopeScope }) {
     <section className="rope-devices-page">
       <header className="rope-devices-header">
         <h1>跳绳设备台账</h1>
-        <Button
-          size="sm"
-          variant="secondary"
-          isDisabled={devices.length === 0}
-          onPress={() => setPrintOpen(true)}
-        >
-          批量打印二维码贴纸（{devices.length}）
-        </Button>
+        <div className="rope-devices-header-actions">
+          <Button
+            size="sm"
+            variant="primary"
+            onPress={() => setClaimOpen(true)}
+          >
+            协助绑定学生自购绳
+          </Button>
+          <Button
+            size="sm"
+            variant="secondary"
+            isDisabled={devices.length === 0}
+            onPress={() => setPrintOpen(true)}
+          >
+            批量打印二维码贴纸（{devices.length}）
+          </Button>
+        </div>
       </header>
       {stats && (
         <div className="rope-status-strip">
@@ -362,6 +409,82 @@ function RopeDevicesWorkspace({ scope }: { scope: RopeScope }) {
           onReload={reloadDevice}
         />
       ) : null}
+
+      <Modal isOpen={claimOpen} onOpenChange={setClaimOpen}>
+        <Modal.Backdrop isDismissable>
+          <Modal.Container size="sm" placement="center">
+            <Modal.Dialog>
+              <Modal.Header>
+                <Modal.Heading>协助绑定学生自购跳绳</Modal.Heading>
+              </Modal.Header>
+              <Modal.Body className="rope-claim-body">
+                <div className="rope-claim-field">
+                  <span className="rope-claim-label">
+                    跳绳编号 / 绳柄二维码内容
+                  </span>
+                  <Input
+                    aria-label="跳绳编号"
+                    placeholder="扫描或输入绳子编号（新绳将自动入库）"
+                    value={claimCode}
+                    onChange={(e) => setClaimCode(e.target.value)}
+                  />
+                </div>
+                <div className="rope-claim-field">
+                  <span className="rope-claim-label">按姓名搜索学生</span>
+                  <Input
+                    aria-label="按姓名搜索学生"
+                    placeholder="输入学生姓名快速筛选全校学生"
+                    value={claimStuKeyword}
+                    onChange={(e) => setClaimStuKeyword(e.target.value)}
+                  />
+                </div>
+                <div className="rope-claim-field">
+                  <span className="rope-claim-label">
+                    选择绑定学生（匹配 {studentOptions.length} 人）
+                  </span>
+                  <Select
+                    aria-label="选择绑定学生"
+                    selectedKey={claimStudentId || null}
+                    onSelectionChange={(k) =>
+                      setClaimStudentId(String(k ?? ""))
+                    }
+                  >
+                    <Select.Trigger>
+                      <Select.Value />
+                      <Select.Indicator />
+                    </Select.Trigger>
+                    <Select.Popover>
+                      <ListBox>
+                        {studentOptions.map((s) => (
+                          <ListBox.Item
+                            key={s.id}
+                            id={s.id}
+                            textValue={s.label}
+                          >
+                            {s.label}
+                          </ListBox.Item>
+                        ))}
+                      </ListBox>
+                    </Select.Popover>
+                  </Select>
+                </div>
+              </Modal.Body>
+              <Modal.Footer>
+                <Button variant="secondary" onPress={() => setClaimOpen(false)}>
+                  取消
+                </Button>
+                <Button
+                  variant="primary"
+                  isDisabled={claiming}
+                  onPress={() => void handleClaimPersonal()}
+                >
+                  一键登记并绑定
+                </Button>
+              </Modal.Footer>
+            </Modal.Dialog>
+          </Modal.Container>
+        </Modal.Backdrop>
+      </Modal>
 
       <Modal isOpen={printOpen} onOpenChange={setPrintOpen}>
         <Modal.Backdrop isDismissable>

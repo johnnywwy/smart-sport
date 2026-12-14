@@ -291,3 +291,26 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.rope-devices-header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.rope-claim-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.rope-claim-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.rope-claim-label {
+  font-size: 13px;
+  font-weight: 500;
+}

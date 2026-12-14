@@ -195,6 +195,17 @@ export class RopeService {
             caps[action] = false;
           }
         }
+        const ownerIds = [
+          ...new Set(
+            result.items
+              .map((r) => r.ownerStudentId)
+              .filter((x): x is string => Boolean(x)),
+          ),
+        ];
+        const ownerNames = await this.repository.studentNamesByIds(
+          school,
+          ownerIds,
+        );
         if (await this.contexts.isCurrent(revision))
           return ropeDeviceListSchema.parse({
             total: result.total,
@@ -216,7 +227,9 @@ export class RopeService {
                 actions.push("delete");
               if (
                 caps.bind &&
-                (row.ownership === "school_pool" || isOwnPersonal)
+                (row.ownership === "school_pool" ||
+                  isOwnPersonal ||
+                  !["student", "parent"].includes(actor.identityType))
               ) {
                 actions.push("bind");
                 if (row.ownership === "personal") actions.push("unbind");
@@ -234,6 +247,9 @@ export class RopeService {
                 boxId: row.boxId ?? null,
                 slotNo: row.slotNo ?? null,
                 ownerStudentId: row.ownerStudentId ?? null,
+                ownerStudentName: row.ownerStudentId
+                  ? (ownerNames.get(row.ownerStudentId) ?? null)
+                  : null,
                 dockStatus: row.dockStatus,
                 status: row.status,
                 battery: row.battery ?? null,

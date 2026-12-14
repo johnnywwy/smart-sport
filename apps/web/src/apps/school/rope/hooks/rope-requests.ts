@@ -1,8 +1,10 @@
 import {
   administrativeClassListSchema,
+  type ClaimPersonalRope,
   type CreateRopeBox,
   type CreateRopeDevice,
   type CreateRopeSession,
+  claimPersonalRopeSchema,
   classCalendarQuerySchema,
   createRopeBoxSchema,
   createRopeDeviceSchema,
@@ -412,12 +414,30 @@ export function publishRopeSession(
 
 export type { RopeControlResult };
 
-/** 个人绑定的学生选项：复用学生列表接口（后端按范围收窄），只取首屏。 */
-export function ropeStudentOptions(scope: RopeScope, enabled = true) {
+export function claimPersonalRope(scope: RopeScope, input: ClaimPersonalRope) {
+  return apiClient.request(
+    `${base(scope)}/devices/claim-personal`,
+    ropeDeviceMutationResultSchema,
+    {
+      method: "POST",
+      body: claimPersonalRopeSchema.parse(input),
+      idempotencyKey: crypto.randomUUID(),
+    },
+  );
+}
+
+/** 个人绑定的学生选项：支持按姓名搜索全校学生（后端按范围收窄）。 */
+export function ropeStudentOptions(
+  scope: RopeScope,
+  keyword = "",
+  enabled = true,
+) {
+  const trimmed = keyword.trim();
   const input = studentListQuerySchema.parse({
     ...scope.period,
     page: 1,
-    pageSize: 100,
+    pageSize: 50,
+    ...(trimmed ? { keyword: trimmed } : {}),
   });
   return queryOptions({
     ...defaults,

@@ -15,10 +15,12 @@ import {
 import {
   type AutoRopeLease,
   autoRopeLeaseSchema,
+  type ClaimPersonalRope,
   type CreateRopeBox,
   type CreateRopeDevice,
   type CreateRopeLease,
   type CreateRopeSession,
+  claimPersonalRopeSchema,
   createRopeBoxSchema,
   createRopeDeviceSchema,
   createRopeLeaseSchema,
@@ -296,6 +298,28 @@ export class RopeController {
       p.schoolId,
       p.id,
       input,
+      this.actor(),
+      this.meta(req),
+    );
+  }
+
+  @Post("devices/claim-personal")
+  @HttpCode(200)
+  @RequirePermissions("rope:device:bind")
+  @Idempotent("rope.device.claim-personal", idem("rope.device.claim-personal"))
+  @ApiZodResponse(
+    200,
+    successResponseSchema(ropeDeviceMutationResultSchema),
+    "认领并绑定个人跳绳",
+  )
+  claimPersonal(
+    @ZodRequest("params", ropeSchoolParamsSchema) p: { schoolId: string },
+    @ZodRequest("body", claimPersonalRopeSchema) body: ClaimPersonalRope,
+    @Req() req: IncomingMessage,
+  ) {
+    return this.mutations.claimPersonal(
+      p.schoolId,
+      body,
       this.actor(),
       this.meta(req),
     );

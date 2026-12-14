@@ -478,6 +478,20 @@ export class RopeRepository extends SchoolWriteRepository {
         .returning()
     )[0];
   }
+  async studentNamesByIds(school: SchoolDatabase, ids: string[]) {
+    if (!ids.length) return new Map<string, string>();
+    const rows = await school.db
+      .select({ id: school.t.students.id, name: school.t.students.name })
+      .from(school.t.students)
+      .where(
+        and(
+          inArray(school.t.students.id, ids),
+          isNull(school.t.students.deletedAt),
+        ),
+      );
+    return new Map(rows.map((r) => [r.id, r.name]));
+  }
+
   async overview(school: SchoolDatabase) {
     const { db, t } = school;
     const [boxes, devices, sessions, records, classes, students] =

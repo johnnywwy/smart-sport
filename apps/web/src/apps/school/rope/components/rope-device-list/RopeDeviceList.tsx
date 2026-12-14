@@ -92,7 +92,11 @@ export function RopeDeviceList({
               id: "ownership",
               label: "归属",
               render: (row) =>
-                row.ownership === "school_pool" ? "学校公用" : "学生个人",
+                row.ownership === "school_pool"
+                  ? "学校公用"
+                  : row.ownerStudentName
+                    ? `个人 · ${row.ownerStudentName}`
+                    : "学生个人",
             },
             {
               id: "status",

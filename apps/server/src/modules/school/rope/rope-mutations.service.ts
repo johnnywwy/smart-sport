@@ -1,6 +1,7 @@
 import { Inject, Injectable } from "@nestjs/common";
 import {
   type AutoRopeLease,
+  type ClaimPersonalRope,
   type CreateRopeBox,
   type CreateRopeDevice,
   type CreateRopeLease,
@@ -657,9 +658,13 @@ export class RopeMutationsService {
         );
         if (!mine.includes(targetStudentId)) throw new ApiException(90004);
       }
-      // 教师/学校管理员必须有可管理范围时才可代绑：scope 非全校时按学生班级后续校验，个人绑定只允许全校 scope 或学生本人
-      if (actor.identityType === "teacher" && !this.isWhole(scope)) {
-        // 教师 personal 范围下只允许确认学生是否在范围内，简化为拒绝代绑（台账管理走管理员）
+      const stu = await this.assertStudentStudying(tx, school, targetStudentId);
+      if (
+        actor.identityType === "teacher" &&
+        !this.isWhole(scope) &&
+        (!scope.selection.classIds ||
+          !scope.selection.classIds.includes(stu.classId))
+      ) {
         throw new ApiException(90004);
       }
       const before = await this.repository.lockDevice(
@@ -713,6 +718,169 @@ export class RopeMutationsService {
         },
         ...meta,
         createdAt: new Date(),
+      });
+      return ropeDeviceMutationResultSchema.parse({
+        id: row.id,
+        version: row.version,
+      });
+    });
+  }
+
+  /**
+   * 一步认领并绑定个人自购跳绳：支持学生本人、家长代孩子、以及教师/管理员协助绑定。
+   * 若绳子已在库且空闲则直接改绑；若为全新自购绳则同事务建档并绑定。
+   */
+  async claimPersonal(
+    schoolId: string,
+    input: ClaimPersonalRope,
+    actor: IdentityContext,
+    meta: Metadata,
+  ) {
+    return this.withTx(schoolId, async (tx, datasourceKey, school) => {
+      await this.repository.lockFor(datasourceKey, tx, school.schoolId);
+      const scope = await this.scopes.resolveRope(
+        actor.identityId,
+        "rope:device:bind",
+        school.schoolId,
+        actor.client,
+      );
+      let targetStudentId = input.studentId?.toLowerCase() ?? "";
+      if (actor.identityType === "student" || actor.identityType === "parent") {
+        const mine = await this.repository.studentRowsForUser(
+          school as never,
+          actor.userId,
+        );
+        if (!targetStudentId) targetStudentId = mine[0] ?? "";
+        if (!targetStudentId || !mine.includes(targetStudentId))
+          throw new ApiException(90004);
+      }
+      if (!targetStudentId) {
+        throw fieldError({ studentId: ["请选择要绑定的学生"] });
+      }
+      const stu = await this.assertStudentStudying(tx, school, targetStudentId);
+      if (
+        actor.identityType === "teacher" &&
+        !this.isWhole(scope) &&
+        (!scope.selection.classIds ||
+          !scope.selection.classIds.includes(stu.classId))
+      ) {
+        throw new ApiException(90004);
+      }
+
+      const code = input.code.trim();
+      const d = school.t.ropeDevices;
+      const existing = (
+        await tx
+          .select()
+          .from(d)
+          .where(
+            and(
+              isNull(d.deletedAt),
+              sql`(${d.deviceSn} = ${code} OR ${d.qrToken} = ${code})`,
+            ),
+          )
+          .for("update")
+      )[0];
+
+      const now = new Date();
+      if (existing) {
+        await this.lazyExpire(tx, school, existing.id, actor.userId);
+        const active = await this.repository.activeLeaseForDevice(
+          tx,
+          school,
+          existing.id,
+          true,
+        );
+        if (active) {
+          const sess = active.sessionId
+            ? await this.repository.lockSession(tx, school, active.sessionId)
+            : undefined;
+          if (sess?.status === "running") throw new ApiException(20702);
+          throw new ApiException(20701);
+        }
+        if (
+          existing.ownership === "personal" &&
+          existing.ownerStudentId &&
+          existing.ownerStudentId !== targetStudentId
+        ) {
+          throw new ApiException(20701);
+        }
+        const row = (
+          await tx
+            .update(d)
+            .set({
+              ownership: "personal" as never,
+              ownerStudentId: targetStudentId,
+              boxId: null,
+              slotNo: null,
+              dockStatus: "undocked" as never,
+              updatedBy: actor.userId,
+              updatedAt: now,
+              version: sql`${d.version} + 1`,
+            })
+            .where(eq(d.id, existing.id))
+            .returning()
+        )[0];
+        if (!row) throw new ApiException(90002);
+        await this.audit(tx, datasourceKey, {
+          orgId: school.schoolId,
+          schoolId: school.schoolId,
+          userId: actor.userId,
+          identityId: actor.identityId,
+          action: "rope.device.personal-bind",
+          targetType: "rope_device",
+          targetId: row.id,
+          changes: {
+            ownership: [existing.ownership, row.ownership],
+            ownerStudentId: [existing.ownerStudentId, row.ownerStudentId],
+          },
+          ...meta,
+          createdAt: now,
+        });
+        return ropeDeviceMutationResultSchema.parse({
+          id: row.id,
+          version: row.version,
+        });
+      }
+
+      const id = v7();
+      const row = (
+        await tx
+          .insert(d)
+          .values({
+            id,
+            deviceSn: code,
+            qrToken: code,
+            rfidUid: null,
+            deviceKind: "hardware",
+            ownership: "personal",
+            boxId: null,
+            slotNo: null,
+            ownerStudentId: targetStudentId,
+            dockStatus: "undocked",
+            status: "idle",
+            battery: 100,
+            lastSeenAt: now,
+            createdBy: actor.userId,
+            updatedBy: actor.userId,
+          })
+          .returning()
+      )[0];
+      if (!row) throw new ApiException(90002);
+      await this.audit(tx, datasourceKey, {
+        orgId: school.schoolId,
+        schoolId: school.schoolId,
+        userId: actor.userId,
+        identityId: actor.identityId,
+        action: "rope.device.personal-claim",
+        targetType: "rope_device",
+        targetId: row.id,
+        changes: {
+          deviceSn: code,
+          ownerStudentId: targetStudentId,
+        },
+        ...meta,
+        createdAt: now,
       });
       return ropeDeviceMutationResultSchema.parse({
         id: row.id,
