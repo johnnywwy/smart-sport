@@ -6,10 +6,10 @@
 
 .teacher-home-hero {
   padding: 18px;
-  border-radius: 22px;
-  background: linear-gradient(135deg, #059669, #0d9488 60%, #0284c7);
+  border-radius: 24px;
+  background: linear-gradient(135deg, #10b981, #0d9488 58%, #0284c7);
   color: #fff;
-  box-shadow: 0 10px 24px rgba(5, 150, 105, 0.22);
+  box-shadow: 0 10px 24px rgba(16, 185, 129, 0.22);
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -19,19 +19,30 @@
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 12px;
+  gap: 10px;
+}
+
+.teacher-home-hero-sub {
+  margin: 0;
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.85);
 }
 
 .teacher-home-hero h2 {
-  margin: 0;
-  font-size: 19px;
+  margin: 2px 0 0;
+  font-size: 18px;
   font-weight: 800;
+  line-height: 1.25;
 }
 
-.teacher-home-hero p {
-  margin: 4px 0 0;
-  font-size: 13px;
-  color: rgba(255, 255, 255, 0.85);
+.teacher-home-hero-pill {
+  flex: 0 0 auto;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.2);
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
 }
 
 .teacher-home-stats {
@@ -41,8 +52,8 @@
 }
 
 .teacher-home-stat {
-  padding: 10px 8px;
-  border-radius: 14px;
+  padding: 10px 6px;
+  border-radius: 16px;
   background: rgba(255, 255, 255, 0.16);
   backdrop-filter: blur(8px);
   display: flex;
@@ -53,14 +64,100 @@
 
 .teacher-home-stat strong {
   font-size: 20px;
-  font-weight: 800;
+  font-weight: 900;
   font-variant-numeric: tabular-nums;
   line-height: 1.1;
 }
 
 .teacher-home-stat span {
-  font-size: 11px;
+  font-size: 10px;
   color: rgba(255, 255, 255, 0.88);
+}
+
+/* ── 2×4 快捷功能金刚区（对齐设计稿） ───────────────────────────────────── */
+
+.teacher-home-grid-card {
+  padding: 14px 10px;
+  border-radius: 20px;
+  background: #fff;
+  border: 1px solid rgba(228, 231, 236, 0.85);
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+}
+
+.teacher-home-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  row-gap: 10px;
+  column-gap: 4px;
+}
+
+.teacher-home-shortcut {
+  height: auto;
+  min-width: 0;
+  padding: 6px 2px;
+  border-radius: 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #1e293b;
+}
+
+.teacher-home-shortcut-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.teacher-home-shortcut-icon svg {
+  width: 20px;
+  height: 20px;
+}
+
+.teacher-home-icon--emerald {
+  background: rgba(16, 185, 129, 0.14);
+  color: #059669;
+}
+
+.teacher-home-icon--cyan {
+  background: rgba(6, 182, 212, 0.14);
+  color: #0891b2;
+}
+
+.teacher-home-icon--violet {
+  background: rgba(139, 92, 246, 0.14);
+  color: #7c3aed;
+}
+
+.teacher-home-icon--rose {
+  background: rgba(244, 63, 94, 0.14);
+  color: #e11d48;
+}
+
+.teacher-home-icon--amber {
+  background: rgba(245, 158, 11, 0.14);
+  color: #d97706;
+}
+
+.teacher-home-icon--indigo {
+  background: rgba(99, 102, 241, 0.14);
+  color: #4f46e5;
+}
+
+.teacher-home-icon--blue {
+  background: rgba(59, 130, 246, 0.14);
+  color: #2563eb;
+}
+
+.teacher-home-icon--orange {
+  background: rgba(249, 115, 22, 0.14);
+  color: #ea580c;
 }
 
 .teacher-home-section-head {
@@ -78,68 +175,8 @@
   color: #0f172a;
 }
 
-.teacher-home-schedule-card {
-  padding: 14px 16px;
-  border-radius: 18px;
-  background: #fff;
-  border: 1px solid #e4e7ec;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.teacher-home-schedule-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-}
-
-.teacher-home-schedule-desc {
-  margin: 0;
-  font-size: 13px;
-  color: #667085;
-  line-height: 1.5;
-}
-
-.teacher-home-quick-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-}
-
-.teacher-home-quick-card {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 6px;
-  padding: 14px;
-  min-height: 82px;
-  border-radius: 18px;
-  background: #fff;
-  border: 1px solid #e4e7ec;
-  text-align: left;
-}
-
-.teacher-home-quick-card strong {
-  font-size: 14px;
-  font-weight: 700;
-  color: #0f172a;
-}
-
-.teacher-home-quick-card span {
-  font-size: 12px;
-  color: #667085;
-}
-
-.teacher-home-quick-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
 .teacher-home-form-wrap {
+  margin-bottom: 10px;
   padding: 14px;
   border-radius: 18px;
   background: #fff;
