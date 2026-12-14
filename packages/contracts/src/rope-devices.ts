@@ -227,6 +227,55 @@ export type RopeBox = z.infer<typeof ropeBoxSchema>;
 export type RopeDevice = z.infer<typeof ropeDeviceSchema>;
 export type RopeLease = z.infer<typeof ropeLeaseSchema>;
 
+export const ropeOverviewSchema = z.strictObject({
+  devices: z.strictObject({
+    total: z.int().min(0),
+    idle: z.int().min(0),
+    inUse: z.int().min(0),
+    lowBattery: z.int().min(0),
+    maintenance: z.int().min(0),
+    personal: z.int().min(0),
+  }),
+  sessions: z.strictObject({
+    total: z.int().min(0),
+    finished: z.int().min(0),
+    running: z.int().min(0),
+    totalRecords: z.int().min(0),
+    avgJumps: z.int().min(0),
+    passRate: z.int().min(0).max(100),
+  }),
+  classRankings: z.array(
+    z.strictObject({
+      classId: idSchema,
+      className: z.string().min(1),
+      participantCount: z.int().min(0),
+      avgJumps: z.int().min(0),
+      maxJumps: z.int().min(0),
+      passRate: z.int().min(0).max(100),
+    }),
+  ),
+  studentLeaderboard: z.array(
+    z.strictObject({
+      studentId: idSchema,
+      studentName: z.string().min(1),
+      className: z.string().min(1),
+      bestJumps: z.int().min(0),
+      rpmPeak: z.int().min(0),
+    }),
+  ),
+  alertDevices: z.array(
+    z.strictObject({
+      id: idSchema,
+      deviceSn: z.string().min(1),
+      boxName: z.string().nullable(),
+      slotNo: z.int().nullable(),
+      status: ropeDeviceStatusSchema,
+      battery: z.int().nullable(),
+    }),
+  ),
+});
+export type RopeOverview = z.infer<typeof ropeOverviewSchema>;
+
 export const ropeBoxExample: RopeBox = {
   id: "01955635-2780-7000-8000-000000000101",
   boxCode: "BOX-01",
