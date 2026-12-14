@@ -39,8 +39,8 @@ export function TeacherHome({ identity }: { identity: IdentitySummary }) {
   const sessionCount = ropeSessions.data?.items.length ?? 0;
 
   const goClasses = () => void navigate("/classes");
-  const goRope = () => void navigate("/classes?tab=rope");
-  const goPk = () => void navigate("/classes?tab=pk");
+  const goRope = () => void navigate("/classroom");
+  const goPk = () => void navigate("/classroom?mode=pk");
 
   const shortcuts: Shortcut[] = [
     {

@@ -1,11 +1,17 @@
+import { Button } from "@heroui/react";
+import { useQueryClient } from "@tanstack/react-query";
 import type { ReactNode } from "react";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
+import { selectMobileIdentity } from "../../auth/mobile-auth-requests";
+import { useMobileIdentities } from "../../hooks/mobile/use-mobile-identities";
 import {
   flattenMobileMenus,
   type MobileMenuItem,
   useMobileMenus,
 } from "../../hooks/mobile/use-mobile-menus";
+import { useSession } from "../../stores/session";
+import { ActionSheet } from "../action-sheet/ActionSheet";
 import { NavBar } from "../nav-bar/NavBar";
 import { TabBar, type TabBarItem } from "../tab-bar/TabBar";
 import "./MobileShell.css";
@@ -26,6 +32,22 @@ function tabIcon(kind: string): ReactNode {
             strokeLinecap="round"
             strokeLinejoin="round"
             d="M2.25 12l8.954-8.955c.44-.439 1.152-.439 1.591 0L21.75 12M4.5 9.75v10.125c0 .621.504 1.125 1.125 1.125H9.75v-4.875c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125V21h4.125c.621 0 1.125-.504 1.125-1.125V9.75M8.25 21h8.25"
+          />
+        </svg>
+      );
+    case "classroom":
+      return (
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth={1.9}
+        >
+          <path
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            d="M5.25 5.653c0-.856.917-1.398 1.667-.986l11.54 6.348a1.125 1.125 0 010 1.971l-11.54 6.347a1.125 1.125 0 01-1.667-.985V5.653z"
           />
         </svg>
       );
@@ -116,7 +138,7 @@ function tabIcon(kind: string): ReactNode {
   }
 }
 
-/** 内置兜底标签（spec 17 §4）：菜单接口不可用时使用，接口可用时以服务端为准。 */
+/** 内置兜底标签（对齐确认版 4-Tab 设计稿）：教师端为 首页 / 课堂 / 班级 / 我的。 */
 function tabsFor(type: string | undefined, unread: number): TabBarItem[] {
   const tabs: TabBarItem[] = [
     { id: "home", label: "首页", icon: tabIcon("home") },
@@ -126,6 +148,7 @@ function tabsFor(type: string | undefined, unread: number): TabBarItem[] {
     tabs.push({ id: "grades", label: "成绩", icon: tabIcon("grades") });
   }
   if (type === "teacher") {
+    tabs.push({ id: "classroom", label: "课堂", icon: tabIcon("classroom") });
     tabs.push({ id: "classes", label: "班级", icon: tabIcon("classes") });
   }
   if (type === "parent") {
@@ -141,12 +164,13 @@ function tabsFor(type: string | undefined, unread: number): TabBarItem[] {
   return tabs;
 }
 
-/** 服务端移动菜单转标签项：path 形如 /h5/classes，路由内部用相对路径。 */
+/** 服务端移动菜单转标签项：教师端在首页与班级之间自动补齐独立「课堂」入口。 */
 function tabsFromMenus(
   menus: readonly MobileMenuItem[],
+  type: string | undefined,
   unread: number,
 ): TabBarItem[] {
-  return menus.map((menu) => {
+  const items: TabBarItem[] = menus.map((menu) => {
     const route = menu.path.replace(/^\/h5/, "") || "/";
     const isMessages = menu.key === "m-messages" || route === "/messages";
     return {
@@ -156,12 +180,25 @@ function tabsFromMenus(
       ...(isMessages && unread > 0 ? { badge: unread } : {}),
     };
   });
+  if (type === "teacher" && !items.some((t) => t.id === "classroom")) {
+    const idx = items.findIndex((t) => t.id === "m-teacher-classes");
+    const classroomTab: TabBarItem = {
+      id: "classroom",
+      label: "课堂",
+      icon: tabIcon("classroom"),
+    };
+    if (idx >= 0) items.splice(idx, 0, classroomTab);
+    else items.splice(1, 0, classroomTab);
+  }
+  return items;
 }
 
 function routeForMenuKey(key: string): string {
   switch (key) {
     case "m-home":
       return "/";
+    case "classroom":
+      return "/classroom";
     case "m-sports":
       return "/sports";
     case "m-scores":
@@ -178,8 +215,8 @@ function routeForMenuKey(key: string): string {
 }
 
 /**
- * 一级页面骨架（T-212）：标题栏 + 内容 + 底部标签栏。
- * 未选身份或过渡页不渲染标签栏，避免误触。
+ * 一级页面骨架（Bento 方案 B）：
+ * 顶部左身份切换胶囊 + 右薄荷绿学校标签，底部悬浮全胶囊 4-Tab 导航。
  */
 export function MobileShell({
   title,
@@ -193,23 +230,31 @@ export function MobileShell({
   children: React.ReactNode;
 }) {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const { pathname } = useLocation();
+  const identity = useSession((s) => s.currentIdentity);
+  const identitiesQuery = useMobileIdentities();
   const menusQuery = useMobileMenus();
+  const [sheetOpen, setSheetOpen] = useState(false);
+
   const activeId = useMemo(() => {
     if (pathname.startsWith("/profile")) return "profile";
     if (pathname.startsWith("/messages")) return "messages";
+    if (pathname.startsWith("/classroom")) return "classroom";
     if (pathname.startsWith("/classes")) return "classes";
     if (pathname.startsWith("/sports")) return "sports";
     if (pathname.startsWith("/grades")) return "grades";
     if (pathname.startsWith("/student-scores")) return "grades";
     return "home";
   }, [pathname]);
+
   const serverMenus = menusQuery.data;
   const serverTabs = serverMenus
-    ? tabsFromMenus(flattenMobileMenus(serverMenus), unread)
+    ? tabsFromMenus(flattenMobileMenus(serverMenus), identityType, unread)
     : [];
   const tabs = serverMenus ? serverTabs : tabsFor(identityType, unread);
   const usingServer = Boolean(serverMenus);
+
   const go = (id: string) => {
     if (usingServer) {
       void navigate(routeForMenuKey(id), { replace: true });
@@ -218,20 +263,23 @@ export function MobileShell({
     void navigate(
       id === "home"
         ? "/"
-        : id === "classes"
-          ? "/classes"
-          : id === "sports"
-            ? "/sports"
-            : id === "grades"
-              ? "/student-scores"
-              : id === "messages"
-                ? "/messages"
-                : id === "profile"
-                  ? "/profile"
-                  : "/",
+        : id === "classroom"
+          ? "/classroom"
+          : id === "classes"
+            ? "/classes"
+            : id === "sports"
+              ? "/sports"
+              : id === "grades"
+                ? "/student-scores"
+                : id === "messages"
+                  ? "/messages"
+                  : id === "profile"
+                    ? "/profile"
+                    : "/",
       { replace: true },
     );
   };
+
   const currentTabId = usingServer
     ? (serverTabs.find(
         (tab) =>
@@ -239,11 +287,70 @@ export function MobileShell({
           (tab.id === "m-home" && pathname === "/"),
       )?.id ?? activeId)
     : activeId;
+
+  const allIdentities =
+    identitiesQuery.data?.groups.flatMap((g) => g.items) ?? [];
+  const otherIdentities = allIdentities.filter(
+    (item) => item.id !== identity?.id && item.available,
+  );
+
+  const dotClass =
+    identity?.type === "student"
+      ? "mobile-shell-id-dot mobile-shell-id-dot--student"
+      : identity?.type === "parent"
+        ? "mobile-shell-id-dot mobile-shell-id-dot--parent"
+        : "mobile-shell-id-dot";
+
+  const identityPillText = identity
+    ? [identity.typeName, identity.departmentName || identity.title]
+        .filter(Boolean)
+        .join(" · ")
+    : title;
+
   return (
     <div className="mobile-shell">
-      <NavBar title={title} />
+      {identity ? (
+        <header className="mobile-shell-topbar">
+          <Button
+            variant="ghost"
+            className="mobile-shell-id-pill"
+            onPress={() => {
+              if (otherIdentities.length > 0) setSheetOpen(true);
+              else void navigate("/profile");
+            }}
+          >
+            <span className={dotClass} aria-hidden="true" />
+            <span className="mobile-shell-id-label">{identityPillText}</span>
+            <span className="mobile-shell-id-caret" aria-hidden="true">
+              ▾
+            </span>
+          </Button>
+          <span className="mobile-shell-school-chip" title={identity.orgName}>
+            {identity.orgName}
+          </span>
+        </header>
+      ) : (
+        <NavBar title={title} />
+      )}
       <div className="mobile-shell-body">{children}</div>
       <TabBar items={tabs} activeId={currentTabId} onSelect={go} />
+      <ActionSheet
+        isOpen={sheetOpen}
+        title="切换当前身份"
+        onClose={() => setSheetOpen(false)}
+        items={otherIdentities.map((item) => ({
+          id: item.id,
+          label: `${item.typeName} · ${item.orgName}`,
+        }))}
+        onSelect={(id) => {
+          void (async () => {
+            await selectMobileIdentity(id);
+            queryClient.clear();
+            setSheetOpen(false);
+            void navigate("/", { replace: true });
+          })();
+        }}
+      />
     </div>
   );
 }

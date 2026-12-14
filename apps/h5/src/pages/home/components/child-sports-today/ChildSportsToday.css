@@ -9,20 +9,31 @@
 
 .child-sports-today-head {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   gap: 10px;
-  margin-bottom: 10px;
+  margin-bottom: 12px;
+  padding: 16px 18px;
+  border-radius: 22px;
+  background: linear-gradient(135deg, #10b981, #0d9488 58%, #0284c7);
+  color: #fff;
+  box-shadow: 0 8px 20px rgba(16, 185, 129, 0.2);
 }
 
 .child-sports-today-head h2 {
   margin: 0;
-  font-size: 16px;
+  font-size: 17px;
+  font-weight: 800;
+  color: #fff;
 }
 
 .child-sports-today-week {
-  color: var(--muted, #667085);
-  font-size: 13px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.2);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
   flex: 0 0 auto;
 }
 

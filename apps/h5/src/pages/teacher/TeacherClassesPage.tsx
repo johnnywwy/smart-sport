@@ -1,7 +1,7 @@
 import { Button } from "@heroui/react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { useSearchParams } from "react-router";
+import { useNavigate, useSearchParams } from "react-router";
 import { Cell, CellGroup } from "../../shared/components/cell/Cell";
 import { MobileShell } from "../../shared/components/mobile-shell/MobileShell";
 import { PullRefresh } from "../../shared/components/pull-refresh/PullRefresh";
@@ -11,8 +11,8 @@ import { useSession } from "../../shared/stores/session";
 import { ClassScoreEntry } from "./components/class-score-entry/ClassScoreEntry";
 import { ClassStudents } from "./components/class-students/ClassStudents";
 import { RopeConsole } from "./components/rope-console/RopeConsole";
-import { RopePkConsole } from "./components/rope-pk/RopePkConsole";
-import { RopeSessionCreate } from "./components/rope-session-create/RopeSessionCreate";
+import { SportTaskForm } from "./components/sport-task-form/SportTaskForm";
+import { SportTasks } from "./components/sport-tasks/SportTasks";
 import { TeacherClasses } from "./components/teacher-classes/TeacherClasses";
 import "./TeacherClassesPage.css";
 
@@ -25,7 +25,7 @@ const ROPE_SESSION_STATUS_LABELS: Record<string, string> = {
   locked: "已锁定",
 };
 
-type SubTab = "classes" | "rope" | "pk";
+type SubTab = "classes" | "homework";
 
 type OpenClass = {
   kind: "admin" | "teaching";
@@ -40,20 +40,19 @@ type OpenRopeSession = {
 };
 
 /**
- * 教师班级与课堂工作台（T-214 / T-235 / T-239）：
- * 顶部三段胶囊切换：我的班级 / 课堂群控 / 连麦 PK，支持从首页金刚区通过 ?tab= 直达。
+ * 教师「班级」Tab（对齐设计稿方案 B Tab 2）：
+ * 顶部两段胶囊切换：我的班级 | 作业管理；点进班级查看学生名单、协助绑绳、成绩录入与本班场次。
  */
 export function TeacherClassesPage() {
   const identity = useSession((s) => s.currentIdentity);
+  const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
-  const initialTab = searchParams.get("tab");
   const subTab: SubTab =
-    initialTab === "rope" || initialTab === "pk" ? initialTab : "classes";
+    searchParams.get("tab") === "homework" ? "homework" : "classes";
 
   const [openClass, setOpenClass] = useState<OpenClass | null>(null);
   const [openRope, setOpenRope] = useState<OpenRopeSession | null>(null);
-  const [showCreateSession, setShowCreateSession] = useState(false);
   const schoolId = identity?.orgId ?? "";
 
   const setSubTab = (next: SubTab) => {
@@ -108,7 +107,7 @@ export function TeacherClassesPage() {
   }
 
   return (
-    <MobileShell title="班级与课堂" identityType={identity?.type}>
+    <MobileShell title="班级" identityType={identity?.type}>
       <PullRefresh
         onRefresh={async () => {
           await queryClient.invalidateQueries({ queryKey: ["mobile"] });
@@ -118,126 +117,63 @@ export function TeacherClassesPage() {
           <div
             className="teacher-classes-seg"
             role="tablist"
-            aria-label="教学工作台切换"
+            aria-label="班级与作业切换"
           >
-            {(
-              [
-                { id: "classes", label: "我的班级" },
-                { id: "rope", label: "课堂群控" },
-                { id: "pk", label: "连麦 PK" },
-              ] as const
-            ).map((tab) => (
-              <Button
-                key={tab.id}
-                variant="ghost"
-                className={
-                  subTab === tab.id
-                    ? "teacher-classes-seg-btn teacher-classes-seg-btn--active"
-                    : "teacher-classes-seg-btn"
-                }
-                onPress={() => setSubTab(tab.id)}
-              >
-                {tab.label}
-              </Button>
-            ))}
+            <Button
+              variant="ghost"
+              className={
+                subTab === "classes"
+                  ? "teacher-classes-seg-btn teacher-classes-seg-btn--active"
+                  : "teacher-classes-seg-btn"
+              }
+              onPress={() => setSubTab("classes")}
+            >
+              我的班级
+            </Button>
+            <Button
+              variant="ghost"
+              className={
+                subTab === "homework"
+                  ? "teacher-classes-seg-btn teacher-classes-seg-btn--active"
+                  : "teacher-classes-seg-btn"
+              }
+              onPress={() => setSubTab("homework")}
+            >
+              作业管理
+            </Button>
           </div>
 
           {subTab === "classes" ? (
-            <section aria-label="我的任教班级">
-              <TeacherClasses
-                onOpenClass={(kind, classId, className) =>
-                  setOpenClass({ kind, classId, className })
-                }
-              />
-            </section>
-          ) : subTab === "rope" ? (
-            <>
-              <section className="teacher-classes-hero" aria-label="课堂群控">
-                <h2>智能跳绳课堂群控</h2>
-                <p>
-                  建场后支持拍照/点名考勤、扫码或按箱领绳、6
-                  位码投屏大屏遥控与一键转存体测成绩。
-                </p>
-                <div className="teacher-classes-hero-actions">
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    onPress={() => setShowCreateSession((v) => !v)}
-                  >
-                    {showCreateSession ? "收起新建表单" : "+ 新建跳绳场次"}
-                  </Button>
-                </div>
-              </section>
-              {showCreateSession ? (
-                <div className="teacher-classes-card">
-                  <RopeSessionCreate
-                    onCreated={(sessionId) => {
-                      setShowCreateSession(false);
-                      setOpenRope({
-                        sessionId,
-                        classKind: "admin",
-                        classId: "",
-                      });
-                    }}
-                  />
-                </div>
-              ) : null}
-              <section aria-label="本班跳绳场次">
-                <div className="teacher-classes-section-head">
-                  <h3 className="teacher-classes-section-title">跳绳场次</h3>
-                </div>
-                <TeacherRopeSessionList
-                  onOpenRope={(sessionId, classId) =>
-                    setOpenRope({ sessionId, classKind: "admin", classId })
-                  }
-                />
-              </section>
-            </>
+            <TeacherClasses
+              onOpenClass={(kind, classId, className) =>
+                setOpenClass({ kind, classId, className })
+              }
+              onAssignHomework={() => setSubTab("homework")}
+              onGoClassroom={() => void navigate("/classroom")}
+            />
           ) : (
             <>
-              <section
-                className="teacher-classes-hero teacher-classes-hero--pk"
-                aria-label="跨班连麦 PK"
-              >
-                <h2>跨班 / 跨校 6 位码连麦 PK</h2>
-                <p>
-                  发起建房或凭 6 位邀请码应战，支持最多 8
-                  班同场竞速；双边就绪后房主统一发令，任一方可随时急停。
-                </p>
+              <div className="teacher-classes-card">
+                <div className="teacher-classes-section-head">
+                  <h2 className="teacher-classes-section-title">
+                    新建体育作业
+                  </h2>
+                </div>
+                <SportTaskForm onCreated={() => {}} />
+              </div>
+              <section aria-label="我布置过的作业">
+                <div className="teacher-classes-section-head">
+                  <h2 className="teacher-classes-section-title">
+                    我布置过的作业
+                  </h2>
+                </div>
+                <SportTasks />
               </section>
-              <TeacherRopePkSection
-                schoolId={schoolId}
-                onBack={() => setSubTab("classes")}
-              />
             </>
           )}
         </main>
       </PullRefresh>
     </MobileShell>
-  );
-}
-
-/** 连麦 PK 入口（T-239）：本校场次取本人范围内的场次列表，服务端按权限与订阅裁决。 */
-function TeacherRopePkSection({
-  schoolId,
-  onBack,
-}: {
-  schoolId: string;
-  onBack: () => void;
-}) {
-  const sessions = useTeacherRopeSessions();
-  if (sessions.isPending) {
-    return <p className="teacher-classes-hint">正在加载跳绳场次…</p>;
-  }
-  if (sessions.isError) {
-    return <p className="teacher-classes-hint">跳绳场次加载失败。</p>;
-  }
-  return (
-    <RopePkConsole
-      schoolId={schoolId}
-      sessions={sessions.data?.items ?? []}
-      onBack={onBack}
-    />
   );
 }
 
@@ -279,7 +215,6 @@ function RopeConsoleSection({
   );
 }
 
-/** 班级页内跳绳入口：列出本人范围内场次，点进群控台；新建场次在课堂群控页签完成。 */
 function TeacherRopeOpenSection({
   kind,
   classId,
@@ -296,7 +231,7 @@ function TeacherRopeOpenSection({
   return (
     <section aria-label="跳绳课堂群控">
       <div className="teacher-classes-section-head">
-        <h2 className="teacher-classes-section-title">跳绳课堂群控</h2>
+        <h2 className="teacher-classes-section-title">本班跳绳场次</h2>
       </div>
       {sessions.isPending ? (
         <p className="teacher-classes-hint">正在加载跳绳场次…</p>
@@ -304,7 +239,7 @@ function TeacherRopeOpenSection({
         <p className="teacher-classes-hint">跳绳场次加载失败。</p>
       ) : items.length === 0 ? (
         <p className="teacher-classes-hint">
-          这个班还没有跳绳场次，切到「课堂群控」页签新建一场。
+          这个班还没有跳绳场次，去底部「课堂」页新建一场。
         </p>
       ) : (
         <CellGroup>
@@ -323,39 +258,6 @@ function TeacherRopeOpenSection({
         班型：{kind === "admin" ? "行政班" : "教学班"}
       </p>
     </section>
-  );
-}
-
-function TeacherRopeSessionList({
-  onOpenRope,
-}: {
-  onOpenRope: (sessionId: string, classId: string) => void;
-}) {
-  const sessions = useTeacherRopeSessions();
-  const items = sessions.data?.items ?? [];
-  if (sessions.isPending)
-    return <p className="teacher-classes-hint">正在加载跳绳场次…</p>;
-  if (sessions.isError)
-    return <p className="teacher-classes-hint">跳绳场次加载失败。</p>;
-  if (items.length === 0) {
-    return (
-      <p className="teacher-classes-hint">
-        还没有跳绳场次，点上方「+ 新建跳绳场次」开始。
-      </p>
-    );
-  }
-  return (
-    <CellGroup>
-      {items.map((s) => (
-        <Cell
-          key={s.id}
-          title={s.title}
-          value={`${s.recordCount} 条成绩`}
-          description={`${ROPE_SESSION_STATUS_LABELS[s.status] ?? s.status} · 到课 ${s.presentCount} 人`}
-          onPress={() => onOpenRope(s.id, s.classIds[0] ?? "")}
-        />
-      ))}
-    </CellGroup>
   );
 }
 
