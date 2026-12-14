@@ -283,7 +283,7 @@ export const presetRoles = [
         score: { level: "custom", actions: ["view"] },
       },
       rope: {
-        device: { level: "custom", actions: ["view"] },
+        device: { level: "custom", actions: ["view", "bind"] },
         session: { level: "custom", actions: ["view"] },
         competition: { level: "custom", actions: ["view"] },
       },
