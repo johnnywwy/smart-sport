@@ -1,16 +1,30 @@
-import { Button } from "@heroui/react";
+import { Button, Input } from "@heroui/react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { useNavigate, useSearchParams } from "react-router";
+import { useSearchParams } from "react-router";
 import { Cell, CellGroup } from "../../shared/components/cell/Cell";
 import { MobileShell } from "../../shared/components/mobile-shell/MobileShell";
 import { PullRefresh } from "../../shared/components/pull-refresh/PullRefresh";
 import { useCurrentCalendar } from "../../shared/hooks/mobile/use-current-calendar";
+import { useSchoolPoolRopes } from "../../shared/hooks/mobile/use-mobile-extras";
+import {
+  useClaimPersonalRope,
+  usePersonalRopes,
+  useUnbindPersonalRope,
+} from "../../shared/hooks/mobile/use-personal-rope";
+import {
+  useClassStudents,
+  useTeacherClasses,
+} from "../../shared/hooks/mobile/use-teacher-classes";
 import { useTeacherRopeSessions } from "../../shared/hooks/mobile/use-teacher-rope";
 import { useSession } from "../../shared/stores/session";
+import { RopeAttendance } from "./components/rope-attendance/RopeAttendance";
 import { RopeConsole } from "./components/rope-console/RopeConsole";
+import { RopeGroupControl } from "./components/rope-console/RopeGroupControl";
 import { RopePkConsole } from "./components/rope-pk/RopePkConsole";
 import { RopeSessionCreate } from "./components/rope-session-create/RopeSessionCreate";
+import { SchoolRopesMonitor } from "./components/school-ropes-monitor/SchoolRopesMonitor";
+import { ScreenRemote } from "./components/screen-remote/ScreenRemote";
 import "./TeacherClassroomPage.css";
 
 const STATUS_LABELS: Record<string, string> = {
@@ -23,29 +37,52 @@ const STATUS_LABELS: Record<string, string> = {
 };
 
 /**
- * 教师「课堂」独立 Tab（对齐设计稿方案 B Tab 1）：
- * 上操场/上课时才关心的课堂群控、拍照点名、大屏遥控、连麦 PK 与跳绳场次。
+ * 教师「课堂」独立 Tab（1:1 还原设计稿方案 B · 智能跳绳定稿）：
+ * 纯翡翠绿当前上课班级 Hero + 公用绳告警横幅 + 2×2 课堂工具（大屏遥控/发起比赛 PK/新建场次/公用跳绳）+ 近期跳绳场次。
  */
 export function TeacherClassroomPage() {
   const identity = useSession((s) => s.currentIdentity);
-  const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
   const schoolId = identity?.orgId ?? "";
   const sessions = useTeacherRopeSessions();
   const calendar = useCurrentCalendar();
+  const poolRopes = useSchoolPoolRopes();
+  const adminClasses = useTeacherClasses("admin");
+  const teachingClasses = useTeacherClasses("teaching");
+
+  const allClasses = [
+    ...(adminClasses.query.data?.items ?? []),
+    ...(teachingClasses.query.data?.items ?? []),
+  ];
+
+  const [selectedClassId, setSelectedClassId] = useState<string>(
+    () => searchParams.get("classId") ?? "",
+  );
+  const activeClass =
+    allClasses.find((c) => c.classId === selectedClassId) ?? allClasses[0];
 
   const [openSession, setOpenSession] = useState<{
     sessionId: string;
     classId: string;
   } | null>(null);
   const [showCreate, setShowCreate] = useState(false);
+  const [groupView, setGroupView] = useState<"control" | "attendance">(
+    "control",
+  );
+  const screenParams = searchParams.get("sub") === "screen";
+  const [studentProfileId, setStudentProfileId] = useState<string | null>(null);
 
   const pkOpen = searchParams.get("mode") === "pk";
+  const devicesOpen = searchParams.get("sub") === "devices";
 
   if (pkOpen) {
     return (
-      <MobileShell title="跳绳连麦 PK" identityType={identity?.type}>
+      <MobileShell
+        title="发起比赛 / 连麦 PK"
+        identityType={identity?.type}
+        onBack={() => setSearchParams({}, { replace: true })}
+      >
         <main className="teacher-classroom-page">
           <RopePkConsole
             schoolId={schoolId}
@@ -57,21 +94,147 @@ export function TeacherClassroomPage() {
     );
   }
 
+  if (devicesOpen) {
+    return (
+      <MobileShell
+        title="公用跳绳管理"
+        identityType={identity?.type}
+        onBack={() => setSearchParams({}, { replace: true })}
+      >
+        <main className="teacher-classroom-page">
+          <SchoolRopesMonitor />
+        </main>
+      </MobileShell>
+    );
+  }
+
+  if (screenParams) {
+    return (
+      <MobileShell
+        title="大屏遥控器"
+        identityType={identity?.type}
+        onBack={() => setSearchParams({}, { replace: true })}
+      >
+        <main className="teacher-classroom-page">
+          <ScreenRemote
+            sessions={(sessions.data?.items ?? []).map((s) => ({
+              id: s.id,
+              title: s.title,
+              status: s.status,
+            }))}
+            onGoCreate={() => {
+              setSearchParams({}, { replace: true });
+              setShowCreate(true);
+            }}
+          />
+        </main>
+      </MobileShell>
+    );
+  }
+
+  if (showCreate) {
+    return (
+      <MobileShell
+        title="新建跳绳场次"
+        identityType={identity?.type}
+        onBack={() => setShowCreate(false)}
+      >
+        <main className="teacher-classroom-page">
+          <div className="teacher-classroom-card">
+            <RopeSessionCreate
+              onCreated={(sessionId) => {
+                setShowCreate(false);
+                setOpenSession({
+                  sessionId,
+                  classId: activeClass?.classId ?? "",
+                });
+              }}
+            />
+          </div>
+        </main>
+      </MobileShell>
+    );
+  }
+
   if (openSession) {
     const academicYearId = calendar.data?.academicYear?.id;
     const semesterId = calendar.data?.semester?.id;
+    if (studentProfileId) {
+      return (
+        <MobileShell
+          title="学生跳绳档案"
+          identityType={identity?.type}
+          onBack={() => setStudentProfileId(null)}
+        >
+          <main className="teacher-classroom-page">
+            <ClassStudentProfile
+              classKind={activeClass?.classKind ?? "admin"}
+              classId={openSession.classId}
+              studentId={studentProfileId}
+              className={activeClass?.className ?? ""}
+              calendar={
+                academicYearId && semesterId
+                  ? { academicYearId, semesterId }
+                  : null
+              }
+              onBack={() => setStudentProfileId(null)}
+            />
+          </main>
+        </MobileShell>
+      );
+    }
     return (
-      <MobileShell title="课堂群控台" identityType={identity?.type}>
+      <MobileShell
+        title="课堂群控台"
+        identityType={identity?.type}
+        onBack={() => {
+          setOpenSession(null);
+          setGroupView("control");
+        }}
+      >
         <main className="teacher-classroom-page">
           {academicYearId && semesterId && openSession.classId ? (
-            <RopeConsole
-              schoolId={schoolId}
-              sessionId={openSession.sessionId}
-              classKind="admin"
-              classId={openSession.classId}
-              calendar={{ academicYearId, semesterId }}
-              onBack={() => setOpenSession(null)}
-            />
+            groupView === "attendance" ? (
+              <RopeAttendance
+                sessionId={openSession.sessionId}
+                classKind={activeClass?.classKind ?? "admin"}
+                classId={openSession.classId}
+                className={activeClass?.className ?? "当前班级"}
+                calendar={{ academicYearId, semesterId }}
+                onSaved={() => setGroupView("control")}
+                onBackToClassroom={() => setGroupView("control")}
+              />
+            ) : (
+              <>
+                <RopeGroupControl
+                  schoolId={schoolId}
+                  sessionId={openSession.sessionId}
+                  classKind={activeClass?.classKind ?? "admin"}
+                  classId={openSession.classId}
+                  className={activeClass?.className ?? ""}
+                  calendar={{ academicYearId, semesterId }}
+                  onBack={() => setOpenSession(null)}
+                  onOpenScreen={() =>
+                    setSearchParams({ sub: "screen" }, { replace: true })
+                  }
+                  onOpenDevices={() =>
+                    setSearchParams({ sub: "devices" }, { replace: true })
+                  }
+                  onOpenStudentProfile={(studentId) =>
+                    setStudentProfileId(studentId)
+                  }
+                  onOpenAttendance={() => setGroupView("attendance")}
+                />
+                <RopeConsole
+                  schoolId={schoolId}
+                  sessionId={openSession.sessionId}
+                  classKind={activeClass?.classKind ?? "admin"}
+                  classId={openSession.classId}
+                  calendar={{ academicYearId, semesterId }}
+                  onBack={() => setOpenSession(null)}
+                />
+              </>
+            )
           ) : (
             <div className="teacher-classroom-card">
               <p className="teacher-classroom-hint">
@@ -92,6 +255,56 @@ export function TeacherClassroomPage() {
   }
 
   const items = sessions.data?.items ?? [];
+  const ropes = poolRopes.data?.items ?? [];
+  const issueRopes = ropes.filter(
+    (d) =>
+      d.status === "offline" ||
+      d.status === "maintenance" ||
+      d.status === "low_battery" ||
+      (d.battery != null && d.battery < 20),
+  );
+  const onlineRopes = ropes.filter(
+    (d) => d.status !== "offline" && d.status !== "maintenance",
+  );
+
+  const openSessionFor = (view: "control" | "attendance") => {
+    const first =
+      items.find(
+        (s) => activeClass && s.classIds.includes(activeClass.classId),
+      ) ?? items[0];
+    if (first) {
+      setGroupView(view);
+      setOpenSession({
+        sessionId: first.id,
+        classId: first.classIds[0] ?? activeClass?.classId ?? "",
+      });
+    } else {
+      setShowCreate(true);
+    }
+  };
+
+  const attendanceParam = searchParams.get("sub") === "attendance";
+  if (attendanceParam && !openSession && items.length > 0 && !showCreate) {
+    const first =
+      items.find(
+        (s) => activeClass && s.classIds.includes(activeClass.classId),
+      ) ?? items[0];
+    if (first) {
+      setGroupView("attendance");
+      setOpenSession({
+        sessionId: first.id,
+        classId: first.classIds[0] ?? activeClass?.classId ?? "",
+      });
+      setSearchParams({}, { replace: true });
+    }
+  }
+
+  const cycleClass = () => {
+    if (allClasses.length <= 1) return;
+    const idx = allClasses.findIndex((c) => c.classId === activeClass?.classId);
+    const next = allClasses[(idx + 1) % allClasses.length];
+    if (next) setSelectedClassId(next.classId);
+  };
 
   return (
     <MobileShell title="课堂" identityType={identity?.type}>
@@ -101,65 +314,63 @@ export function TeacherClassroomPage() {
         }}
       >
         <main className="teacher-classroom-page">
-          <section className="teacher-classroom-hero" aria-label="课堂控制台">
-            <div>
-              <p className="teacher-classroom-hero-sub">智能跳绳 · 现场授课</p>
-              <h2>课堂群控与考勤</h2>
+          <section className="teacher-classroom-hero" aria-label="当前上课班级">
+            <div className="teacher-classroom-hero-top">
+              <div>
+                <p className="teacher-classroom-hero-sub">当前上课班级</p>
+                <h2>{activeClass?.className ?? "智能跳绳课堂"}</h2>
+              </div>
+              {allClasses.length > 1 ? (
+                <Button
+                  variant="ghost"
+                  className="teacher-classroom-class-pill"
+                  onPress={cycleClass}
+                >
+                  切换班级 ▾
+                </Button>
+              ) : null}
             </div>
             <div className="teacher-classroom-hero-actions">
               <Button
                 variant="ghost"
                 className="teacher-classroom-hero-btn teacher-classroom-hero-btn--primary"
-                onPress={() => setShowCreate((v) => !v)}
+                onPress={() => openSessionFor("control")}
               >
-                {showCreate ? "收起建场表单" : "▶ 新建课堂场次"}
+                ▶ 进入课堂群控
               </Button>
               <Button
                 variant="ghost"
                 className="teacher-classroom-hero-btn teacher-classroom-hero-btn--ghost"
-                onPress={() => {
-                  const first = items[0];
-                  if (first) {
-                    setOpenSession({
-                      sessionId: first.id,
-                      classId: first.classIds[0] ?? "",
-                    });
-                  } else {
-                    setShowCreate(true);
-                  }
-                }}
+                onPress={() => openSessionFor("attendance")}
               >
-                拍照点名考勤
+                随堂点名考勤
               </Button>
             </div>
           </section>
 
-          {showCreate ? (
-            <div className="teacher-classroom-card">
-              <RopeSessionCreate
-                onCreated={(sessionId) => {
-                  setShowCreate(false);
-                  setOpenSession({ sessionId, classId: "" });
-                }}
-              />
-            </div>
+          {issueRopes.length > 0 ? (
+            <Button
+              variant="ghost"
+              className="teacher-classroom-alert"
+              onPress={() =>
+                setSearchParams({ sub: "devices" }, { replace: true })
+              }
+            >
+              <span className="teacher-classroom-alert-text">
+                本校公用跳绳 {onlineRopes.length}/{ropes.length} 根可用 ·{" "}
+                {issueRopes.length} 根低电或异常
+              </span>
+              <span className="teacher-classroom-alert-link">查看 ›</span>
+            </Button>
           ) : null}
 
           <section className="teacher-classroom-grid" aria-label="课堂工具">
             <Button
               variant="ghost"
               className="teacher-classroom-tile"
-              onPress={() => {
-                const first = items[0];
-                if (first) {
-                  setOpenSession({
-                    sessionId: first.id,
-                    classId: first.classIds[0] ?? "",
-                  });
-                } else {
-                  setShowCreate(true);
-                }
-              }}
+              onPress={() =>
+                setSearchParams({ sub: "screen" }, { replace: true })
+              }
             >
               <span
                 className="teacher-classroom-tile-icon teacher-classroom-tile-icon--violet"
@@ -180,7 +391,7 @@ export function TeacherClassroomPage() {
                 </svg>
               </span>
               <strong>大屏遥控</strong>
-              <span>扫码绑定教室一体机、切视图</span>
+              <span>输入 6 位投屏码绑定一体机</span>
             </Button>
 
             <Button
@@ -206,17 +417,17 @@ export function TeacherClassroomPage() {
                   />
                 </svg>
               </span>
-              <strong>跳绳连麦 PK</strong>
-              <span>6 位码发起跨班/跨校 PK</span>
+              <strong>发起比赛 PK</strong>
+              <span>6 位码跨班/跨校连麦 PK</span>
             </Button>
 
             <Button
               variant="ghost"
               className="teacher-classroom-tile"
-              onPress={() => void navigate("/classes")}
+              onPress={() => setShowCreate(true)}
             >
               <span
-                className="teacher-classroom-tile-icon teacher-classroom-tile-icon--amber"
+                className="teacher-classroom-tile-icon teacher-classroom-tile-icon--emerald"
                 aria-hidden="true"
               >
                 <svg
@@ -224,23 +435,25 @@ export function TeacherClassroomPage() {
                   viewBox="0 0 24 24"
                   fill="none"
                   stroke="currentColor"
-                  strokeWidth={1.9}
+                  strokeWidth={2}
                 >
                   <path
                     strokeLinecap="round"
                     strokeLinejoin="round"
-                    d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z"
+                    d="M12 4.5v15m7.5-7.5h-15"
                   />
                 </svg>
               </span>
-              <strong>现场录成绩</strong>
-              <span>进班级按国家标准自动算分</span>
+              <strong>新建场次</strong>
+              <span>定时/耐力/自由跳快速开场</span>
             </Button>
 
             <Button
               variant="ghost"
               className="teacher-classroom-tile"
-              onPress={() => void navigate("/classes")}
+              onPress={() =>
+                setSearchParams({ sub: "devices" }, { replace: true })
+              }
             >
               <span
                 className="teacher-classroom-tile-icon teacher-classroom-tile-icon--teal"
@@ -260,16 +473,25 @@ export function TeacherClassroomPage() {
                   />
                 </svg>
               </span>
-              <strong>协助绑跳绳</strong>
-              <span>本班学生现场绑定与解绑</span>
+              <strong>公用跳绳</strong>
+              <span>临时代绑、换绳与电量监控</span>
             </Button>
           </section>
 
-          <section aria-label="近期跳绳场次">
-            <h3 className="teacher-classroom-section-title">跳绳场次</h3>
+          <section className="teacher-classroom-card" aria-label="近期跳绳场次">
+            <div className="teacher-classroom-card-head">
+              <h3 className="teacher-classroom-section-title">近期跳绳场次</h3>
+              <Button
+                variant="ghost"
+                className="teacher-classroom-create-link"
+                onPress={() => setShowCreate(true)}
+              >
+                + 新建场次
+              </Button>
+            </div>
             {items.length === 0 ? (
               <p className="teacher-classroom-hint">
-                还没有跳绳场次，点上方「▶ 新建课堂场次」开始。
+                还没有跳绳场次，点上方「新建场次」即可快速开场。
               </p>
             ) : (
               <CellGroup>
@@ -277,12 +499,12 @@ export function TeacherClassroomPage() {
                   <Cell
                     key={s.id}
                     title={s.title}
-                    value={`${s.recordCount} 条成绩`}
+                    value={`${s.recordCount} 条记录`}
                     description={`${STATUS_LABELS[s.status] ?? s.status} · 到课 ${s.presentCount} 人`}
                     onPress={() =>
                       setOpenSession({
                         sessionId: s.id,
-                        classId: s.classIds[0] ?? "",
+                        classId: s.classIds[0] ?? activeClass?.classId ?? "",
                       })
                     }
                   />
@@ -293,5 +515,151 @@ export function TeacherClassroomPage() {
         </main>
       </PullRefresh>
     </MobileShell>
+  );
+}
+
+function ClassStudentProfile({
+  classKind,
+  classId,
+  studentId,
+  className,
+  calendar,
+  onBack,
+}: {
+  classKind: "admin" | "teaching";
+  classId: string;
+  studentId: string;
+  className: string;
+  calendar: { academicYearId: string; semesterId: string } | null;
+  onBack: () => void;
+}) {
+  const students = useClassStudents(classKind, classId, calendar);
+  const personalRopes = usePersonalRopes();
+  const claimMutation = useClaimPersonalRope();
+  const unbindMutation = useUnbindPersonalRope();
+  const recordsQuery = useTeacherRopeSessions();
+  const [ropeCode, setRopeCode] = useState("");
+  const [feedback, setFeedback] = useState("");
+  const student = (students.data?.items ?? []).find((s) => s.id === studentId);
+  const boundRope = (personalRopes.data?.items ?? []).find(
+    (r) => r.ownerStudentId === studentId,
+  );
+  const sessionCount = recordsQuery.data?.items.length ?? 0;
+
+  const assistBind = async () => {
+    setFeedback("");
+    const code = ropeCode.trim();
+    if (code.length < 2) {
+      setFeedback("请输入或扫描学生的跳绳编号");
+      return;
+    }
+    try {
+      await claimMutation.mutateAsync({ code, studentId });
+      setRopeCode("");
+      setFeedback(`已协助绑定 ${code}`);
+    } catch (caught) {
+      setFeedback(
+        caught instanceof Error ? caught.message : "协助绑定失败，请重试。",
+      );
+    }
+  };
+
+  const unbind = async () => {
+    if (!boundRope) return;
+    setFeedback("");
+    try {
+      await unbindMutation.mutateAsync({
+        deviceId: boundRope.id,
+        version: boundRope.version,
+      });
+      setFeedback("已协助解绑自购跳绳");
+    } catch (caught) {
+      setFeedback(
+        caught instanceof Error ? caught.message : "解绑失败，请重试。",
+      );
+    }
+  };
+
+  return (
+    <section aria-label="学生跳绳档案" className="teacher-classroom-card">
+      <div className="teacher-classroom-card-head">
+        <div>
+          <h3 className="teacher-classroom-section-title">
+            {student?.name ?? "学生"} · {className}
+          </h3>
+          <p className="teacher-classroom-hint">
+            仅展示跳绳记录与自购绳绑定 · 不展示敏感证件信息
+          </p>
+        </div>
+        <span className="teacher-classroom-chip">{className}</span>
+      </div>
+      {student?.studentNo ? (
+        <p className="teacher-classroom-hint">学号 {student.studentNo}</p>
+      ) : null}
+
+      <h4 className="teacher-classroom-subtitle">教师协助管理自购跳绳</h4>
+      {boundRope ? (
+        <div className="teacher-classroom-profile-row">
+          <div>
+            <strong>{boundRope.deviceSn}</strong>
+            <p className="teacher-classroom-hint">
+              已绑定个人专属绳
+              {boundRope.battery != null ? ` · 电量 ${boundRope.battery}%` : ""}
+            </p>
+          </div>
+          <Button
+            variant="ghost"
+            className="teacher-classroom-unbind-btn"
+            isDisabled={unbindMutation.isPending}
+            onPress={() => void unbind()}
+          >
+            解绑
+          </Button>
+        </div>
+      ) : (
+        <div className="teacher-classroom-bind-row">
+          <Input
+            aria-label="输入绳柄编号协助绑定"
+            placeholder="输入绳柄编号协助绑定"
+            value={ropeCode}
+            onChange={(e) => setRopeCode(e.target.value)}
+          />
+          <Button
+            variant="primary"
+            isDisabled={claimMutation.isPending}
+            onPress={() => void assistBind()}
+          >
+            协助绑定
+          </Button>
+        </div>
+      )}
+      {feedback ? (
+        <p className="teacher-classroom-hint" role="status">
+          {feedback}
+        </p>
+      ) : null}
+
+      <h4 className="teacher-classroom-subtitle">最近跳绳表现</h4>
+      <div className="teacher-classroom-profile-stats">
+        <div>
+          <span>课堂 1 分钟跳绳</span>
+          <strong>{sessionCount > 0 ? "前往记录查看" : "暂无记录"}</strong>
+        </div>
+        <div>
+          <span>本周跳绳打卡</span>
+          <strong className="teacher-classroom-profile-green">
+            以运动记录为准
+          </strong>
+        </div>
+      </div>
+      <Button variant="ghost" size="sm" onPress={onBack}>
+        ‹ 返回群控台
+      </Button>
+      {students.isLoading || personalRopes.isLoading ? (
+        <p className="teacher-classroom-hint" role="status">
+          正在加载学生档案…
+        </p>
+      ) : null}
+    </section>
   );
 }

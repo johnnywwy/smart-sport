@@ -8,10 +8,10 @@ import { PullRefresh } from "../../shared/components/pull-refresh/PullRefresh";
 import { useCurrentCalendar } from "../../shared/hooks/mobile/use-current-calendar";
 import { useTeacherRopeSessions } from "../../shared/hooks/mobile/use-teacher-rope";
 import { useSession } from "../../shared/stores/session";
-import { ClassScoreEntry } from "./components/class-score-entry/ClassScoreEntry";
 import { ClassStudents } from "./components/class-students/ClassStudents";
 import { RopeConsole } from "./components/rope-console/RopeConsole";
-import { SportTaskForm } from "./components/sport-task-form/SportTaskForm";
+import { RopeHomeworkDetail } from "./components/rope-homework/RopeHomeworkDetail";
+import { RopeHomeworkPublish } from "./components/rope-homework/RopeHomeworkPublish";
 import { SportTasks } from "./components/sport-tasks/SportTasks";
 import { TeacherClasses } from "./components/teacher-classes/TeacherClasses";
 import "./TeacherClassesPage.css";
@@ -51,17 +51,64 @@ export function TeacherClassesPage() {
   const subTab: SubTab =
     searchParams.get("tab") === "homework" ? "homework" : "classes";
 
-  const [openClass, setOpenClass] = useState<OpenClass | null>(null);
+  const [openClass, setOpenClass] = useState<OpenClass | null>(() => {
+    const classId = searchParams.get("classId");
+    if (!classId) return null;
+    const kind = searchParams.get("kind") === "teaching" ? "teaching" : "admin";
+    const className = searchParams.get("name") || "学生名单";
+    return { kind, classId, className };
+  });
   const [openRope, setOpenRope] = useState<OpenRopeSession | null>(null);
+  const [openHomeworkId, setOpenHomeworkId] = useState<string | null>(null);
+  const publishOpen = searchParams.get("publish") === "1";
   const schoolId = identity?.orgId ?? "";
 
   const setSubTab = (next: SubTab) => {
     setSearchParams(next === "classes" ? {} : { tab: next }, { replace: true });
   };
 
+  if (openHomeworkId) {
+    return (
+      <MobileShell
+        title="作业完成明细"
+        identityType={identity?.type}
+        onBack={() => setOpenHomeworkId(null)}
+      >
+        <main className="teacher-classes-page">
+          <RopeHomeworkDetail
+            taskId={openHomeworkId}
+            onBack={() => setOpenHomeworkId(null)}
+          />
+        </main>
+      </MobileShell>
+    );
+  }
+
+  if (publishOpen) {
+    return (
+      <MobileShell
+        title="发布跳绳作业"
+        identityType={identity?.type}
+        onBack={() => setSearchParams({ tab: "homework" }, { replace: true })}
+      >
+        <main className="teacher-classes-page">
+          <RopeHomeworkPublish
+            onCreated={() =>
+              setSearchParams({ tab: "homework" }, { replace: true })
+            }
+          />
+        </main>
+      </MobileShell>
+    );
+  }
+
   if (openRope) {
     return (
-      <MobileShell title="跳绳课堂群控" identityType={identity?.type}>
+      <MobileShell
+        title="跳绳课堂群控"
+        identityType={identity?.type}
+        onBack={() => setOpenRope(null)}
+      >
         <main className="teacher-classes-page">
           <RopeConsoleSection
             schoolId={schoolId}
@@ -77,13 +124,27 @@ export function TeacherClassesPage() {
 
   if (openClass) {
     return (
-      <MobileShell title={openClass.className} identityType={identity?.type}>
+      <MobileShell
+        title={openClass.className}
+        identityType={identity?.type}
+        onBack={() => {
+          setOpenClass(null);
+          if (searchParams.get("classId")) {
+            setSearchParams({}, { replace: true });
+          }
+        }}
+      >
         <main className="teacher-classes-page">
           <ClassStudents
             kind={openClass.kind}
             classId={openClass.classId}
             className={openClass.className}
-            onBack={() => setOpenClass(null)}
+            onBack={() => {
+              setOpenClass(null);
+              if (searchParams.get("classId")) {
+                setSearchParams({}, { replace: true });
+              }
+            }}
           />
           <TeacherRopeOpenSection
             kind={openClass.kind}
@@ -95,11 +156,6 @@ export function TeacherClassesPage() {
                 classId: openClass.classId,
               })
             }
-          />
-          <TeacherClassScoreSection
-            kind={openClass.kind}
-            classId={openClass.classId}
-            className={openClass.className}
           />
         </main>
       </MobileShell>
@@ -148,26 +204,41 @@ export function TeacherClassesPage() {
               onOpenClass={(kind, classId, className) =>
                 setOpenClass({ kind, classId, className })
               }
-              onAssignHomework={() => setSubTab("homework")}
-              onGoClassroom={() => void navigate("/classroom")}
+              onAssignHomework={() =>
+                setSearchParams(
+                  { tab: "homework", publish: "1" },
+                  { replace: true },
+                )
+              }
+              onViewAlerts={() => void navigate("/alerts")}
             />
           ) : (
             <>
-              <div className="teacher-classes-card">
-                <div className="teacher-classes-section-head">
-                  <h2 className="teacher-classes-section-title">
-                    新建体育作业
-                  </h2>
-                </div>
-                <SportTaskForm onCreated={() => {}} />
-              </div>
+              <Button
+                variant="ghost"
+                className="teacher-classes-publish-entry"
+                onPress={() =>
+                  setSearchParams(
+                    { tab: "homework", publish: "1" },
+                    { replace: true },
+                  )
+                }
+              >
+                <span className="teacher-classes-publish-text">
+                  <strong>+ 发布新跳绳作业</strong>
+                  <span>多班下发目标次数与截止时间</span>
+                </span>
+                <span className="teacher-classes-publish-link">去发布 →</span>
+              </Button>
               <section aria-label="我布置过的作业">
                 <div className="teacher-classes-section-head">
                   <h2 className="teacher-classes-section-title">
                     我布置过的作业
                   </h2>
                 </div>
-                <SportTasks />
+                <SportTasks
+                  onOpenTask={(taskId) => setOpenHomeworkId(taskId)}
+                />
               </section>
             </>
           )}
@@ -258,50 +329,5 @@ function TeacherRopeOpenSection({
         班型：{kind === "admin" ? "行政班" : "教学班"}
       </p>
     </section>
-  );
-}
-
-function TeacherClassScoreSection({
-  kind,
-  classId,
-  className,
-}: {
-  kind: "admin" | "teaching";
-  classId: string;
-  className: string;
-}) {
-  const calendar = useCurrentCalendar();
-  const academicYearId = calendar.data?.academicYear?.id;
-  const semesterId = calendar.data?.semester?.id;
-  if (calendar.isPending) {
-    return (
-      <section aria-label="班级成绩录入">
-        <div className="teacher-classes-section-head">
-          <h2 className="teacher-classes-section-title">成绩录入</h2>
-        </div>
-        <p className="teacher-classes-hint">正在加载学年学期…</p>
-      </section>
-    );
-  }
-  if (!academicYearId || !semesterId) {
-    return (
-      <section aria-label="班级成绩录入">
-        <div className="teacher-classes-section-head">
-          <h2 className="teacher-classes-section-title">成绩录入</h2>
-        </div>
-        <p className="teacher-classes-hint">
-          学校尚未设置当前学年学期，暂时无法录入成绩。
-        </p>
-      </section>
-    );
-  }
-  return (
-    <ClassScoreEntry
-      kind={kind}
-      classId={classId}
-      className={className}
-      academicYearId={academicYearId}
-      semesterId={semesterId}
-    />
   );
 }

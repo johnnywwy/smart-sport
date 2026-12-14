@@ -40,6 +40,8 @@ import {
   type SyncRopeScores,
   submitRopeAttendanceSchema,
   syncRopeScoresSchema,
+  type UpdateRopeSession,
+  updateRopeSessionSchema,
 } from "@smart-sport/contracts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
@@ -92,6 +94,25 @@ export function useTeacherRopeActions() {
         {
           method: "POST",
           body: input.body,
+          idempotencyKey: input.idempotencyKey ?? createIdempotencyKey(),
+        },
+      ),
+    onSuccess: invalidate,
+  });
+
+  /** 改场次模式/名称/班级（PATCH sessions/:sessionId）：群控台切 1 分钟/2 分钟/自由跳时走此通道，服务端校验状态机。 */
+  const updateSession = useMutation({
+    mutationFn: (input: {
+      sessionId: string;
+      body: UpdateRopeSession;
+      idempotencyKey?: string;
+    }) =>
+      apiClient.request(
+        `/api/v1/schools/${schoolId()}/rope/sessions/${input.sessionId}`,
+        ropeSessionMutationResultSchema,
+        {
+          method: "PATCH",
+          body: updateRopeSessionSchema.parse(input.body),
           idempotencyKey: input.idempotencyKey ?? createIdempotencyKey(),
         },
       ),
@@ -246,6 +267,7 @@ export function useTeacherRopeActions() {
 
   return {
     createSession,
+    updateSession,
     control,
     submitAttendance,
     uploadAttendancePhoto,

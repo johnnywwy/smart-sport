@@ -1,4 +1,5 @@
 import {
+  ropeGuardianRecordsSchema,
   ropeRecordSchema,
   ropeStreamEventSchema,
   ropeStudentRecordsSchema,
@@ -53,7 +54,33 @@ export function useStudentRopeRecords(page = 1, enabled = true) {
       apiClient.request(
         `/api/v1/schools/${orgId}/rope/student/records?page=${page}&pageSize=20`,
         ropeStudentRecordsSchema,
-        { signal },
+        { signal, notify: false },
+      ),
+  });
+}
+
+/** 家长只读查询已绑定孩子的跳绳记录。 */
+export function useGuardianRopeRecords(
+  schoolId: string,
+  studentIndexId: string,
+  enabled = true,
+) {
+  const [generation, identityId] = keys();
+  return useQuery({
+    queryKey: [
+      "mobile",
+      generation,
+      identityId,
+      "rope-guardian-records",
+      schoolId,
+      studentIndexId,
+    ],
+    enabled: enabled && Boolean(identityId && schoolId && studentIndexId),
+    queryFn: ({ signal }) =>
+      apiClient.request(
+        `/api/v1/schools/${schoolId}/rope/guardian/records?studentIndexId=${studentIndexId}&page=1&pageSize=20`,
+        ropeGuardianRecordsSchema,
+        { signal, notify: false },
       ),
   });
 }

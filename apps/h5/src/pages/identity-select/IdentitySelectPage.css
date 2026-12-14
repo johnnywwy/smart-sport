@@ -6,8 +6,8 @@
 }
 
 .identity-select-hero {
-  padding: calc(36px + env(safe-area-inset-top, 0px)) 22px 58px;
-  background: linear-gradient(145deg, #059669 0%, #0d9488 52%, #0284c7 100%);
+  padding: calc(20px + env(safe-area-inset-top, 0px)) 22px 58px;
+  background: linear-gradient(135deg, #10b981 0%, #14b8a6 100%);
   color: #fff;
 }
 
@@ -70,4 +70,18 @@
   color: #94a3b8;
   font-size: 12px;
   line-height: 1.6;
+}
+
+.identity-select-hero-kicker {
+  margin: 0 0 4px;
+  font-size: 13px;
+  color: rgba(255, 255, 255, 0.85);
+}
+.identity-select-switch-account {
+  width: 100%;
+  min-height: 44px;
+  border-radius: 14px;
+  background: #f4f4f5;
+  color: #27272a;
+  font-weight: 700;
 }

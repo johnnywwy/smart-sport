@@ -1,38 +1,25 @@
 import { Button, Input, Label, Spinner } from "@heroui/react";
 import { createIdempotencyKey } from "@smart-sport/api-client";
 import type { RopeSession, RopeStreamEvent } from "@smart-sport/contracts";
-import { useMemo, useRef, useState } from "react";
-import { Cell, CellGroup } from "../../../../shared/components/cell/Cell";
+import { useMemo, useState } from "react";
 import { useClassStudents } from "../../../../shared/hooks/mobile/use-teacher-classes";
 import {
   useRopeBoxes,
   useRopeDevices,
   useRopeLiveSession,
-  useRopeSessionAttendance,
   useRopeSessionDetail,
-  useRopeSessionRecords,
   useTeacherRopeActions,
 } from "../../../../shared/hooks/mobile/use-teacher-rope";
 import "./RopeConsole.css";
-import {
-  attendanceSummary,
-  canSyncScores,
-  controlsForStatus,
-  ROPE_LAYOUT_OPTIONS,
-  ROPE_STATUS_LABEL,
-  ROPE_VIEW_OPTIONS,
-  type RopeScreenLayout,
-  type RopeScreenView,
-  recordLeaderboard,
-} from "./rope-console-logic";
+import { canSyncScores } from "./rope-console-logic";
 
 type StudentOption = { id: string; label: string };
 
 /**
- * 教师课堂群控与遥控台（T-235，spec 20 §4.1–4.4）：
- * 一块屏完成建场后控场 —— 拍照/点名考勤、扫码/RFID/按箱领绳与回箱松绑、
- * 输入 6 位投屏码配对大屏并远程切视图/排版/音效与发令、下课一键转存体测草稿。
- * 范围与状态机全部由服务端裁决，前端只按返回状态点亮按钮。
+ * 课堂群控台工具区（T-235 保留区）：动态领绳（扫码/RFID/按箱自动配对、回箱解绑）
+ * 与下课后一键转存体测草稿。群控发令主卡已按设计稿拆到 RopeGroupControl，
+ * 大屏遥控拆到 ScreenRemote，随堂考勤拆到 RopeAttendance；本组件只留此二段，
+ * 范围与状态机全部由服务端裁决。
  */
 export function RopeConsole({
   schoolId,
@@ -51,8 +38,6 @@ export function RopeConsole({
 }) {
   const actions = useTeacherRopeActions();
   const detail = useRopeSessionDetail(sessionId);
-  const recordsQuery = useRopeSessionRecords(sessionId);
-  const attendanceQuery = useRopeSessionAttendance(sessionId);
   const studentsQuery = useClassStudents(classKind, classId, calendar);
   const boxesQuery = useRopeBoxes();
   const devicesQuery = useRopeDevices();
@@ -60,32 +45,16 @@ export function RopeConsole({
 
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [pairCode, setPairCode] = useState("");
-  const [screenToken, setScreenToken] = useState<string | null>(null);
-  const [view, setView] = useState<RopeScreenView>("live");
-  const [layout, setLayout] = useState<RopeScreenLayout>("bubble");
-  const [soundOn, setSoundOn] = useState(true);
   const [leaseStudentId, setLeaseStudentId] = useState("");
   const [leaseCode, setLeaseCode] = useState("");
   const [leaseKind, setLeaseKind] = useState<"qr" | "rfid" | "auto">("qr");
   const [leaseBoxId, setLeaseBoxId] = useState("");
-  const [photoFile, setPhotoFile] = useState<File | null>(null);
   const [syncResult, setSyncResult] = useState<string | null>(null);
   const [leaseKeys, setLeaseKeys] = useState<Record<string, string>>({});
-  const controlKeyRef = useRef<string>(createIdempotencyKey());
 
   const session: RopeSession | undefined = detail.data;
   const status: RopeSession["status"] =
     live.status ?? session?.status ?? "draft";
-  const controls = controlsForStatus(status);
-  const records = live.records.length
-    ? live.records
-    : (recordsQuery.data?.items ?? []);
-  const attendances = live.attendances.length
-    ? live.attendances
-    : (attendanceQuery.data?.items ?? []);
-  const summary = attendanceSummary(attendances);
-  const leaderboard = recordLeaderboard(records);
 
   const students: StudentOption[] = useMemo(
     () =>
@@ -95,8 +64,6 @@ export function RopeConsole({
       })),
     [studentsQuery.data],
   );
-  const studentLabel = (studentId: string) =>
-    students.find((s) => s.id === studentId)?.label ?? "学生";
   const boxes = boxesQuery.data?.items ?? [];
   const devices = devicesQuery.data?.items ?? [];
 
@@ -107,80 +74,6 @@ export function RopeConsole({
   const ok = (message: string) => {
     setNotice(message);
     setError(null);
-  };
-
-  const sendControl = (command: (typeof controls)[number]["command"]) => {
-    actions.control.mutate(
-      {
-        sessionId,
-        body: {
-          command,
-          ...(live.version != null
-            ? { version: live.version }
-            : session?.version != null
-              ? { version: session.version }
-              : {}),
-        },
-        idempotencyKey: controlKeyRef.current,
-      },
-      {
-        onSuccess: () => {
-          controlKeyRef.current = createIdempotencyKey();
-          ok("已下发指令。");
-          void detail.refetch();
-        },
-        onError: (caught) => fail(caught, "发令失败，请重试。"),
-      },
-    );
-  };
-
-  const markAttendance = (
-    studentId: string,
-    st: "present" | "late" | "leave" | "absent",
-  ) => {
-    setError(null);
-    if (photoFile) {
-      actions.uploadAttendancePhoto.mutate(photoFile, {
-        onSuccess: (stored) => {
-          actions.submitAttendance.mutate(
-            {
-              sessionId,
-              body: {
-                studentId,
-                status: st,
-                method: "photo_face",
-                photoFileId: stored.id,
-              },
-              idempotencyKey: createIdempotencyKey(),
-            },
-            {
-              onSuccess: () => {
-                setPhotoFile(null);
-                ok("已拍照考勤。");
-                void attendanceQuery.refetch();
-              },
-              onError: (caught) => fail(caught, "考勤提交失败。"),
-            },
-          );
-        },
-        onError: (caught) => fail(caught, "照片上传失败，请重试。"),
-      });
-      return;
-    }
-    actions.submitAttendance.mutate(
-      {
-        sessionId,
-        body: { studentId, status: st, method: "manual" },
-        idempotencyKey: createIdempotencyKey(),
-      },
-      {
-        onSuccess: () => {
-          ok("已点名考勤。");
-          void attendanceQuery.refetch();
-        },
-        onError: (caught) => fail(caught, "考勤提交失败。"),
-      },
-    );
   };
 
   const leaseKeyFor = (scope: string) => {
@@ -257,36 +150,6 @@ export function RopeConsole({
     );
   };
 
-  const authorize = () => {
-    const code = pairCode.replace(/\s/g, "");
-    if (!/^\d{6}$/.test(code)) {
-      setError("投屏码应为 6 位数字。");
-      return;
-    }
-    actions.authorizeScreen.mutate(
-      { sessionId, pairCode: code },
-      {
-        onSuccess: (result) => {
-          setScreenToken(result.screenToken);
-          ok("大屏已配对，可遥控视图与发令。");
-        },
-        onError: (caught) => fail(caught, "配对失败，投屏码可能已过期。"),
-      },
-    );
-  };
-
-  const remote = (
-    body: Parameters<typeof actions.remoteScreen.mutate>[0]["body"],
-  ) => {
-    actions.remoteScreen.mutate(
-      { sessionId, body },
-      {
-        onSuccess: () => ok("遥控指令已下发大屏。"),
-        onError: (caught) => fail(caught, "遥控失败，大屏可能已断开。"),
-      },
-    );
-  };
-
   const doSync = () => {
     actions.syncScores.mutate(
       {
@@ -330,22 +193,7 @@ export function RopeConsole({
   }
 
   return (
-    <section aria-label="跳绳课堂群控" className="rope-console">
-      <div className="rope-console-head">
-        <Button variant="ghost" size="sm" onPress={onBack}>
-          ‹ 返回班级
-        </Button>
-        <h2>{session.title}</h2>
-        <span className="rope-console-badge">{ROPE_STATUS_LABEL[status]}</span>
-        <span
-          className={
-            live.connected ? "rope-console-live" : "rope-console-offline"
-          }
-        >
-          {live.connected ? "实时已连接" : "实时未连接"}
-        </span>
-      </div>
-
+    <section aria-label="课堂群控台工具区" className="rope-console">
       {notice ? (
         <p className="rope-console-notice" role="status">
           {notice}
@@ -356,97 +204,6 @@ export function RopeConsole({
           {error}
         </p>
       ) : null}
-
-      <div className="rope-console-block">
-        <h3>群控发令</h3>
-        <p className="rope-console-hint">
-          点「开始」后学生端与大屏同步进入计时；「结束下课」会同事务解绑公用绳。
-        </p>
-        <div className="rope-console-row">
-          {controls.length === 0 ? (
-            <span className="rope-console-hint">场次已锁定，无需再发令。</span>
-          ) : (
-            controls.map((c) => (
-              <Button
-                key={c.command}
-                variant={c.danger ? "primary" : "outline"}
-                aria-pressed={false}
-                className="rope-console-btn"
-                isDisabled={actions.control.isPending}
-                onPress={() => sendControl(c.command)}
-              >
-                {c.label}
-              </Button>
-            ))
-          )}
-        </div>
-      </div>
-
-      <div className="rope-console-block">
-        <h3>
-          考勤（已考勤 {summary.total} 人 · 到课 {summary.present} 人）
-        </h3>
-        <p className="rope-console-hint">
-          先选照片再点名走拍照考勤；不选照片直接点名走人工核对。照片存学校私有桶，不生成公开链接。
-        </p>
-        <Label>考勤照片（可选）</Label>
-        <Input
-          type="file"
-          accept="image/jpeg,image/png,image/webp"
-          aria-label="考勤照片"
-          onChange={(e) => setPhotoFile(e.target.files?.[0] ?? null)}
-        />
-        {photoFile ? (
-          <p className="rope-console-hint">已选择：{photoFile.name}</p>
-        ) : null}
-        {studentsQuery.isPending ? (
-          <p className="rope-console-hint" role="status">
-            正在加载学生…
-          </p>
-        ) : students.length === 0 ? (
-          <p className="rope-console-hint">班级还没有学生。</p>
-        ) : (
-          <CellGroup>
-            {students.map((s) => (
-              <Cell
-                key={s.id}
-                title={s.label}
-                value={
-                  attendances.find((a) => a.studentId === s.id)?.status ??
-                  "未考勤"
-                }
-                description="到 / 迟到 / 请假 / 缺勤"
-              />
-            ))}
-          </CellGroup>
-        )}
-        <div className="rope-console-grid">
-          {students.slice(0, 60).map((s) => (
-            <div key={s.id} className="rope-console-grid-item">
-              <span>{s.label}</span>
-              <div className="rope-console-row">
-                {(["present", "late", "leave", "absent"] as const).map((st) => (
-                  <Button
-                    key={st}
-                    variant="outline"
-                    size="sm"
-                    onPress={() => markAttendance(s.id, st)}
-                  >
-                    {st === "present"
-                      ? "到"
-                      : st === "late"
-                        ? "迟到"
-                        : st === "leave"
-                          ? "请假"
-                          : "缺勤"}
-                  </Button>
-                ))}
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
-
       <div className="rope-console-block">
         <h3>动态领绳</h3>
         <p className="rope-console-hint">
@@ -565,135 +322,6 @@ export function RopeConsole({
             ))}
           </div>
         ) : null}
-      </div>
-
-      <div className="rope-console-block">
-        <h3>投屏遥控台</h3>
-        <p className="rope-console-hint">
-          大屏打开 /screen 显示 6
-          位投屏码，在此输入配对；配对后可切视图、排版与音效，手机也能直接发令。
-        </p>
-        <Input
-          aria-label="大屏投屏码"
-          inputMode="numeric"
-          placeholder="输入大屏 6 位投屏码"
-          value={pairCode}
-          onChange={(e) => setPairCode(e.target.value)}
-        />
-        <div className="rope-console-row">
-          <Button
-            size="sm"
-            isDisabled={actions.authorizeScreen.isPending}
-            onPress={authorize}
-          >
-            配对大屏
-          </Button>
-          {screenToken ? (
-            <Button
-              variant="outline"
-              size="sm"
-              onPress={() =>
-                actions.disconnectScreen.mutate(sessionId, {
-                  onSuccess: () => {
-                    setScreenToken(null);
-                    ok("大屏已断开。");
-                  },
-                  onError: (caught) => fail(caught, "断开失败。"),
-                })
-              }
-            >
-              断开大屏
-            </Button>
-          ) : null}
-        </div>
-        <Label>大屏视图</Label>
-        <div className="rope-console-row">
-          {ROPE_VIEW_OPTIONS.map((o) => (
-            <Button
-              key={o.value}
-              variant={view === o.value ? "primary" : "outline"}
-              size="sm"
-              aria-pressed={view === o.value}
-              onPress={() => {
-                setView(o.value);
-                remote({ command: "VIEW_SWITCH", view: o.value });
-              }}
-            >
-              {o.label}
-            </Button>
-          ))}
-        </div>
-        <Label>实时排版</Label>
-        <div className="rope-console-row">
-          {ROPE_LAYOUT_OPTIONS.map((o) => (
-            <Button
-              key={o.value}
-              variant={layout === o.value ? "primary" : "outline"}
-              size="sm"
-              aria-pressed={layout === o.value}
-              onPress={() => {
-                setLayout(o.value);
-                remote({ command: "LAYOUT_SWITCH", layout: o.value });
-              }}
-            >
-              {o.label}
-            </Button>
-          ))}
-        </div>
-        <div className="rope-console-row">
-          <Button
-            variant={soundOn ? "primary" : "outline"}
-            size="sm"
-            aria-pressed={soundOn}
-            onPress={() => {
-              setSoundOn((v) => !v);
-              remote({ command: "SOUND_TOGGLE", soundOn: !soundOn });
-            }}
-          >
-            {soundOn ? "音效开" : "音效关"}
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            onPress={() => remote({ command: "START" })}
-          >
-            大屏发令：开始
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            onPress={() => remote({ command: "PAUSE" })}
-          >
-            暂停
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            onPress={() => remote({ command: "STOP" })}
-          >
-            停止
-          </Button>
-        </div>
-      </div>
-
-      <div className="rope-console-block">
-        <h3>实时成绩（{leaderboard.length} 条）</h3>
-        {leaderboard.length === 0 ? (
-          <p className="rope-console-hint">
-            暂无计数，开始后学生端与跳绳设备会实时上报。
-          </p>
-        ) : (
-          <CellGroup>
-            {leaderboard.slice(0, 60).map((r, i) => (
-              <Cell
-                key={r.id}
-                title={`${i + 1}. ${studentLabel(r.studentId)}`}
-                value={`${r.jumps} 次`}
-                description={`断绳 ${r.trips} · ${r.durationSec}s${r.syncedScoreId ? " · 已转存" : ""}`}
-              />
-            ))}
-          </CellGroup>
-        )}
       </div>
 
       <div className="rope-console-block">

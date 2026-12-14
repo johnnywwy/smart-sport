@@ -16,9 +16,9 @@ const TYPE_OPTIONS: { value: RopeSessionType; label: string }[] = [
 ];
 
 const MODE_OPTIONS: { value: RopeSessionMode; label: string }[] = [
-  { value: "countdown_60", label: "60 秒计时" },
-  { value: "countdown_120", label: "120 秒计时" },
-  { value: "free", label: "自由练" },
+  { value: "countdown_60", label: "1分钟定时" },
+  { value: "countdown_120", label: "2分钟耐力" },
+  { value: "free", label: "自由跳" },
   { value: "target_count", label: "目标计数" },
 ];
 
@@ -67,7 +67,7 @@ export function RopeSessionCreate({
       return;
     }
     if (!title.trim()) {
-      setError("请填写场次标题，如“初二三班跳绳练习”。");
+      setError("请填写场次名称。");
       return;
     }
     if (!targetValid) {
@@ -124,10 +124,10 @@ export function RopeSessionCreate({
   return (
     <div className="rope-session-create">
       <div className="rope-session-create-field">
-        <Label>场次标题</Label>
+        <Label>场次名称</Label>
         <Input
-          aria-label="场次标题"
-          placeholder="如 初二三班跳绳练习"
+          aria-label="场次名称"
+          placeholder="如 初二(3)班 · 1分钟定时"
           value={title}
           onChange={(e) => setTitle(e.target.value)}
         />
@@ -153,11 +153,11 @@ export function RopeSessionCreate({
         </div>
       </div>
       <div className="rope-session-create-field">
-        <Label>计时模式</Label>
+        <Label>跳绳模式</Label>
         <div
           className="rope-session-create-row"
           role="radiogroup"
-          aria-label="计时模式"
+          aria-label="跳绳模式"
         >
           {MODE_OPTIONS.map((o) => (
             <Button
@@ -185,7 +185,7 @@ export function RopeSessionCreate({
         </div>
       ) : null}
       <div className="rope-session-create-field">
-        <Label>任教班级（多选）</Label>
+        <Label>上课班级</Label>
         {options.length === 0 ? (
           <p className="rope-session-create-hint">本学期还没有任教班级记录。</p>
         ) : (
@@ -218,7 +218,7 @@ export function RopeSessionCreate({
         isDisabled={actions.createSession.isPending}
         onPress={submit}
       >
-        {actions.createSession.isPending ? "建场中…" : "新建跳绳场次"}
+        {actions.createSession.isPending ? "建场中…" : "创建并进入课堂群控台 →"}
       </Button>
     </div>
   );

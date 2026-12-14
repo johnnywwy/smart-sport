@@ -36,7 +36,7 @@ function useLoginSubmit() {
   return { busy, error, run, currentIdentity };
 }
 
-/** 登录页（T-212）：教师/家长手机号或用户名页签 + 学生页签（学校搜索 + 学号）。 */
+/** 登录表单（1:1 还原设计稿）：手机号 / 账号 页签与学生学号登录页签（学校搜索 + 学号），按钮文案与设计稿一致。 */
 export function LoginForm() {
   const [tab, setTab] = useState<TabKey>("account");
   const [account, setAccount] = useState("");
@@ -76,7 +76,7 @@ export function LoginForm() {
           }
           onPress={() => setTab("account")}
         >
-          教师 / 家长
+          手机号 / 账号
         </Button>
         <Button
           variant="ghost"
@@ -87,7 +87,7 @@ export function LoginForm() {
           }
           onPress={() => setTab("student")}
         >
-          学生登录
+          学生学号登录
         </Button>
       </div>
 
@@ -104,7 +104,7 @@ export function LoginForm() {
             />
           </div>
           <div className="h5-login-field">
-            <Label htmlFor="h5-login-password">登录密码</Label>
+            <Label htmlFor="h5-login-password">密码</Label>
             <Input
               id="h5-login-password"
               type="password"
@@ -127,16 +127,13 @@ export function LoginForm() {
               void run(() => loginByAccount(account.trim(), password))
             }
           >
-            {busy ? <Spinner size="sm" /> : null} 立即登录
+            {busy ? <Spinner size="sm" /> : null} 登录
           </Button>
-          <p className="h5-login-hint">
-            教师和家长请用手机号或用户名登录；忘记密码请联系学校管理员重置。
-          </p>
         </div>
       ) : (
         <div className="h5-login-form">
           <div className="h5-login-field">
-            <Label htmlFor="h5-student-school-keyword">所属学校</Label>
+            <Label htmlFor="h5-student-school-keyword">就读学校</Label>
             <div className="h5-login-school-row">
               <Input
                 id="h5-student-school-keyword"
@@ -185,11 +182,7 @@ export function LoginForm() {
                   </ListBox>
                 </Select.Popover>
               </Select>
-            ) : (
-              <p className="h5-login-hint">
-                先输入学校名称搜索，选中学校后再填学号登录。
-              </p>
-            )}
+            ) : null}
           </div>
           <div className="h5-login-field">
             <Label htmlFor="h5-student-no">学号</Label>
@@ -201,7 +194,7 @@ export function LoginForm() {
             />
           </div>
           <div className="h5-login-field">
-            <Label htmlFor="h5-student-password">登录密码</Label>
+            <Label htmlFor="h5-student-password">密码</Label>
             <Input
               id="h5-student-password"
               type="password"
@@ -228,11 +221,8 @@ export function LoginForm() {
               )
             }
           >
-            {busy ? <Spinner size="sm" /> : null} 立即登录
+            {busy ? <Spinner size="sm" /> : null} 学生登录
           </Button>
-          <p className="h5-login-hint">
-            忘记密码请找班主任或体育老师重置，班主任会在后台统一处理。
-          </p>
         </div>
       )}
     </div>

@@ -1,0 +1,125 @@
+.rope-homework-publish {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.rope-homework-card {
+  padding: 16px;
+  border-radius: 18px;
+  background: #fff;
+  border: 1px solid rgba(228, 228, 231, 0.85);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.rope-homework-card h3 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 800;
+  color: #18181b;
+}
+.rope-homework-templates {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.rope-homework-templates .rope-homework-template {
+  width: 100%;
+  height: auto;
+  padding: 10px 12px;
+  border-radius: 14px;
+  border: 1px solid rgba(228, 228, 231, 0.9);
+  background: #fff;
+  text-align: left;
+}
+.rope-homework-templates .rope-homework-template--active {
+  border-color: #10b981;
+  background: rgba(16, 185, 129, 0.1);
+}
+.rope-homework-template-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.rope-homework-template-text strong {
+  font-size: 12px;
+  font-weight: 800;
+  color: #18181b;
+}
+.rope-homework-template-text span {
+  font-size: 10px;
+  color: #71717a;
+}
+.rope-homework-classes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.rope-homework-classes .rope-homework-class {
+  height: 34px;
+  min-height: 34px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(228, 228, 231, 0.9);
+  background: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  color: #52525b;
+}
+.rope-homework-classes .rope-homework-class--active {
+  border-color: #10b981;
+  background: rgba(16, 185, 129, 0.12);
+  color: #047857;
+}
+.rope-homework-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.rope-homework-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.rope-homework-deadlines {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.rope-homework-deadlines .rope-homework-deadline {
+  height: 40px;
+  border-radius: 12px;
+  border: 1px solid rgba(228, 228, 231, 0.9);
+  background: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  color: #27272a;
+}
+.rope-homework-deadlines .rope-homework-deadline--active {
+  border-color: #10b981;
+  background: rgba(16, 185, 129, 0.1);
+  color: #047857;
+}
+.rope-homework-state {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: #71717a;
+  font-size: 13px;
+}
+.rope-homework-error {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(244, 63, 94, 0.1);
+  color: #e11d48;
+  font-size: 13px;
+  font-weight: 600;
+}
+.rope-homework-submit {
+  width: 100%;
+  min-height: 44px;
+  border-radius: 14px;
+  font-weight: 800;
+}

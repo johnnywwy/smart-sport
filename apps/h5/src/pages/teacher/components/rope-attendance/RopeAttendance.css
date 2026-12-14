@@ -1,0 +1,160 @@
+.rope-attendance {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.rope-attendance-hero {
+  padding: 16px;
+  border-radius: 24px;
+  background: linear-gradient(135deg, #10b981, #14b8a6);
+  color: #fff;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  box-shadow: 0 8px 20px rgba(16, 185, 129, 0.2);
+}
+.rope-attendance-hero-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.rope-attendance-hero-top p {
+  margin: 0;
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.85);
+}
+.rope-attendance-hero-top h2 {
+  margin: 2px 0 0;
+  font-size: 17px;
+  font-weight: 800;
+}
+.rope-attendance-hero-top .rope-attendance-ai-btn {
+  flex: none;
+  height: 32px;
+  min-height: 32px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: #fff;
+  color: #18181b;
+  font-size: 12px;
+  font-weight: 800;
+}
+.rope-attendance-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.rope-attendance-stat {
+  padding: 10px 6px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.15);
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.rope-attendance-stat strong {
+  font-size: 18px;
+  font-weight: 900;
+}
+.rope-attendance-stat span {
+  font-size: 10px;
+  color: rgba(255, 255, 255, 0.85);
+}
+.rope-attendance-card {
+  padding: 14px;
+  border-radius: 18px;
+  background: #fff;
+  border: 1px solid rgba(228, 228, 231, 0.85);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.rope-attendance-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.rope-attendance-card-head h3 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 800;
+  color: #18181b;
+}
+.rope-attendance-card-head span {
+  font-size: 10px;
+  color: #a1a1aa;
+}
+.rope-attendance-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.rope-attendance-grid .rope-attendance-chip {
+  width: 100%;
+  height: auto;
+  min-height: 44px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: #f4f4f5;
+  border: 1px solid rgba(228, 228, 231, 0.9);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  text-align: left;
+}
+.rope-attendance-chip-name {
+  font-size: 13px;
+  font-weight: 700;
+  color: #27272a;
+}
+.rope-attendance-badge {
+  flex: none;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 800;
+}
+.rope-attendance-badge--present {
+  background: rgba(16, 185, 129, 0.15);
+  color: #059669;
+}
+.rope-attendance-badge--leave {
+  background: rgba(245, 158, 11, 0.15);
+  color: #b45309;
+}
+.rope-attendance-badge--absent {
+  background: rgba(244, 63, 94, 0.15);
+  color: #e11d48;
+}
+.rope-attendance-save {
+  width: 100%;
+  min-height: 44px;
+  border-radius: 14px;
+  font-weight: 800;
+}
+.rope-attendance-back {
+  width: 100%;
+  color: #71717a;
+  font-size: 12px;
+}
+.rope-attendance-state {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: #71717a;
+  font-size: 13px;
+}
+.rope-attendance-error {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(244, 63, 94, 0.1);
+  color: #e11d48;
+  font-size: 13px;
+  font-weight: 600;
+}

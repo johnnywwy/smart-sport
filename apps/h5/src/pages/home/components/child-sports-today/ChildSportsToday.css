@@ -20,7 +20,7 @@
 .child-sports-today-hero {
   padding: 18px;
   border-radius: 24px;
-  background: linear-gradient(135deg, #10b981, #0d9488 58%, #0284c7);
+  background: linear-gradient(135deg, #10b981, #14b8a6);
   color: #fff;
   box-shadow: 0 8px 20px rgba(16, 185, 129, 0.2);
   display: flex;
@@ -74,7 +74,7 @@
   gap: 10px;
 }
 
-.child-sports-kpi-card {
+.child-sports-kpi-grid .child-sports-kpi-card {
   width: 100%;
   height: auto;
   padding: 14px;
@@ -102,27 +102,76 @@
   line-height: 1.15;
 }
 
+.child-sports-kpi-muted {
+  font-size: 11px;
+  color: #71717a;
+}
+
 .child-sports-kpi-sub {
   font-size: 11px;
   color: #059669;
   font-weight: 600;
 }
 
-.child-sports-today-empty {
-  margin: 0;
-  padding: 16px;
-  border-radius: 18px;
+.child-sports-services {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  padding: 14px 10px;
+  border-radius: 20px;
   background: #fff;
   border: 1px solid rgba(228, 228, 231, 0.85);
-  color: #71717a;
-  font-size: 13px;
-  line-height: 1.6;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
 }
 
-.child-sports-today-hint {
-  margin: 0;
-  color: #a1a1aa;
-  font-size: 12px;
+.child-sports-services .child-sports-service-btn {
+  width: 100%;
+  height: auto;
+  min-width: 0;
+  padding: 4px 2px;
+  border-radius: 12px;
+  background: transparent;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #27272a;
+}
+
+.child-sports-service-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.child-sports-service-icon svg {
+  width: 20px;
+  height: 20px;
+}
+
+.child-sports-service-icon--teal {
+  background: rgba(20, 184, 166, 0.14);
+  color: #0d9488;
+}
+
+.child-sports-service-icon--emerald {
+  background: rgba(16, 185, 129, 0.14);
+  color: #059669;
+}
+
+.child-sports-service-icon--amber {
+  background: rgba(245, 158, 11, 0.14);
+  color: #d97706;
+}
+
+.child-sports-service-icon--blue {
+  background: rgba(59, 130, 246, 0.14);
+  color: #2563eb;
 }
 
 .child-sports-rope-card {

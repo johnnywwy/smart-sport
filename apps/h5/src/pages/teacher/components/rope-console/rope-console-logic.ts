@@ -93,3 +93,60 @@ export const ROPE_LAYOUT_OPTIONS = [
 
 export type RopeScreenView = (typeof ROPE_VIEW_OPTIONS)[number]["value"];
 export type RopeScreenLayout = (typeof ROPE_LAYOUT_OPTIONS)[number]["value"];
+
+/** 设计稿方案 B 的「大屏遥控」五种实时视图（与 Web 大屏 /screen 的排版一一对应）。 */
+export const ROPE_SCREEN_LAYOUTS: {
+  value: RopeScreenLayout;
+  name: string;
+  desc: string;
+}[] = [
+  { value: "bubble", name: "🫧 50人气泡升空", desc: "适合全班随堂比拼" },
+  { value: "spectrum", name: "📶 50柱频谱墙", desc: "节奏感强，一眼看排名" },
+  { value: "honeycomb", name: "⬡ 50人蜂窝阵", desc: "全班状态一览无余" },
+  { value: "cards", name: "⚡ 2班红蓝 PK", desc: "热血对决 + 能量波" },
+  { value: "ranking", name: "🏁 多班火箭赛道", desc: "最多 8 班同屏竞速" },
+];
+
+/** 场次模式 → 设计稿群控台三段模式（契约枚举 countdown_60/countdown_120/free/target_count）。 */
+export const ROPE_MODE_OPTIONS: {
+  value: RopeSession["mode"];
+  label: string;
+}[] = [
+  { value: "countdown_60", label: "1分钟定时" },
+  { value: "countdown_120", label: "2分钟耐力" },
+  { value: "free", label: "自由跳" },
+];
+
+export function modeSeconds(mode: RopeSession["mode"]): number {
+  return mode === "countdown_120" ? 120 : 60;
+}
+
+export function formatClock(totalSeconds: number): string {
+  const safe = Math.max(0, Math.floor(totalSeconds));
+  return `${String(Math.floor(safe / 60)).padStart(2, "0")}:${String(safe % 60).padStart(2, "0")}`;
+}
+
+/** 设计稿随堂考勤三态循环：出勤 → 见习(leave) → 缺勤(absent)，服务端契约无“见习”枚举，见习以 leave 落盘。 */
+export type AttendanceCycleState = "present" | "leave" | "absent";
+
+export const ATTENDANCE_CYCLE: AttendanceCycleState[] = [
+  "present",
+  "leave",
+  "absent",
+];
+
+export const ATTENDANCE_STATE_LABEL: Record<AttendanceCycleState, string> = {
+  present: "出勤",
+  leave: "见习",
+  absent: "缺勤",
+};
+
+export function nextAttendanceState(
+  state: AttendanceCycleState,
+): AttendanceCycleState {
+  const index = ATTENDANCE_CYCLE.indexOf(state);
+  return ATTENDANCE_CYCLE[(index + 1) % ATTENDANCE_CYCLE.length] ?? "present";
+}
+
+/** 设计稿预览柱高（遥控页「大屏实时画面」示意条，非业务数据）。 */
+export const SCREEN_PREVIEW_BARS = [48, 76, 92, 65, 84, 58, 95, 72];

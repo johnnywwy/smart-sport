@@ -81,3 +81,255 @@
   color: #b54708;
   font-weight: 700;
 }
+
+.rope-pk-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  padding: 4px;
+  border-radius: 16px;
+  background: #fff;
+  border: 1px solid rgba(228, 228, 231, 0.85);
+}
+.rope-pk-tabs .rope-pk-tab {
+  height: 36px;
+  border-radius: 12px;
+  background: transparent;
+  color: #71717a;
+  font-size: 12px;
+  font-weight: 700;
+}
+.rope-pk-tabs .rope-pk-tab--active {
+  background: linear-gradient(135deg, #10b981, #14b8a6);
+  color: #fff;
+}
+.rope-pk-error {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(244, 63, 94, 0.1);
+  color: #e11d48;
+  font-size: 13px;
+  font-weight: 600;
+}
+.rope-pk-notice {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(16, 185, 129, 0.12);
+  color: #047857;
+  font-size: 13px;
+  font-weight: 600;
+}
+.rope-pk-hint {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.6;
+  color: #71717a;
+}
+.rope-pk-hero,
+.rope-pk-live-hero {
+  padding: 16px;
+  border-radius: 24px;
+  background: linear-gradient(135deg, #10b981, #14b8a6);
+  color: #fff;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  box-shadow: 0 8px 20px rgba(16, 185, 129, 0.2);
+}
+.rope-pk-hero-top,
+.rope-pk-live-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.rope-pk-hero-top p,
+.rope-pk-live-top p {
+  margin: 0;
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.85);
+}
+.rope-pk-invite {
+  font-size: 28px;
+  font-weight: 900;
+  letter-spacing: 6px;
+}
+.rope-pk-copy-btn {
+  flex: none;
+  height: 32px;
+  border-radius: 999px;
+  background: #fff;
+  color: #059669;
+  font-size: 12px;
+  font-weight: 800;
+  padding: 0 12px;
+}
+.rope-pk-hero-note,
+.rope-pk-live-note {
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.6;
+  color: rgba(255, 255, 255, 0.88);
+}
+.rope-pk-live-top h3 {
+  margin: 2px 0 0;
+  font-size: 17px;
+  font-weight: 800;
+  color: #fff;
+}
+.rope-pk-timer {
+  flex: none;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.2);
+  font-size: 12px;
+  font-weight: 800;
+}
+.rope-pk-live-btn {
+  flex: 1 1 140px;
+  min-height: 40px;
+  border-radius: 14px;
+  font-weight: 800;
+}
+.rope-pk-session-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.rope-pk-session-list .rope-pk-session {
+  width: 100%;
+  height: auto;
+  padding: 12px;
+  border-radius: 14px;
+  border: 1px solid rgba(228, 228, 231, 0.9);
+  background: #fafafa;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  text-align: left;
+  font-weight: 700;
+  color: #27272a;
+}
+.rope-pk-session-list .rope-pk-session--active {
+  border-color: #10b981;
+  background: rgba(16, 185, 129, 0.1);
+}
+.rope-pk-session-state {
+  font-size: 11px;
+  color: #71717a;
+  font-weight: 600;
+}
+.rope-pk-config-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.rope-pk-config-grid .rope-pk-config {
+  height: 38px;
+  border-radius: 12px;
+  border: 1px solid rgba(228, 228, 231, 0.9);
+  background: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  color: #27272a;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.rope-pk-config-grid .rope-pk-config--active {
+  border-color: #10b981;
+  background: rgba(16, 185, 129, 0.1);
+  color: #047857;
+}
+.rope-pk-primary {
+  width: 100%;
+  min-height: 44px;
+  border-radius: 14px;
+  font-weight: 800;
+}
+.rope-pk-block-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.rope-pk-teams {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.rope-pk-team {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: #f4f4f5;
+}
+.rope-pk-team-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.rope-pk-team-main strong {
+  font-size: 13px;
+  color: #18181b;
+}
+.rope-pk-team-main span {
+  font-size: 11px;
+  color: #71717a;
+}
+.rope-pk-ready {
+  flex: none;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(245, 158, 11, 0.15);
+  color: #b45309;
+  font-size: 11px;
+  font-weight: 800;
+}
+.rope-pk-ready--on {
+  background: rgba(16, 185, 129, 0.15);
+  color: #059669;
+}
+.rope-pk-ranks {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.rope-pk-rank-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 13px;
+}
+.rope-pk-rank-name {
+  font-weight: 800;
+  color: #18181b;
+}
+.rope-pk-rank-metric {
+  font-weight: 900;
+  color: #18181b;
+}
+.rope-pk-rank-track {
+  height: 12px;
+  border-radius: 999px;
+  background: #f4f4f5;
+  overflow: hidden;
+  margin-top: 6px;
+}
+.rope-pk-rank-fill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #10b981, #14b8a6);
+}
+.rope-pk-rank-fill--red {
+  background: linear-gradient(90deg, #fb7185, #f43f5e);
+}

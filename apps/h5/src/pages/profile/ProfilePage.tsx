@@ -3,20 +3,29 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useNavigate } from "react-router";
 import { selectMobileIdentity } from "../../shared/auth/mobile-auth-requests";
-import { ActionSheet } from "../../shared/components/action-sheet/ActionSheet";
 import { Cell, CellGroup } from "../../shared/components/cell/Cell";
+import { IdentitySheet } from "../../shared/components/identity-sheet/IdentitySheet";
 import { MobileShell } from "../../shared/components/mobile-shell/MobileShell";
 import { useMobileLogout } from "../../shared/hooks/mobile/use-change-password";
+import { useGuardianChildren } from "../../shared/hooks/mobile/use-guardian-children";
+import {
+  useRefreshBindCode,
+  useSchoolPoolRopes,
+  useStudentBindCode,
+} from "../../shared/hooks/mobile/use-mobile-extras";
 import { useMobileIdentities } from "../../shared/hooks/mobile/use-mobile-identities";
 import { useUnreadCount } from "../../shared/hooks/mobile/use-notifications";
+import { usePersonalRopes } from "../../shared/hooks/mobile/use-personal-rope";
 import { useApiEvents } from "../../shared/stores/api-events";
 import { useSession } from "../../shared/stores/session";
+import { BindChildForm } from "../home/components/bind-child-form/BindChildForm";
+import { PersonalRopeManage } from "../home/components/personal-rope-manage/PersonalRopeManage";
 import { ProfileForm } from "./components/profile-form/ProfileForm";
 import "./ProfilePage.css";
 
 /**
- * 我的（1:1 还原设计稿方案 B）：
- * 顶部白卡（彩色圆头像 + 姓名/身份 + 切换身份小胶囊）+ 统一白色分组设置卡 + 纯白红字退出当前登录按钮。
+ * 我的（1:1 还原设计稿方案 B · 智能跳绳定稿）：
+ * 顶部白卡（彩色圆头像 + 姓名/身份 + 切换身份胶囊）+ 角色专属功能 + 切换组织/改密码 + 纯白红字退出登录。
  */
 export function ProfilePage() {
   const navigate = useNavigate();
@@ -26,13 +35,23 @@ export function ProfilePage() {
   const identitiesQuery = useMobileIdentities();
   const logout = useMobileLogout();
   const unread = useUnreadCount();
-  const [showPasswordForm, setShowPasswordForm] = useState(false);
+
+  const isTeacher = identity?.type === "teacher";
+  const isStudent = identity?.type === "student";
+  const isParent = identity?.type === "parent";
+
+  const poolRopes = useSchoolPoolRopes(isTeacher);
+  const personalRopes = usePersonalRopes(isStudent);
+  const bindCode = useStudentBindCode(isStudent);
+  const refreshCode = useRefreshBindCode();
+  const childrenQuery = useGuardianChildren();
+
+  const [subView, setSubView] = useState<
+    "none" | "password" | "bindChild" | "myRopes" | "childRopes"
+  >("none");
   const [sheetOpen, setSheetOpen] = useState(false);
 
   const identities = identitiesQuery.data?.groups.flatMap((g) => g.items) ?? [];
-  const others = identities.filter(
-    (item) => item.id !== identity?.id && item.available,
-  );
 
   const switchIdentity = async (identityId: string) => {
     await selectMobileIdentity(identityId);
@@ -52,18 +71,109 @@ export function ProfilePage() {
     void navigate("/login", { replace: true });
   };
 
-  const avatarClass =
-    identity?.type === "student"
-      ? "profile-avatar profile-avatar--student"
-      : identity?.type === "parent"
-        ? "profile-avatar profile-avatar--parent"
-        : "profile-avatar";
+  if (subView === "myRopes") {
+    return (
+      <MobileShell
+        title="自购跳绳管理"
+        identityType={identity?.type}
+        onBack={() => setSubView("none")}
+      >
+        <main className="profile-page">
+          <PersonalRopeManage mode="student" />
+        </main>
+      </MobileShell>
+    );
+  }
+
+  if (subView === "childRopes") {
+    return (
+      <MobileShell
+        title="孩子自购跳绳"
+        identityType={identity?.type}
+        onBack={() => setSubView("none")}
+      >
+        <main className="profile-page">
+          <PersonalRopeManage mode="parent" />
+        </main>
+      </MobileShell>
+    );
+  }
+
+  if (subView === "password") {
+    return (
+      <MobileShell
+        title="修改登录密码"
+        identityType={identity?.type}
+        onBack={() => setSubView("none")}
+      >
+        <main className="profile-page">
+          <div className="profile-password-box">
+            <ProfileForm
+              onDone={() => {
+                setSubView("none");
+                useApiEvents
+                  .getState()
+                  .notifySuccess(
+                    "密码已修改，其他设备需重新登录。",
+                    "修改成功",
+                  );
+              }}
+            />
+          </div>
+        </main>
+      </MobileShell>
+    );
+  }
+
+  if (subView === "bindChild") {
+    return (
+      <MobileShell
+        title="绑定孩子"
+        identityType={identity?.type}
+        onBack={() => setSubView("none")}
+      >
+        <main className="profile-page">
+          <div className="profile-password-box">
+            <BindChildForm
+              onBound={() => {
+                setSubView("none");
+                void childrenQuery.refetch();
+                useApiEvents
+                  .getState()
+                  .notifySuccess(
+                    "孩子绑定成功，可在首页切换查看。",
+                    "绑定成功",
+                  );
+              }}
+            />
+          </div>
+        </main>
+      </MobileShell>
+    );
+  }
+
+  const avatarClass = isStudent
+    ? "profile-avatar profile-avatar--student"
+    : isParent
+      ? "profile-avatar profile-avatar--parent"
+      : "profile-avatar";
 
   const roleLine = identity
     ? [identity.typeName, identity.departmentName || identity.title]
         .filter(Boolean)
         .join(" · ")
     : "—";
+
+  const poolList = poolRopes.data?.items ?? [];
+  const lowCnt = poolList.filter(
+    (d) => d.status === "low_battery" || (d.battery != null && d.battery < 20),
+  ).length;
+  const faultCnt = poolList.filter(
+    (d) => d.status === "offline" || d.status === "maintenance",
+  ).length;
+
+  const myRope = personalRopes.data?.items[0];
+  const children = isParent ? (childrenQuery.data?.items ?? []) : [];
 
   return (
     <MobileShell title="我的" identityType={identity?.type} unread={unread}>
@@ -77,85 +187,112 @@ export function ProfilePage() {
               <p className="profile-name">{identity?.orgName ?? "—"}</p>
               <p className="profile-sub">{roleLine}</p>
               <p className="profile-desc">
-                {identity?.type === "teacher"
-                  ? "支持课堂群控、班级成绩与作业管理"
-                  : identity?.type === "parent"
-                    ? "支持多孩跨校切换与运动成长查看"
-                    : "个人运动打卡与跳绳成绩记录"}
+                {isTeacher
+                  ? "支持课堂群控、连麦 PK 与公用跳绳管理"
+                  : isParent
+                    ? "支持多孩跨校切换与跳绳成长记录查看"
+                    : "个人自购跳绳管理与课堂打卡记录"}
               </p>
             </div>
           </div>
-          {others.length > 0 ? (
-            <Button
-              variant="ghost"
-              className="profile-switch-pill"
-              onPress={() => setSheetOpen(true)}
-            >
-              切换身份
-            </Button>
-          ) : null}
+          <Button
+            variant="ghost"
+            className="profile-switch-pill"
+            onPress={() => setSheetOpen(true)}
+          >
+            切换身份
+          </Button>
         </section>
 
         <CellGroup>
-          {identity?.type === "teacher" ? (
+          {isTeacher ? (
             <Cell
-              title="跳绳课堂与设备"
-              description="进入课堂群控台、建场考勤与连麦 PK"
-              onPress={() => void navigate("/classroom")}
+              title="学校公用跳绳台账"
+              description={
+                poolList.length > 0
+                  ? `共 ${poolList.length} 根 · ${lowCnt} 根低电 · ${faultCnt} 根异常`
+                  : "查看本校公用跳绳电量与借还状态"
+              }
+              onPress={() => void navigate("/classroom?sub=devices")}
             />
           ) : null}
-          {identity?.type === "parent" ? (
-            <Cell
-              title="我的孩子"
-              description="查看已绑定孩子成绩与绑定新孩子"
-              onPress={() => void navigate("/grades")}
-            />
+
+          {isParent ? (
+            <>
+              <Cell
+                title={`我的孩子（${children.length} 位）`}
+                description={
+                  children.length > 0
+                    ? children.map((c) => c.studentName).join("、")
+                    : "绑定孩子后查看跳绳进度与记录"
+                }
+                value={<span className="profile-bind-action">+ 绑定孩子</span>}
+                onPress={() => setSubView("bindChild")}
+              />
+              <Cell
+                title="孩子自购跳绳"
+                description="点击代孩子绑定"
+                onPress={() => setSubView("childRopes")}
+              />
+            </>
           ) : null}
-          {identity?.type === "student" ? (
-            <Cell
-              title="我的自购跳绳"
-              description="绑定或解绑个人专属智能跳绳"
-              onPress={() => void navigate("/sports")}
-            />
+
+          {isStudent ? (
+            <>
+              <Cell
+                title="我的自购跳绳"
+                description={
+                  myRope
+                    ? `${myRope.deviceSn}${myRope.battery != null ? ` · 电量 ${myRope.battery}%` : ""}`
+                    : "未绑定自购跳绳，点击管理"
+                }
+                onPress={() => setSubView("myRopes")}
+              />
+              <div className="profile-bind-code-row">
+                <div>
+                  <p className="profile-bind-code-title">
+                    家长绑定码（7天有效）
+                  </p>
+                  <p className="profile-bind-code-sub">
+                    供家长绑定账号查看跳绳记录
+                  </p>
+                </div>
+                <div className="profile-bind-code-right">
+                  <span className="profile-bind-code-val">
+                    {bindCode.data?.code ?? "------"}
+                  </span>
+                  <Button
+                    variant="ghost"
+                    className="profile-bind-code-btn"
+                    isDisabled={refreshCode.isPending}
+                    onPress={() =>
+                      void refreshCode
+                        .mutateAsync()
+                        .then(() =>
+                          useApiEvents
+                            .getState()
+                            .notifySuccess("家长绑定码已刷新。", "操作成功"),
+                        )
+                    }
+                  >
+                    刷新
+                  </Button>
+                </div>
+              </div>
+            </>
           ) : null}
+
           <Cell
             title="切换组织 / 身份"
-            description={
-              others.length > 0
-                ? `可切换 ${others.length} 个其他移动端身份`
-                : "支持教师、家长、学生多身份切换"
-            }
-            onPress={() => {
-              if (others.length > 0) setSheetOpen(true);
-              else
-                useApiEvents
-                  .getState()
-                  .notifySuccess("当前账号仅有一个移动端身份。", "无需切换");
-            }}
+            description="支持教师、家长、学生多身份切换"
+            onPress={() => setSheetOpen(true)}
           />
           <Cell
             title="修改登录密码"
             description="定期修改保障账号安全"
-            value={showPasswordForm ? "收起" : ""}
-            onPress={() => setShowPasswordForm((v) => !v)}
+            onPress={() => setSubView("password")}
           />
         </CellGroup>
-
-        {showPasswordForm ? (
-          <div className="profile-password-box">
-            <ProfileForm
-              onDone={() => {
-                setShowPasswordForm(false);
-                useApiEvents
-                  .getState()
-                  .notifySuccess(
-                    "密码已修改，其他设备需重新登录。",
-                    "修改成功",
-                  );
-              }}
-            />
-          </div>
-        ) : null}
 
         <Button
           variant="ghost"
@@ -166,14 +303,11 @@ export function ProfilePage() {
           退出当前登录
         </Button>
 
-        <ActionSheet
+        <IdentitySheet
           isOpen={sheetOpen}
-          title="切换当前身份"
+          currentId={identity?.id}
+          items={identities}
           onClose={() => setSheetOpen(false)}
-          items={others.map((item) => ({
-            id: item.id,
-            label: `${item.typeName} · ${item.orgName}`,
-          }))}
           onSelect={(id) => void switchIdentity(id)}
         />
       </main>

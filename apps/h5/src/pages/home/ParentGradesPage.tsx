@@ -3,19 +3,20 @@ import { useState } from "react";
 import { MobileShell } from "../../shared/components/mobile-shell/MobileShell";
 import { PullRefresh } from "../../shared/components/pull-refresh/PullRefresh";
 import { useGuardianChildren } from "../../shared/hooks/mobile/use-guardian-children";
+import { useUnreadCount } from "../../shared/hooks/mobile/use-notifications";
 import { useSession } from "../../shared/stores/session";
 import { BindChildForm } from "./components/bind-child-form/BindChildForm";
 import { ChildScores } from "./components/child-scores/ChildScores";
 import { ChildSwitcher } from "./components/child-switcher/ChildSwitcher";
-import { MyChildren } from "./components/my-children/MyChildren";
 import "./ParentGradesPage.css";
 
 /**
- * 家长成绩页（T-213）：顶部切换孩子，选中孩子看成绩与趋势；
- * 无数据源时显示空状态，见 ChildScores。
+ * 家长「记录」Tab（1:1 还原设计稿方案 B · 智能跳绳定稿）：
+ * 顶部切换孩子白卡 + 孩子跳绳成长统计 Hero + 全部跳绳记录列表。
  */
 export function ParentGradesPage() {
   const identity = useSession((s) => s.currentIdentity);
+  const unread = useUnreadCount();
   const query = useGuardianChildren();
   const children = query.data?.items ?? [];
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -23,8 +24,27 @@ export function ParentGradesPage() {
   const selected =
     children.find((c) => c.studentIndexId === selectedId) ?? children[0];
 
+  if (showBind) {
+    return (
+      <MobileShell
+        title="绑定孩子"
+        identityType={identity?.type}
+        onBack={() => setShowBind(false)}
+      >
+        <main className="parent-grades-page">
+          <BindChildForm
+            onBound={() => {
+              setShowBind(false);
+              void query.refetch();
+            }}
+          />
+        </main>
+      </MobileShell>
+    );
+  }
+
   return (
-    <MobileShell title="成绩" identityType={identity?.type}>
+    <MobileShell title="记录" identityType={identity?.type} unread={unread}>
       <PullRefresh
         onRefresh={async () => {
           await query.refetch();
@@ -47,28 +67,23 @@ export function ParentGradesPage() {
               </Button>
             </div>
           ) : children.length === 0 ? (
-            <p className="parent-grades-state">
-              还没有绑定孩子，请先完成绑定后查看成绩。
-            </p>
+            <div className="parent-grades-empty-card">
+              <p>还没有绑定孩子，请先完成绑定后查看跳绳记录。</p>
+              <Button variant="primary" onPress={() => setShowBind(true)}>
+                + 绑定孩子
+              </Button>
+            </div>
           ) : (
             <>
               <ChildSwitcher
                 items={children}
                 selectedId={selected?.studentIndexId ?? null}
                 onSelect={setSelectedId}
+                onAddChild={() => setShowBind(true)}
               />
               {selected ? <ChildScores child={selected} /> : null}
             </>
           )}
-          <MyChildren items={children} onAdd={() => setShowBind((v) => !v)} />
-          {showBind ? (
-            <BindChildForm
-              onBound={() => {
-                setShowBind(false);
-                void query.refetch();
-              }}
-            />
-          ) : null}
         </main>
       </PullRefresh>
     </MobileShell>

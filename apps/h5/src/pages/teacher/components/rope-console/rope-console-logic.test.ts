@@ -3,6 +3,10 @@ import {
   attendanceSummary,
   canSyncScores,
   controlsForStatus,
+  formatClock,
+  modeSeconds,
+  nextAttendanceState,
+  ROPE_SCREEN_LAYOUTS,
   recordLeaderboard,
 } from "./rope-console-logic";
 
@@ -50,6 +54,32 @@ describe("教师遥控台纯逻辑（T-235）", () => {
       baseAttendance("leave"),
     ]);
     expect(summary).toEqual({ total: 4, present: 2, absent: 1, leave: 1 });
+  });
+
+  it("模式秒数与时钟格式对齐群控台倒计时", () => {
+    expect(modeSeconds("countdown_60")).toBe(60);
+    expect(modeSeconds("countdown_120")).toBe(120);
+    expect(modeSeconds("free")).toBe(60);
+    expect(formatClock(65)).toBe("01:05");
+    expect(formatClock(0)).toBe("00:00");
+    expect(formatClock(-3)).toBe("00:00");
+  });
+
+  it("随堂考勤三态循环：出勤→见习→缺勤→出勤", () => {
+    expect(nextAttendanceState("present")).toBe("leave");
+    expect(nextAttendanceState("leave")).toBe("absent");
+    expect(nextAttendanceState("absent")).toBe("present");
+  });
+
+  it("大屏遥控五种视图齐全且映射真实排版枚举", () => {
+    expect(ROPE_SCREEN_LAYOUTS.map((l) => l.value)).toEqual([
+      "bubble",
+      "spectrum",
+      "honeycomb",
+      "cards",
+      "ranking",
+    ]);
+    expect(ROPE_SCREEN_LAYOUTS.map((l) => l.name)).toContain("🫧 50人气泡升空");
   });
 });
 

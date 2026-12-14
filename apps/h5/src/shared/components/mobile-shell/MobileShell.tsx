@@ -5,13 +5,8 @@ import { useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { selectMobileIdentity } from "../../auth/mobile-auth-requests";
 import { useMobileIdentities } from "../../hooks/mobile/use-mobile-identities";
-import {
-  flattenMobileMenus,
-  type MobileMenuItem,
-  useMobileMenus,
-} from "../../hooks/mobile/use-mobile-menus";
 import { useSession } from "../../stores/session";
-import { ActionSheet } from "../action-sheet/ActionSheet";
+import { IdentitySheet } from "../identity-sheet/IdentitySheet";
 import { NavBar } from "../nav-bar/NavBar";
 import { TabBar, type TabBarItem } from "../tab-bar/TabBar";
 import "./MobileShell.css";
@@ -19,7 +14,6 @@ import "./MobileShell.css";
 function tabIcon(kind: string): ReactNode {
   switch (kind) {
     case "home":
-    case "m-home":
       return (
         <svg
           aria-hidden="true"
@@ -52,7 +46,6 @@ function tabIcon(kind: string): ReactNode {
         </svg>
       );
     case "sports":
-    case "m-sports":
       return (
         <svg
           aria-hidden="true"
@@ -69,7 +62,6 @@ function tabIcon(kind: string): ReactNode {
         </svg>
       );
     case "grades":
-    case "m-scores":
       return (
         <svg
           aria-hidden="true"
@@ -86,7 +78,6 @@ function tabIcon(kind: string): ReactNode {
         </svg>
       );
     case "classes":
-    case "m-teacher-classes":
       return (
         <svg
           aria-hidden="true"
@@ -103,7 +94,6 @@ function tabIcon(kind: string): ReactNode {
         </svg>
       );
     case "messages":
-    case "m-messages":
       return (
         <svg
           aria-hidden="true"
@@ -138,21 +128,21 @@ function tabIcon(kind: string): ReactNode {
   }
 }
 
-/** 内置兜底标签（对齐确认版 4-Tab 设计稿）：教师端为 首页 / 课堂 / 班级 / 我的。 */
+/** 1:1 对齐设计稿方案 B（智能跳绳定稿）4-Tab 底部导航。 */
 function tabsFor(type: string | undefined, unread: number): TabBarItem[] {
   const tabs: TabBarItem[] = [
     { id: "home", label: "首页", icon: tabIcon("home") },
   ];
   if (type === "student") {
-    tabs.push({ id: "sports", label: "运动", icon: tabIcon("sports") });
-    tabs.push({ id: "grades", label: "成绩", icon: tabIcon("grades") });
+    tabs.push({ id: "sports", label: "跳绳", icon: tabIcon("sports") });
+    tabs.push({ id: "grades", label: "记录", icon: tabIcon("grades") });
   }
   if (type === "teacher") {
     tabs.push({ id: "classroom", label: "课堂", icon: tabIcon("classroom") });
     tabs.push({ id: "classes", label: "班级", icon: tabIcon("classes") });
   }
   if (type === "parent") {
-    tabs.push({ id: "grades", label: "成绩", icon: tabIcon("grades") });
+    tabs.push({ id: "grades", label: "记录", icon: tabIcon("grades") });
     tabs.push({
       id: "messages",
       label: "消息",
@@ -164,69 +154,22 @@ function tabsFor(type: string | undefined, unread: number): TabBarItem[] {
   return tabs;
 }
 
-/** 服务端移动菜单转标签项：教师端在首页与班级之间自动补齐独立「课堂」入口。 */
-function tabsFromMenus(
-  menus: readonly MobileMenuItem[],
-  type: string | undefined,
-  unread: number,
-): TabBarItem[] {
-  const items: TabBarItem[] = menus.map((menu) => {
-    const route = menu.path.replace(/^\/h5/, "") || "/";
-    const isMessages = menu.key === "m-messages" || route === "/messages";
-    return {
-      id: menu.key,
-      label: menu.name,
-      icon: tabIcon(menu.key),
-      ...(isMessages && unread > 0 ? { badge: unread } : {}),
-    };
-  });
-  if (type === "teacher" && !items.some((t) => t.id === "classroom")) {
-    const idx = items.findIndex((t) => t.id === "m-teacher-classes");
-    const classroomTab: TabBarItem = {
-      id: "classroom",
-      label: "课堂",
-      icon: tabIcon("classroom"),
-    };
-    if (idx >= 0) items.splice(idx, 0, classroomTab);
-    else items.splice(1, 0, classroomTab);
-  }
-  return items;
-}
-
-function routeForMenuKey(key: string, identityType?: string): string {
-  switch (key) {
-    case "m-home":
-      return "/";
-    case "classroom":
-      return "/classroom";
-    case "m-sports":
-      return "/sports";
-    case "m-scores":
-      return identityType === "parent" ? "/grades" : "/student-scores";
-    case "m-teacher-classes":
-      return "/classes";
-    case "m-messages":
-      return "/messages";
-    case "m-profile":
-      return "/profile";
-    default:
-      return "/";
-  }
-}
-
 /**
- * 一级页面骨架（Bento 方案 B）：
- * 顶部左身份切换胶囊 + 右薄荷绿学校标签，底部悬浮全胶囊 4-Tab 导航。
+ * 移动端骨架（1:1 还原设计稿方案 B）：
+ * - 一级页：左身份切换胶囊 + 右薄荷绿学校标签 + 底部 4-Tab 悬浮全胶囊导航；
+ * - 二级子页（传 onBack 时）：顶栏切换为 `‹ 返回 | 子页标题` 且隐藏底部 TabBar。
  */
 export function MobileShell({
   title,
   identityType,
   unread = 0,
+  onBack,
   children,
 }: {
   title: string;
   identityType?: string | undefined;
   unread?: number;
+  onBack?: (() => void) | undefined;
   children: React.ReactNode;
 }) {
   const navigate = useNavigate();
@@ -234,7 +177,6 @@ export function MobileShell({
   const { pathname } = useLocation();
   const identity = useSession((s) => s.currentIdentity);
   const identitiesQuery = useMobileIdentities();
-  const menusQuery = useMobileMenus();
   const [sheetOpen, setSheetOpen] = useState(false);
 
   const activeId = useMemo(() => {
@@ -248,18 +190,8 @@ export function MobileShell({
     return "home";
   }, [pathname]);
 
-  const serverMenus = menusQuery.data;
-  const serverTabs = serverMenus
-    ? tabsFromMenus(flattenMobileMenus(serverMenus), identityType, unread)
-    : [];
-  const tabs = serverMenus ? serverTabs : tabsFor(identityType, unread);
-  const usingServer = Boolean(serverMenus);
-
+  const tabs = tabsFor(identityType, unread);
   const go = (id: string) => {
-    if (usingServer) {
-      void navigate(routeForMenuKey(id, identityType), { replace: true });
-      return;
-    }
     void navigate(
       id === "home"
         ? "/"
@@ -282,19 +214,8 @@ export function MobileShell({
     );
   };
 
-  const currentTabId = usingServer
-    ? (serverTabs.find(
-        (tab) =>
-          routeForMenuKey(tab.id, identityType) === pathname ||
-          (tab.id === "m-home" && pathname === "/"),
-      )?.id ?? activeId)
-    : activeId;
-
   const allIdentities =
     identitiesQuery.data?.groups.flatMap((g) => g.items) ?? [];
-  const otherIdentities = allIdentities.filter(
-    (item) => item.id !== identity?.id && item.available,
-  );
 
   const dotClass =
     identity?.type === "student"
@@ -311,15 +232,37 @@ export function MobileShell({
 
   return (
     <div className="mobile-shell">
-      {identity ? (
+      {onBack ? (
+        <header className="mobile-shell-topbar">
+          <Button
+            variant="ghost"
+            className="mobile-shell-sub-back"
+            onPress={onBack}
+          >
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth={2}
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                d="M15.75 19.5L8.25 12l7.5-7.5"
+              />
+            </svg>
+            <span>返回</span>
+          </Button>
+          <h1 className="mobile-shell-sub-title">{title}</h1>
+          <span className="mobile-shell-sub-spacer" aria-hidden="true" />
+        </header>
+      ) : identity ? (
         <header className="mobile-shell-topbar">
           <Button
             variant="ghost"
             className="mobile-shell-id-pill"
-            onPress={() => {
-              if (otherIdentities.length > 0) setSheetOpen(true);
-              else void navigate("/profile");
-            }}
+            onPress={() => setSheetOpen(true)}
           >
             <span className={dotClass} aria-hidden="true" />
             <span className="mobile-shell-id-label">{identityPillText}</span>
@@ -334,16 +277,26 @@ export function MobileShell({
       ) : (
         <NavBar title={title} />
       )}
-      <div className="mobile-shell-body">{children}</div>
-      <TabBar items={tabs} activeId={currentTabId} onSelect={go} />
-      <ActionSheet
+
+      <div
+        className={
+          onBack
+            ? "mobile-shell-body mobile-shell-body--sub"
+            : "mobile-shell-body"
+        }
+      >
+        {children}
+      </div>
+
+      {!onBack ? (
+        <TabBar items={tabs} activeId={activeId} onSelect={go} />
+      ) : null}
+
+      <IdentitySheet
         isOpen={sheetOpen}
-        title="切换当前身份"
+        currentId={identity?.id}
+        items={allIdentities}
         onClose={() => setSheetOpen(false)}
-        items={otherIdentities.map((item) => ({
-          id: item.id,
-          label: `${item.typeName} · ${item.orgName}`,
-        }))}
         onSelect={(id) => {
           void (async () => {
             await selectMobileIdentity(id);

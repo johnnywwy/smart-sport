@@ -7,12 +7,12 @@
 .child-scores-hero {
   padding: 18px;
   border-radius: 22px;
-  background: linear-gradient(135deg, #10b981, #0d9488 60%, #0284c7);
+  background: linear-gradient(135deg, #10b981, #14b8a6);
   color: #fff;
   box-shadow: 0 8px 20px rgba(16, 185, 129, 0.2);
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 10px;
 }
 
 .child-scores-hero-sub {
@@ -21,24 +21,32 @@
   color: rgba(255, 255, 255, 0.88);
 }
 
-.child-scores-hero-score {
-  margin: 2px 0 0;
-  font-size: 34px;
+.child-scores-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.child-scores-stat {
+  padding: 10px 6px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.16);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+.child-scores-stat strong {
+  font-size: 20px;
   font-weight: 900;
   font-variant-numeric: tabular-nums;
-  line-height: 1.1;
+  line-height: 1.15;
 }
 
-.child-scores-hero-level {
-  font-size: 14px;
-  font-weight: 700;
-  margin-left: 8px;
-}
-
-.child-scores-hero-note {
-  margin: 4px 0 0;
-  font-size: 11px;
-  color: rgba(255, 255, 255, 0.85);
+.child-scores-stat span {
+  font-size: 10px;
+  color: rgba(255, 255, 255, 0.88);
 }
 
 .child-scores-state,
@@ -70,9 +78,9 @@
 }
 
 .child-scores-row {
-  display: grid;
-  grid-template-columns: 1fr auto auto;
+  display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 12px;
   padding: 13px 16px;
   font-size: 13px;
@@ -82,18 +90,28 @@
   border-top: 1px solid #f4f4f5;
 }
 
+.child-scores-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
 .child-scores-name {
   font-weight: 600;
   color: #18181b;
 }
 
 .child-scores-raw {
+  font-size: 11px;
   color: #71717a;
   font-variant-numeric: tabular-nums;
 }
 
 .child-scores-score {
-  font-weight: 700;
+  flex: none;
+  font-size: 14px;
+  font-weight: 800;
   color: #059669;
   font-variant-numeric: tabular-nums;
 }

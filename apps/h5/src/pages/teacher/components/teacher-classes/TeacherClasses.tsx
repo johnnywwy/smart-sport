@@ -10,7 +10,7 @@ import "./TeacherClasses.css";
 export function TeacherClasses({
   onOpenClass,
   onAssignHomework,
-  onGoClassroom,
+  onViewAlerts,
 }: {
   onOpenClass: (
     kind: "admin" | "teaching",
@@ -18,7 +18,7 @@ export function TeacherClasses({
     className: string,
   ) => void;
   onAssignHomework?: () => void;
-  onGoClassroom?: () => void;
+  onViewAlerts?: () => void;
 }) {
   const [kind, setKind] = useState<"admin" | "teaching">("admin");
   const adminQuery = useTeacherClasses("admin");
@@ -126,7 +126,7 @@ export function TeacherClasses({
                     onOpenClass(item.classKind, item.classId, item.className)
                   }
                 >
-                  录成绩
+                  学生与绑绳
                 </Button>
                 {onAssignHomework ? (
                   <Button
@@ -137,13 +137,13 @@ export function TeacherClasses({
                     留作业
                   </Button>
                 ) : null}
-                {onGoClassroom ? (
+                {onViewAlerts ? (
                   <Button
                     variant="ghost"
                     className="teacher-classes-mini-btn"
-                    onPress={onGoClassroom}
+                    onPress={onViewAlerts}
                   >
-                    课堂群控
+                    看预警
                   </Button>
                 ) : null}
               </div>

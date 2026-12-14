@@ -19,6 +19,35 @@
   border-bottom: 1px solid rgba(228, 228, 231, 0.7);
 }
 
+.mobile-shell-sub-back {
+  height: 32px;
+  min-height: 32px;
+  padding: 0 6px 0 2px;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #18181b;
+}
+
+.mobile-shell-sub-back svg {
+  width: 18px;
+  height: 18px;
+}
+
+.mobile-shell-sub-title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+  color: #18181b;
+}
+
+.mobile-shell-sub-spacer {
+  width: 48px;
+}
+
 .mobile-shell-id-pill {
   height: 32px;
   min-height: 32px;
@@ -38,10 +67,10 @@
 
 .mobile-shell-id-dot {
   flex: none;
-  width: 7px;
-  height: 7px;
+  width: 8px;
+  height: 8px;
   border-radius: 999px;
-  background: #10b981;
+  background: #14b8a6;
 }
 
 .mobile-shell-id-dot--student {
@@ -82,4 +111,8 @@
 .mobile-shell-body {
   flex: 1 1 auto;
   padding-bottom: calc(88px + env(safe-area-inset-bottom, 0px));
+}
+
+.mobile-shell-body--sub {
+  padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px));
 }

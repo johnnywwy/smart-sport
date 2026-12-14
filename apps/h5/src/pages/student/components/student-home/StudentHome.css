@@ -7,9 +7,9 @@
 .student-home-hero {
   padding: 18px;
   border-radius: 24px;
-  background: linear-gradient(135deg, #10b981, #0d9488 58%, #0284c7);
+  background: linear-gradient(135deg, #10b981, #14b8a6);
   color: #fff;
-  box-shadow: 0 10px 24px rgba(16, 185, 129, 0.22);
+  box-shadow: 0 8px 20px rgba(16, 185, 129, 0.2);
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -25,7 +25,7 @@
 .student-home-hero-sub {
   margin: 0;
   font-size: 12px;
-  color: rgba(255, 255, 255, 0.86);
+  color: rgba(255, 255, 255, 0.88);
 }
 
 .student-home-hero h2 {
@@ -66,7 +66,19 @@
   padding-top: 2px;
 }
 
-.student-home-hero-cta {
+.student-home-hero-bottom .student-home-hero-device {
+  height: auto;
+  min-height: 24px;
+  padding: 0;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.94);
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.student-home-hero-bottom .student-home-hero-cta {
   height: 32px;
   min-height: 32px;
   padding: 0 14px;
@@ -83,7 +95,7 @@
   gap: 12px;
 }
 
-.student-home-kpi {
+.student-home-row .student-home-kpi {
   width: 100%;
   height: auto;
   padding: 14px;
@@ -151,6 +163,59 @@
   font-size: 14px;
   font-weight: 700;
   color: #18181b;
+}
+
+.student-home-section-head .student-home-more-link {
+  height: 24px;
+  min-height: 24px;
+  padding: 0 4px;
+  background: transparent;
+  font-size: 11px;
+  font-weight: 600;
+  color: #71717a;
+}
+
+.student-home-rec-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.student-home-rec-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 0;
+}
+
+.student-home-rec-row + .student-home-rec-row {
+  border-top: 1px solid #f4f4f5;
+}
+
+.student-home-rec-row > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.student-home-rec-row strong {
+  font-size: 13px;
+  font-weight: 600;
+  color: #18181b;
+}
+
+.student-home-rec-row span {
+  font-size: 11px;
+  color: #71717a;
+}
+
+.student-home-rec-row .student-home-rec-val {
+  flex: none;
+  font-size: 13px;
+  font-weight: 800;
+  color: #059669;
+  font-variant-numeric: tabular-nums;
 }
 
 .student-home-empty {

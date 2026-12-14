@@ -12,7 +12,11 @@ import "./SportTasks.css";
  * 教师已布置的运动任务（T-223）：只列本人发布的任务，点开看各班进度与
  * 学生明细；完成口径与学生端打卡累计一致，不在前端另算。
  */
-export function SportTasks() {
+export function SportTasks({
+  onOpenTask,
+}: {
+  onOpenTask?: (taskId: string) => void;
+} = {}) {
   const query = useMySportTasks();
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const detail = useSportTaskDetail(selectedId);
@@ -66,11 +70,13 @@ export function SportTasks() {
               title={`${item.sportItemName} · ${item.requirementValue}${unit}`}
               value={`${completed}/${expected || 0} 人完成`}
               description={`截止 ${formatShanghaiDateTime(item.deadline)}${item.label ? ` · ${item.label}` : ""}`}
-              onPress={() =>
-                setSelectedId((current) =>
-                  current === item.id ? null : item.id,
-                )
-              }
+              onPress={() => {
+                if (onOpenTask) onOpenTask(item.id);
+                else
+                  setSelectedId((current) =>
+                    current === item.id ? null : item.id,
+                  );
+              }}
             />
           );
         })}

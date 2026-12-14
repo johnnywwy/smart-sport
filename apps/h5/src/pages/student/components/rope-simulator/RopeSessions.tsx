@@ -10,6 +10,7 @@ import {
   useStudentRopeRecords,
   useStudentRopeSessions,
 } from "../../../../shared/hooks/mobile/use-rope-student";
+import { useApiEvents } from "../../../../shared/stores/api-events";
 import { RopeSimulator } from "./RopeSimulator";
 import "./RopeSessions.css";
 
@@ -128,6 +129,20 @@ export function RopeSessions() {
             绑定跳绳
           </Button>
         </div>
+        <Button
+          size="sm"
+          variant="ghost"
+          onPress={() =>
+            useApiEvents
+              .getState()
+              .notifySuccess(
+                "「蓝牙自动扫描配对」正在开发中，敬请期待",
+                "敬请期待",
+              )
+          }
+        >
+          扫描附近蓝牙跳绳（敬请期待）
+        </Button>
         {bindFeedback && (
           <p role="status" className="rope-personal-feedback">
             {bindFeedback}

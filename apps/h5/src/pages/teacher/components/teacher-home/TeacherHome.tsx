@@ -1,53 +1,85 @@
 import { Button } from "@heroui/react";
 import type { IdentitySummary } from "@smart-sport/contracts";
 import type { ReactNode } from "react";
-import { useState } from "react";
 import { useNavigate } from "react-router";
+import { useMobileTodos } from "../../../../shared/hooks/mobile/use-mobile-extras";
 import { useTeacherClasses } from "../../../../shared/hooks/mobile/use-teacher-classes";
-import { useTeacherRopeSessions } from "../../../../shared/hooks/mobile/use-teacher-rope";
 import { useMySportTasks } from "../../../../shared/hooks/mobile/use-teacher-sports";
-import { SportTaskForm } from "../sport-task-form/SportTaskForm";
-import { SportTasks } from "../sport-tasks/SportTasks";
+import { formatShanghaiDateTime } from "../../../student/components/today-tasks/TodayTasks";
 import "./TeacherHome.css";
 
 type Shortcut = {
   id: string;
   label: string;
   colorClass: string;
+  badge?: number;
+  badgeTone?: "rose" | "amber";
   icon: ReactNode;
   action: () => void;
 };
 
+function todayGreeting() {
+  const now = new Date();
+  const h = now.getHours();
+  const period = h < 12 ? "上午好" : h < 18 ? "下午好" : "晚上好";
+  const weeks = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
+  return `${period} · ${now.getMonth() + 1}月${now.getDate()}日 ${weeks[now.getDay()] ?? ""}`;
+}
+
 /**
- * 教师移动端首页（对齐确认版 Bento 设计稿）：
- * 1. 顶部活力渐变教学概览卡（今日作业 / 跳绳场次 / 今日排课，不塞设备在线数）；
- * 2. 2×4 彩色圆角图标快捷功能金刚区；
- * 3. 我布置的运动任务（含按需展开的布置新任务表单）。
+ * 教师移动端首页（1:1 还原设计稿方案 B）：
+ * 1. 纯翡翠绿渐变「今日教学概览」Hero 卡（今日作业完成 / 待审批申请 / 今日排课）；
+ * 2. 2×4 彩色图标金刚区（课堂群控、拍照考勤、大屏遥控、跳绳 PK、成绩录入、布置作业、待办审批、学情预警）；
+ * 3. 「待处理事项」白色圆角卡（待审批申请 + 未交运动作业）；
+ * 4. 「我任教的班级」白色圆角卡（带琥珀色行政班/教学班标签 + 去上课按钮）。
  */
 export function TeacherHome({ identity }: { identity: IdentitySummary }) {
   const navigate = useNavigate();
-  const [showTaskForm, setShowTaskForm] = useState(false);
   const adminClasses = useTeacherClasses("admin");
   const teachingClasses = useTeacherClasses("teaching");
-  const tasks = useMySportTasks();
-  const ropeSessions = useTeacherRopeSessions();
+  const tasksQuery = useMySportTasks();
+  const todosQuery = useMobileTodos();
 
-  const adminCount = adminClasses.query.data?.items.length ?? 0;
-  const teachingCount = teachingClasses.query.data?.items.length ?? 0;
-  const totalClasses = adminCount + teachingCount;
-  const taskCount = tasks.data?.items.length ?? 0;
-  const sessionCount = ropeSessions.data?.items.length ?? 0;
+  const adminItems = adminClasses.query.data?.items ?? [];
+  const teachingItems = teachingClasses.query.data?.items ?? [];
+  const allClasses = [...adminItems, ...teachingItems];
+  const totalClasses = allClasses.length;
 
-  const goClasses = () => void navigate("/classes");
-  const goRope = () => void navigate("/classroom");
-  const goPk = () => void navigate("/classroom?mode=pk");
+  const taskItems = tasksQuery.data?.items ?? [];
+  const totals = taskItems.reduce(
+    (acc, item) => {
+      for (const d of item.deliveries) {
+        acc.expected += d.expectedCount;
+        acc.completed += d.completedCount;
+      }
+      return acc;
+    },
+    { expected: 0, completed: 0 },
+  );
+  const hwRate =
+    totals.expected > 0
+      ? Math.round((totals.completed / totals.expected) * 100)
+      : 0;
+
+  const pendingTodoCnt = todosQuery.data?.pendingCount ?? 0;
+  const incompleteTasks = taskItems
+    .map((item) => {
+      const expected = item.deliveries.reduce((s, d) => s + d.expectedCount, 0);
+      const completed = item.deliveries.reduce(
+        (s, d) => s + d.completedCount,
+        0,
+      );
+      return { item, missing: Math.max(0, expected - completed), expected };
+    })
+    .filter((x) => x.missing > 0);
+  const alertCount = incompleteTasks.length;
 
   const shortcuts: Shortcut[] = [
     {
       id: "control",
       label: "课堂群控",
       colorClass: "teacher-home-icon--emerald",
-      action: goRope,
+      action: () => void navigate("/classroom"),
       icon: (
         <svg
           aria-hidden="true"
@@ -66,9 +98,9 @@ export function TeacherHome({ identity }: { identity: IdentitySummary }) {
     },
     {
       id: "attendance",
-      label: "拍照考勤",
+      label: "随堂考勤",
       colorClass: "teacher-home-icon--cyan",
-      action: goRope,
+      action: () => void navigate("/classroom?sub=attendance"),
       icon: (
         <svg
           aria-hidden="true"
@@ -94,7 +126,7 @@ export function TeacherHome({ identity }: { identity: IdentitySummary }) {
       id: "screen",
       label: "大屏遥控",
       colorClass: "teacher-home-icon--violet",
-      action: goRope,
+      action: () => void navigate("/classroom?sub=screen"),
       icon: (
         <svg
           aria-hidden="true"
@@ -113,9 +145,9 @@ export function TeacherHome({ identity }: { identity: IdentitySummary }) {
     },
     {
       id: "pk",
-      label: "跳绳 PK",
+      label: "发起比赛",
       colorClass: "teacher-home-icon--rose",
-      action: goPk,
+      action: () => void navigate("/classroom?mode=pk"),
       icon: (
         <svg
           aria-hidden="true"
@@ -133,10 +165,10 @@ export function TeacherHome({ identity }: { identity: IdentitySummary }) {
       ),
     },
     {
-      id: "scores",
-      label: "成绩录入",
+      id: "devices",
+      label: "公用跳绳",
       colorClass: "teacher-home-icon--amber",
-      action: goClasses,
+      action: () => void navigate("/classroom?sub=devices"),
       icon: (
         <svg
           aria-hidden="true"
@@ -148,16 +180,16 @@ export function TeacherHome({ identity }: { identity: IdentitySummary }) {
           <path
             strokeLinecap="round"
             strokeLinejoin="round"
-            d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z"
+            d="M11.42 15.17L17.25 21A2.652 2.652 0 0021 17.25l-5.877-5.877M11.42 15.17l2.496-3.03c.317-.384.74-.626 1.208-.766M11.42 15.17l-4.655 5.653a2.548 2.548 0 11-3.586-3.586l6.837-5.63m5.108-.233c.55-.164 1.163-.188 1.743-.14a4.5 4.5 0 004.486-6.336l-3.276 3.277a3.004 3.004 0 01-2.25-2.25l3.276-3.276a4.5 4.5 0 00-6.336 4.486c.091 1.076-.071 2.264-.904 2.95l-.102.085"
           />
         </svg>
       ),
     },
     {
-      id: "task",
-      label: "布置作业",
+      id: "homework",
+      label: "发布作业",
       colorClass: "teacher-home-icon--indigo",
-      action: () => setShowTaskForm((v) => !v),
+      action: () => void navigate("/classes?tab=homework&publish=1"),
       icon: (
         <svg
           aria-hidden="true"
@@ -175,10 +207,12 @@ export function TeacherHome({ identity }: { identity: IdentitySummary }) {
       ),
     },
     {
-      id: "classes",
-      label: "班级名单",
+      id: "todo",
+      label: "待办审批",
       colorClass: "teacher-home-icon--blue",
-      action: goClasses,
+      badge: pendingTodoCnt,
+      badgeTone: "rose",
+      action: () => void navigate("/todos"),
       icon: (
         <svg
           aria-hidden="true"
@@ -190,16 +224,18 @@ export function TeacherHome({ identity }: { identity: IdentitySummary }) {
           <path
             strokeLinecap="round"
             strokeLinejoin="round"
-            d="M15 19.128a9.38 9.38 0 002.625.372 9.337 9.337 0 004.121-.952 4.125 4.125 0 00-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.106A12.318 12.318 0 018.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0111.964-3.07M12 6.375a3.375 3.375 0 11-6.75 0 3.375 3.375 0 016.75 0zm8.25 2.25a2.625 2.625 0 11-5.25 0 2.625 2.625 0 015.25 0z"
+            d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
           />
         </svg>
       ),
     },
     {
-      id: "bind",
-      label: "协助绑绳",
+      id: "alert",
+      label: "学情预警",
       colorClass: "teacher-home-icon--orange",
-      action: goClasses,
+      badge: alertCount,
+      badgeTone: "amber",
+      action: () => void navigate("/alerts"),
       icon: (
         <svg
           aria-hidden="true"
@@ -211,12 +247,15 @@ export function TeacherHome({ identity }: { identity: IdentitySummary }) {
           <path
             strokeLinecap="round"
             strokeLinejoin="round"
-            d="M11.42 15.17L17.25 21A2.652 2.652 0 0021 17.25l-5.877-5.877M11.42 15.17l2.496-3.03c.317-.384.74-.626 1.208-.766M11.42 15.17l-4.655 5.653a2.548 2.548 0 11-3.586-3.586l6.837-5.63m5.108-.233c.55-.164 1.163-.188 1.743-.14a4.5 4.5 0 004.486-6.336l-3.276 3.277a3.004 3.004 0 01-2.25-2.25l3.276-3.276a4.5 4.5 0 00-6.336 4.486c.091 1.076-.071 2.264-.904 2.95l-.102.085"
+            d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z"
           />
         </svg>
       ),
     },
   ];
+
+  const pendingCardsCount =
+    (pendingTodoCnt > 0 ? 1 : 0) + Math.min(2, incompleteTasks.length);
 
   return (
     <div className="teacher-home">
@@ -224,8 +263,7 @@ export function TeacherHome({ identity }: { identity: IdentitySummary }) {
         <div className="teacher-home-hero-top">
           <div>
             <p className="teacher-home-hero-sub">
-              {identity.orgName}
-              {identity.departmentName ? ` · ${identity.departmentName}` : ""}
+              {todayGreeting()} · {identity.departmentName || identity.typeName}
             </p>
             <h2>今日教学概览</h2>
           </div>
@@ -234,18 +272,30 @@ export function TeacherHome({ identity }: { identity: IdentitySummary }) {
           </span>
         </div>
         <div className="teacher-home-stats">
-          <div className="teacher-home-stat">
-            <strong>{taskCount}</strong>
-            <span>运动任务</span>
-          </div>
-          <div className="teacher-home-stat">
-            <strong>{sessionCount}</strong>
-            <span>跳绳场次</span>
-          </div>
-          <div className="teacher-home-stat">
+          <Button
+            variant="ghost"
+            className="teacher-home-stat"
+            onPress={() => void navigate("/classes?tab=homework")}
+          >
+            <strong>{hwRate}%</strong>
+            <span>今日作业完成</span>
+          </Button>
+          <Button
+            variant="ghost"
+            className="teacher-home-stat"
+            onPress={() => void navigate("/todos")}
+          >
+            <strong>{pendingTodoCnt}</strong>
+            <span>待审批申请</span>
+          </Button>
+          <Button
+            variant="ghost"
+            className="teacher-home-stat"
+            onPress={() => void navigate("/classroom")}
+          >
             <strong>{totalClasses}</strong>
             <span>今日排课</span>
-          </div>
+          </Button>
         </div>
       </section>
 
@@ -264,29 +314,131 @@ export function TeacherHome({ identity }: { identity: IdentitySummary }) {
               >
                 {item.icon}
               </span>
+              {item.badge !== undefined && item.badge > 0 ? (
+                <span
+                  className={
+                    item.badgeTone === "amber"
+                      ? "teacher-home-badge teacher-home-badge--amber"
+                      : "teacher-home-badge teacher-home-badge--rose"
+                  }
+                >
+                  {item.badge > 99 ? "99+" : item.badge}
+                </span>
+              ) : null}
               <span>{item.label}</span>
             </Button>
           ))}
         </div>
       </section>
 
-      <section aria-label="运动任务管理">
-        <div className="teacher-home-section-head">
-          <h3>我布置的运动任务</h3>
+      <section className="teacher-home-card" aria-label="待处理事项">
+        <div className="teacher-home-card-head">
+          <h3>待处理事项</h3>
+          <span className="teacher-home-card-count">
+            {pendingCardsCount} 项
+          </span>
+        </div>
+        {pendingCardsCount === 0 ? (
+          <p className="teacher-home-empty">
+            当前暂无待审批申请或未交运动作业。
+          </p>
+        ) : (
+          <div className="teacher-home-todo-list">
+            {pendingTodoCnt > 0 ? (
+              <Button
+                variant="ghost"
+                className="teacher-home-todo-row"
+                onPress={() => void navigate("/todos")}
+              >
+                <div className="teacher-home-todo-main">
+                  <strong>{pendingTodoCnt} 条待办审批待处理</strong>
+                  <span>点击进入待办审批中心逐条处理</span>
+                </div>
+                <span className="teacher-home-chevron" aria-hidden="true">
+                  ›
+                </span>
+              </Button>
+            ) : null}
+            {incompleteTasks.slice(0, 2).map(({ item, missing }) => (
+              <Button
+                key={item.id}
+                variant="ghost"
+                className="teacher-home-todo-row"
+                onPress={() => void navigate("/classes?tab=homework")}
+              >
+                <div className="teacher-home-todo-main">
+                  <strong>
+                    {item.label || item.sportItemName} · {missing} 人未交
+                  </strong>
+                  <span>
+                    截止 {formatShanghaiDateTime(item.deadline)} ·
+                    点击查看作业完成详情
+                  </span>
+                </div>
+                <span className="teacher-home-chevron" aria-hidden="true">
+                  ›
+                </span>
+              </Button>
+            ))}
+          </div>
+        )}
+      </section>
+
+      <section className="teacher-home-card" aria-label="我任教的班级">
+        <div className="teacher-home-card-head">
+          <h3>我任教的班级</h3>
           <Button
-            size="sm"
-            variant={showTaskForm ? "ghost" : "primary"}
-            onPress={() => setShowTaskForm((v) => !v)}
+            variant="ghost"
+            className="teacher-home-link"
+            onPress={() => void navigate("/classes")}
           >
-            {showTaskForm ? "收起表单" : "布置新任务"}
+            全部班级 ›
           </Button>
         </div>
-        {showTaskForm ? (
-          <div className="teacher-home-form-wrap">
-            <SportTaskForm onCreated={() => setShowTaskForm(false)} />
+        {allClasses.length === 0 ? (
+          <p className="teacher-home-empty">
+            本学期暂未分配任教班级，请联系学校管理员在后台配置任课安排。
+          </p>
+        ) : (
+          <div className="teacher-home-class-list">
+            {allClasses.slice(0, 4).map((c) => (
+              <div key={c.id} className="teacher-home-class-row">
+                <Button
+                  variant="ghost"
+                  className="teacher-home-class-info"
+                  onPress={() =>
+                    void navigate(
+                      `/classes?classId=${encodeURIComponent(c.classId)}&kind=${c.classKind}&name=${encodeURIComponent(c.className)}`,
+                    )
+                  }
+                >
+                  <div className="teacher-home-class-title">
+                    <strong>{c.className}</strong>
+                    <span className="teacher-home-class-tag">
+                      {c.classKind === "admin" ? "行政班" : "教学班"}
+                    </span>
+                  </div>
+                  <span className="teacher-home-class-meta">
+                    {[c.subject, c.isHead ? "班主任" : "任课教师"]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </span>
+                </Button>
+                <Button
+                  variant="ghost"
+                  className="teacher-home-go-class"
+                  onPress={() =>
+                    void navigate(
+                      `/classroom?classId=${encodeURIComponent(c.classId)}`,
+                    )
+                  }
+                >
+                  去上课
+                </Button>
+              </div>
+            ))}
           </div>
-        ) : null}
-        <SportTasks />
+        )}
       </section>
     </div>
   );
