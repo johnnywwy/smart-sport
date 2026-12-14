@@ -126,6 +126,12 @@ export const personalBindRopeDeviceSchema = z.strictObject({
   studentId: idSchema,
   version: versionSchema,
 });
+
+export const claimPersonalRopeSchema = z.strictObject({
+  code: z.string().trim().min(2).max(128),
+  studentId: idSchema.optional(),
+});
+export type ClaimPersonalRope = z.infer<typeof claimPersonalRopeSchema>;
 export const deleteRopeDeviceSchema = z.strictObject({
   version: versionSchema,
 });
@@ -157,6 +163,7 @@ export const ropeDeviceSchema = z.strictObject({
   dockStatus: ropeDockStatusSchema,
   status: ropeDeviceStatusSchema,
   battery: z.int().min(0).max(100).nullable(),
+  ownerStudentName: z.string().nullable().optional(),
   lastSeenAt: timestampSchema.nullable(),
   version: versionSchema,
   deletedAt: timestampSchema.nullable().optional(),
