@@ -72,10 +72,10 @@ export function useScreenStream(
       const url = base;
       source = new EventSource(url);
       source.onopen = () => setConnection(currentToken ? "live" : "waiting");
-      source.onmessage = (message) => {
+      const handleMessage = (message: MessageEvent<string>) => {
         let parsed: unknown;
         try {
-          parsed = JSON.parse(message.data as string);
+          parsed = JSON.parse(message.data);
         } catch {
           return;
         }
@@ -95,6 +95,23 @@ export function useScreenStream(
           if (!disposed) connect(null);
         }
       };
+      source.onmessage = handleMessage;
+      // 服务端 @Sse() 按事件名发 `event: waiting / authorized / snapshot / ...`，
+      // 浏览器 EventSource 的 onmessage 只收未命名事件，必须显式监听具名事件。
+      for (const name of [
+        "waiting",
+        "authorized",
+        "snapshot",
+        "control",
+        "telemetry",
+        "attendance",
+        "remote",
+        "revoked",
+        "pk-snapshot",
+        "pk-room",
+      ]) {
+        source.addEventListener(name, handleMessage as EventListener);
+      }
       source.onerror = () => {
         // EventSource 会自动重连；服务端主动 complete 后 readyState=CLOSED 时手动重连取新状态。
         if (source?.readyState === EventSource.CLOSED && !disposed) {
