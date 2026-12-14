@@ -49,6 +49,7 @@ import {
   ropeLeaseMutationResultSchema,
   ropeLeaseParamsSchema,
   ropeLeaseSchema,
+  ropeOverviewSchema,
   ropeParamsSchema,
   ropeRecordListQuerySchema,
   ropeRecordListSchema,
@@ -135,6 +136,23 @@ export class RopeController {
       ip: req.socket.remoteAddress ?? "unknown",
       userAgent: req.headers["user-agent"] ?? "",
     };
+  }
+
+  @Get("overview")
+  @RequireAnyPermissions(
+    "rope:device:view",
+    "rope:session:view",
+    "rope:competition:view",
+  )
+  @ApiZodResponse(
+    200,
+    successResponseSchema(ropeOverviewSchema),
+    "跳绳数据看板",
+  )
+  overview(
+    @ZodRequest("params", ropeSchoolParamsSchema) p: { schoolId: string },
+  ) {
+    return this.service.overview(p.schoolId, this.actor());
   }
 
   @Get("boxes")

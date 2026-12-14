@@ -478,6 +478,60 @@ export class RopeRepository extends SchoolWriteRepository {
         .returning()
     )[0];
   }
+  async overview(school: SchoolDatabase) {
+    const { db, t } = school;
+    const [boxes, devices, sessions, records, classes, students] =
+      await Promise.all([
+        db
+          .select({ id: t.ropeBoxes.id, name: t.ropeBoxes.name })
+          .from(t.ropeBoxes)
+          .where(isNull(t.ropeBoxes.deletedAt)),
+        db
+          .select({
+            id: t.ropeDevices.id,
+            deviceSn: t.ropeDevices.deviceSn,
+            boxId: t.ropeDevices.boxId,
+            slotNo: t.ropeDevices.slotNo,
+            ownership: t.ropeDevices.ownership,
+            status: t.ropeDevices.status,
+            battery: t.ropeDevices.battery,
+          })
+          .from(t.ropeDevices)
+          .where(isNull(t.ropeDevices.deletedAt)),
+        db
+          .select({ id: t.ropeSessions.id, status: t.ropeSessions.status })
+          .from(t.ropeSessions)
+          .where(isNull(t.ropeSessions.deletedAt)),
+        db
+          .select({
+            studentId: t.ropeSessionRecords.studentId,
+            jumps: t.ropeSessionRecords.jumps,
+            rpmPeak: t.ropeSessionRecords.rpmPeak,
+          })
+          .from(t.ropeSessionRecords)
+          .where(isNull(t.ropeSessionRecords.deletedAt)),
+        db
+          .select({
+            id: t.classes.id,
+            stage: t.classes.stage,
+            entryYear: t.classes.entryYear,
+            classNo: t.classes.classNo,
+            name: t.classes.name,
+          })
+          .from(t.classes)
+          .where(isNull(t.classes.deletedAt)),
+        db
+          .select({
+            id: t.students.id,
+            name: t.students.name,
+            classId: t.students.classId,
+          })
+          .from(t.students)
+          .where(isNull(t.students.deletedAt)),
+      ]);
+    return { boxes, devices, sessions, records, classes, students };
+  }
+
   async bumpDeviceVersionOnly(
     tx: SchoolTransaction,
     school: SchoolDatabase,

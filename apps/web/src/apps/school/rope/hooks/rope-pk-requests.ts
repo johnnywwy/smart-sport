@@ -1,4 +1,19 @@
-import { ropePkRoomListSchema, ropePkRoomSchema } from "@smart-sport/contracts";
+import {
+  type CreateRopePkRoom,
+  createRopePkRoomSchema,
+  type JoinRopePkRoom,
+  joinRopePkRoomSchema,
+  type RopePkControl,
+  type RopePkPublish,
+  type RopePkReady,
+  ropePkControlResultSchema,
+  ropePkControlSchema,
+  ropePkPublishResultSchema,
+  ropePkPublishSchema,
+  ropePkReadySchema,
+  ropePkRoomListSchema,
+  ropePkRoomSchema,
+} from "@smart-sport/contracts";
 import { queryOptions } from "@tanstack/react-query";
 import { apiClient } from "../../../../shared/api/client";
 
@@ -37,4 +52,56 @@ export function ropePkRoomOptions(
         { signal, notify: false },
       ),
   });
+}
+
+export function createRopePkRoom(input: CreateRopePkRoom) {
+  return apiClient.request("/api/v1/rope/pk-rooms", ropePkRoomSchema, {
+    method: "POST",
+    body: createRopePkRoomSchema.parse(input),
+    idempotencyKey: crypto.randomUUID(),
+  });
+}
+
+export function joinRopePkRoom(input: JoinRopePkRoom) {
+  return apiClient.request("/api/v1/rope/pk-rooms/join", ropePkRoomSchema, {
+    method: "POST",
+    body: joinRopePkRoomSchema.parse(input),
+    idempotencyKey: crypto.randomUUID(),
+  });
+}
+
+export function readyRopePkRoom(roomId: string, input: RopePkReady) {
+  return apiClient.request(
+    `/api/v1/rope/pk-rooms/${roomId}/ready`,
+    ropePkRoomSchema,
+    {
+      method: "POST",
+      body: ropePkReadySchema.parse(input),
+      idempotencyKey: crypto.randomUUID(),
+    },
+  );
+}
+
+export function controlRopePkRoom(roomId: string, input: RopePkControl) {
+  return apiClient.request(
+    `/api/v1/rope/pk-rooms/${roomId}/control`,
+    ropePkControlResultSchema,
+    {
+      method: "POST",
+      body: ropePkControlSchema.parse(input),
+      idempotencyKey: crypto.randomUUID(),
+    },
+  );
+}
+
+export function publishRopePkRoom(roomId: string, input: RopePkPublish) {
+  return apiClient.request(
+    `/api/v1/rope/pk-rooms/${roomId}/publish`,
+    ropePkPublishResultSchema,
+    {
+      method: "POST",
+      body: ropePkPublishSchema.parse(input),
+      idempotencyKey: crypto.randomUUID(),
+    },
+  );
 }

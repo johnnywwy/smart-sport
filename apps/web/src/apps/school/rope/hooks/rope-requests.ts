@@ -14,6 +14,7 @@ import {
   personalBindRopeDeviceSchema,
   type RopeControl,
   type RopeControlResult,
+  ropeAttendanceListSchema,
   ropeBoxListQuerySchema,
   ropeBoxListSchema,
   ropeBoxMutationResultSchema,
@@ -21,6 +22,7 @@ import {
   ropeDeviceListQuerySchema,
   ropeDeviceListSchema,
   ropeDeviceMutationResultSchema,
+  ropeOverviewSchema,
   ropePublishResultSchema,
   ropeRecordListSchema,
   ropeScoreSyncResultSchema,
@@ -65,6 +67,37 @@ const queryString = (input: Record<string, unknown>) =>
       .filter(([, value]) => value !== undefined && value !== "")
       .map(([key, value]) => [key, String(value)]),
   ).toString();
+
+export function ropeOverviewOptions(identityId: string, schoolId: string) {
+  return queryOptions({
+    ...defaults,
+    queryKey: [identityId, "rope-overview", schoolId],
+    queryFn: ({ signal }) =>
+      apiClient.request(
+        `/api/v1/schools/${schoolId}/rope/overview`,
+        ropeOverviewSchema,
+        { signal, notify: false },
+      ),
+  });
+}
+
+export function ropeSessionAttendanceOptions(
+  scope: RopeScope,
+  sessionId: string,
+  enabled: boolean,
+) {
+  return queryOptions({
+    ...defaults,
+    enabled,
+    queryKey: [...ropeKey(scope), "attendance", sessionId],
+    queryFn: ({ signal }) =>
+      apiClient.request(
+        `/api/v1/schools/${scope.schoolId}/rope/sessions/${sessionId}/attendance`,
+        ropeAttendanceListSchema,
+        { signal, notify: false },
+      ),
+  });
+}
 
 export function initialRopeQuery(): TableQuery {
   return { page: 1, pageSize: 20, keyword: "", filters: {}, deleted: false };

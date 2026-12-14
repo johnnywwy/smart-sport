@@ -13,6 +13,7 @@ import {
   initialRopeQuery,
   type RopeScope,
   ropeClassOptions,
+  ropeSessionAttendanceOptions,
 } from "../hooks/rope-requests";
 import { useRopeMutations } from "../hooks/use-rope-mutations";
 import {
@@ -99,6 +100,13 @@ function RopeSessionsWorkspace({
       : null;
   const detail = useRopeSession(scope, detailId);
   const records = useRopeSessionRecords(scope, detailId);
+  const attendance = useQuery(
+    ropeSessionAttendanceOptions(
+      scope,
+      detailId ?? "",
+      Boolean(detailId && target?.mode === "detail"),
+    ),
+  );
   const classOptionsQuery = useQuery(ropeClassOptions(scope));
   const classOptions = classOptionsQuery.data ?? [];
   const items = list.data?.items ?? [];
@@ -143,11 +151,16 @@ function RopeSessionsWorkspace({
           target={target}
           {...(row ? { row } : {})}
           records={records.data?.items ?? []}
+          attendances={attendance.data?.items ?? []}
           loading={detail.isPending}
           error={detail.isError}
           classOptions={classOptions}
           onClose={() => setTarget(null)}
-          onRetry={() => void detail.refetch()}
+          onRetry={() => {
+            void detail.refetch();
+            void records.refetch();
+            void attendance.refetch();
+          }}
           mutations={mutations}
         />
       ) : target?.mode === "create" || target?.mode === "update" ? (

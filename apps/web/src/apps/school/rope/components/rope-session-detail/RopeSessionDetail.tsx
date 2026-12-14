@@ -1,5 +1,10 @@
-import { Button, Modal, Spinner } from "@heroui/react";
-import type { CreateRopeSession, RopeSession } from "@smart-sport/contracts";
+import { Button, Chip, Modal, Spinner, Tabs } from "@heroui/react";
+import type {
+  CreateRopeSession,
+  RopeAttendance,
+  RopeRecord,
+  RopeSession,
+} from "@smart-sport/contracts";
 import { useState } from "react";
 import { FormDialog } from "../../../../../shared/components/form-dialog/FormDialog";
 import type { useRopeMutations } from "../../hooks/use-rope-mutations";
@@ -15,11 +20,62 @@ import "./RopeSessionDetail.css";
 
 type ClassOption = { id: string; label: string };
 
+function jumpLevel(jumps: number) {
+  if (jumps >= 160) return { label: "优秀", color: "success" as const };
+  if (jumps >= 140) return { label: "良好", color: "accent" as const };
+  if (jumps >= 120) return { label: "及格", color: "default" as const };
+  return { label: "待提升", color: "warning" as const };
+}
+
+const ATTENDANCE_LABELS: Record<RopeAttendance["status"], string> = {
+  present: "到课",
+  late: "迟到",
+  leave: "请假",
+  absent: "缺勤",
+};
+
+function exportRecordsCsv(title: string, records: readonly RopeRecord[]) {
+  const sorted = [...records].sort((a, b) => b.jumps - a.jumps);
+  const header = [
+    "名次",
+    "跳绳次数",
+    "等级",
+    "绊绳次数",
+    "时长(秒)",
+    "平均频次",
+    "是否已转存",
+  ];
+  const lines = [
+    header.join(","),
+    ...sorted.map((r, i) =>
+      [
+        i + 1,
+        r.jumps,
+        jumpLevel(r.jumps).label,
+        r.trips,
+        r.durationSec,
+        r.rpmAvg ?? r.jumps,
+        r.syncedScoreId ? "已转存" : "未转存",
+      ].join(","),
+    ),
+  ];
+  const blob = new Blob([`\uFEFF${lines.join("\n")}`], {
+    type: "text/csv;charset=utf-8",
+  });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `${title}-跳绳成绩.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
 export function RopeSessionDetail({
   scopeKey,
   target,
   row,
   records,
+  attendances = [],
   loading,
   error,
   classOptions,
@@ -30,7 +86,8 @@ export function RopeSessionDetail({
   scopeKey: string;
   target: Extract<RopeSessionTarget, { mode: "detail" | "sync" }>;
   row?: RopeSession | undefined;
-  records: readonly import("@smart-sport/contracts").RopeRecord[];
+  records: readonly RopeRecord[];
+  attendances?: readonly RopeAttendance[];
   loading: boolean;
   error: boolean;
   classOptions: readonly ClassOption[];
@@ -39,6 +96,30 @@ export function RopeSessionDetail({
   mutations: ReturnType<typeof useRopeMutations>;
 }) {
   const [syncText, setSyncText] = useState<string | null>(null);
+  const [detailTab, setDetailTab] = useState<"records" | "attendance">(
+    "records",
+  );
+  const [controlling, setControlling] = useState(false);
+
+  const sendControl = async (
+    command: "START" | "PAUSE" | "RESUME" | "STOP",
+  ) => {
+    if (!row) return;
+    setControlling(true);
+    try {
+      await mutations.control(
+        row.id,
+        { command, version: row.version },
+        {
+          idempotencyKey: crypto.randomUUID(),
+          signal: new AbortController().signal,
+        },
+      );
+      onRetry();
+    } finally {
+      setControlling(false);
+    }
+  };
   if (target.mode === "sync") {
     if (!row) return null;
     const enabled = canSyncRopeSession(row.status);
@@ -167,29 +248,174 @@ export function RopeSessionDetail({
                       </dd>
                     </div>
                   </dl>
-                  <h3>成绩明细</h3>
-                  {records.length === 0 ? (
-                    <p className="rope-session-detail-state">暂无成绩记录。</p>
-                  ) : (
-                    <div className="rope-session-detail-records">
-                      {[...records]
-                        .sort((a, b) => b.jumps - a.jumps)
-                        .map((r, i) => (
-                          <div
-                            key={r.id}
-                            className="rope-session-detail-record"
+                  <div className="rope-session-detail-toolbar">
+                    {row.allowedActions.includes("control") && (
+                      <>
+                        {(row.status === "draft" || row.status === "ready") && (
+                          <Button
+                            size="sm"
+                            variant="primary"
+                            isDisabled={controlling}
+                            onPress={() => void sendControl("START")}
                           >
-                            <span>
-                              {i + 1}. 第 {i + 1} 名（学生明细以本校记录为准）
-                            </span>
-                            <span>
-                              {r.jumps} 次 · 断绳 {r.trips} · {r.durationSec}s
-                              {r.syncedScoreId ? " · 已转存" : ""}
-                            </span>
-                          </div>
-                        ))}
-                    </div>
-                  )}
+                            开始计时
+                          </Button>
+                        )}
+                        {row.status === "running" && (
+                          <>
+                            <Button
+                              size="sm"
+                              variant="secondary"
+                              isDisabled={controlling}
+                              onPress={() => void sendControl("PAUSE")}
+                            >
+                              暂停
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="danger"
+                              isDisabled={controlling}
+                              onPress={() => void sendControl("STOP")}
+                            >
+                              结束下课
+                            </Button>
+                          </>
+                        )}
+                        {row.status === "paused" && (
+                          <>
+                            <Button
+                              size="sm"
+                              variant="primary"
+                              isDisabled={controlling}
+                              onPress={() => void sendControl("RESUME")}
+                            >
+                              继续计时
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="danger"
+                              isDisabled={controlling}
+                              onPress={() => void sendControl("STOP")}
+                            >
+                              结束下课
+                            </Button>
+                          </>
+                        )}
+                      </>
+                    )}
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      isDisabled={records.length === 0}
+                      onPress={() => exportRecordsCsv(row.title, records)}
+                    >
+                      导出成绩表（CSV）
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onPress={() =>
+                        window.open("/screen", "_blank", "noopener,noreferrer")
+                      }
+                    >
+                      打开投屏大屏
+                    </Button>
+                  </div>
+
+                  <Tabs
+                    selectedKey={detailTab}
+                    onSelectionChange={(key) =>
+                      setDetailTab(
+                        key === "attendance" ? "attendance" : "records",
+                      )
+                    }
+                  >
+                    <Tabs.ListContainer>
+                      <Tabs.List aria-label="场次明细视图">
+                        <Tabs.Tab id="records">
+                          成绩明细（{records.length}）
+                          <Tabs.Indicator />
+                        </Tabs.Tab>
+                        <Tabs.Tab id="attendance">
+                          考勤名单（{attendances.length}）
+                          <Tabs.Indicator />
+                        </Tabs.Tab>
+                      </Tabs.List>
+                    </Tabs.ListContainer>
+                    <Tabs.Panel id="records">
+                      {records.length === 0 ? (
+                        <p className="rope-session-detail-state">
+                          暂无成绩记录。
+                        </p>
+                      ) : (
+                        <div className="rope-session-detail-records">
+                          {[...records]
+                            .sort((a, b) => b.jumps - a.jumps)
+                            .map((r, i) => {
+                              const lv = jumpLevel(r.jumps);
+                              return (
+                                <div
+                                  key={r.id}
+                                  className="rope-session-detail-record"
+                                >
+                                  <span className="rope-record-left">
+                                    <strong>第 {i + 1} 名</strong>
+                                    <Chip
+                                      size="sm"
+                                      color={lv.color}
+                                      variant="soft"
+                                    >
+                                      {lv.label}
+                                    </Chip>
+                                  </span>
+                                  <span>
+                                    <strong>{r.jumps} 次</strong> · 绊绳{" "}
+                                    {r.trips} · {r.durationSec}s
+                                    {r.syncedScoreId ? " · 已转存" : ""}
+                                  </span>
+                                </div>
+                              );
+                            })}
+                        </div>
+                      )}
+                    </Tabs.Panel>
+                    <Tabs.Panel id="attendance">
+                      {attendances.length === 0 ? (
+                        <p className="rope-session-detail-state">
+                          暂无考勤记录（可在手机端拍照或点名考勤）。
+                        </p>
+                      ) : (
+                        <div className="rope-session-detail-records">
+                          {attendances.map((a, i) => (
+                            <div
+                              key={a.id}
+                              className="rope-session-detail-record"
+                            >
+                              <span>
+                                {i + 1}.{" "}
+                                {a.method === "photo_face"
+                                  ? "拍照点名"
+                                  : "人工点名"}
+                              </span>
+                              <Chip
+                                size="sm"
+                                color={
+                                  a.status === "present"
+                                    ? "success"
+                                    : a.status === "late"
+                                      ? "warning"
+                                      : "default"
+                                }
+                                variant="soft"
+                              >
+                                {ATTENDANCE_LABELS[a.status]}
+                              </Chip>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </Tabs.Panel>
+                  </Tabs>
                 </>
               )}
             </Modal.Body>

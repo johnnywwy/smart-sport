@@ -1,0 +1,315 @@
+.rope-overview-page {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.rope-overview-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.rope-overview-header h1 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.rope-overview-quick-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.rope-overview-state {
+  padding: 40px 20px;
+  border-radius: 16px;
+  background: #f5f5f5;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+  color: #63636b;
+}
+
+.dark .rope-overview-state {
+  background: #27272a;
+  color: #a1a1aa;
+}
+
+.rope-overview-kpis {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.rope-kpi-card {
+  padding: 16px 18px;
+  border-radius: 16px;
+  background: #f5f5f5;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.dark .rope-kpi-card {
+  background: #27272a;
+}
+
+.rope-kpi-label {
+  font-size: 13px;
+  color: #63636b;
+}
+
+.dark .rope-kpi-label {
+  color: #a1a1aa;
+}
+
+.rope-kpi-value {
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.rope-kpi-value small {
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.rope-kpi-sub {
+  font-size: 12px;
+  color: #71717a;
+}
+
+.rope-overview-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: 16px;
+}
+
+.rope-panel {
+  padding: 18px;
+  border-radius: 16px;
+  background: #f5f5f5;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.dark .rope-panel {
+  background: #27272a;
+}
+
+.rope-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.rope-panel-head h2 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.rope-panel-head > span {
+  font-size: 12px;
+  color: #71717a;
+}
+
+.rope-panel-empty {
+  margin: 0;
+  padding: 20px 0;
+  text-align: center;
+  font-size: 13px;
+  color: #71717a;
+}
+
+.rope-rank-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.rope-rank-bar-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.rope-rank-idx {
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  background: #e4e4e7;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 600;
+  flex: none;
+}
+
+.dark .rope-rank-idx {
+  background: #3f3f46;
+}
+
+.rope-rank-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.rope-rank-top {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.rope-rank-top span {
+  font-size: 12px;
+  color: #71717a;
+  font-variant-numeric: tabular-nums;
+}
+
+.rope-rank-track {
+  height: 8px;
+  border-radius: 999px;
+  background: #e4e4e7;
+  overflow: hidden;
+}
+
+.dark .rope-rank-track {
+  background: #3f3f46;
+}
+
+.rope-rank-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: #006fee;
+}
+
+.rope-leaderboard {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.rope-leaderboard-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: #fff;
+}
+
+.dark .rope-leaderboard-row {
+  background: #18181b;
+}
+
+.rope-medal {
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  background: #ebebec;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 600;
+  flex: none;
+}
+
+.rope-medal-top {
+  background: #fef2de;
+  color: #b45309;
+}
+
+.rope-leaderboard-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.rope-leaderboard-main strong {
+  font-size: 14px;
+}
+
+.rope-leaderboard-main span {
+  font-size: 12px;
+  color: #71717a;
+}
+
+.rope-leaderboard-score {
+  text-align: end;
+  display: flex;
+  flex-direction: column;
+  font-variant-numeric: tabular-nums;
+}
+
+.rope-leaderboard-score strong {
+  font-size: 14px;
+  color: #006fee;
+}
+
+.rope-leaderboard-score span {
+  font-size: 11px;
+  color: #71717a;
+}
+
+.rope-alert-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 10px;
+}
+
+.rope-alert-item {
+  padding: 12px;
+  border-radius: 12px;
+  background: #fff;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.dark .rope-alert-item {
+  background: #18181b;
+}
+
+.rope-alert-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.rope-alert-meta {
+  font-size: 12px;
+  color: #71717a;
+}
+
+@media (max-width: 1080px) {
+  .rope-overview-kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .rope-overview-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

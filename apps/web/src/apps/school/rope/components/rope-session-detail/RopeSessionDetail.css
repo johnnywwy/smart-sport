@@ -58,3 +58,15 @@
   margin: 0 0 6px;
   font-size: 14px;
 }
+
+.rope-session-detail-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.rope-record-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}

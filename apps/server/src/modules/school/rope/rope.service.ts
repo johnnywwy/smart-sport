@@ -10,6 +10,7 @@ import {
   ropeBoxSchema,
   ropeDeviceListSchema,
   ropeDeviceSchema,
+  ropeOverviewSchema,
 } from "@smart-sport/contracts";
 import { ApiException } from "../../../api-response.js";
 import { TenantService } from "../../../infra/tenant/index.js";
@@ -248,6 +249,161 @@ export class RopeService {
       }
     }
     throw new ServiceUnavailableException("跳绳访问权限正在变更，请重试");
+  }
+
+  async overview(schoolId: string, actor: IdentityContext) {
+    const perm = actor.permissions.has("rope:device:view")
+      ? "rope:device:view"
+      : actor.permissions.has("rope:session:view")
+        ? "rope:session:view"
+        : "rope:competition:view";
+    const scope = await this.scopes.resolveRope(
+      actor.identityId,
+      perm,
+      schoolId,
+      actor.client,
+    );
+    const school = await this.tenants.forSchool(scope.schoolId);
+    const raw = await this.repository.overview(school);
+    const boxMap = new Map(raw.boxes.map((b) => [b.id, b.name]));
+    const classNameOf = (c: (typeof raw.classes)[number]) =>
+      c.name?.trim() || `${c.entryYear}级(${c.classNo})班`;
+    const classMap = new Map(raw.classes.map((c) => [c.id, classNameOf(c)]));
+    const studentMap = new Map(raw.students.map((s) => [s.id, s]));
+
+    let idle = 0;
+    let inUse = 0;
+    let lowBattery = 0;
+    let maintenance = 0;
+    let personal = 0;
+    const alertDevices: {
+      id: string;
+      deviceSn: string;
+      boxName: string | null;
+      slotNo: number | null;
+      status: "idle" | "in_use" | "low_battery" | "offline" | "maintenance";
+      battery: number | null;
+    }[] = [];
+
+    for (const d of raw.devices) {
+      if (d.ownership === "personal") personal++;
+      if (d.status === "idle") idle++;
+      else if (d.status === "in_use") inUse++;
+      else if (d.status === "low_battery") lowBattery++;
+      else if (d.status === "maintenance") maintenance++;
+      if (
+        d.status === "low_battery" ||
+        d.status === "maintenance" ||
+        d.status === "offline" ||
+        (d.battery !== null && d.battery <= 20)
+      ) {
+        alertDevices.push({
+          id: d.id,
+          deviceSn: d.deviceSn,
+          boxName: d.boxId ? (boxMap.get(d.boxId) ?? null) : null,
+          slotNo: d.slotNo ?? null,
+          status: d.status,
+          battery: d.battery ?? null,
+        });
+      }
+    }
+
+    const totalRecords = raw.records.length;
+    const totalJumps = raw.records.reduce((acc, r) => acc + r.jumps, 0);
+    const passedRecords = raw.records.filter((r) => r.jumps >= 120).length;
+    const avgJumps = totalRecords ? Math.round(totalJumps / totalRecords) : 0;
+    const passRate = totalRecords
+      ? Math.round((passedRecords / totalRecords) * 100)
+      : 0;
+
+    // 按班级汇总
+    const byClass = new Map<
+      string,
+      {
+        sum: number;
+        count: number;
+        max: number;
+        pass: number;
+        students: Set<string>;
+      }
+    >();
+    // 按学生取个人最佳
+    const byStudent = new Map<string, { bestJumps: number; rpmPeak: number }>();
+
+    for (const r of raw.records) {
+      const stu = studentMap.get(r.studentId);
+      const prevStu = byStudent.get(r.studentId);
+      if (!prevStu || r.jumps > prevStu.bestJumps) {
+        byStudent.set(r.studentId, {
+          bestJumps: r.jumps,
+          rpmPeak: r.rpmPeak ?? r.jumps,
+        });
+      }
+      if (!stu?.classId) continue;
+      const stat = byClass.get(stu.classId) ?? {
+        sum: 0,
+        count: 0,
+        max: 0,
+        pass: 0,
+        students: new Set<string>(),
+      };
+      stat.sum += r.jumps;
+      stat.count++;
+      if (r.jumps > stat.max) stat.max = r.jumps;
+      if (r.jumps >= 120) stat.pass++;
+      stat.students.add(r.studentId);
+      byClass.set(stu.classId, stat);
+    }
+
+    const classRankings = [...byClass.entries()]
+      .map(([classId, stat]) => ({
+        classId,
+        className: classMap.get(classId) ?? "未知班级",
+        participantCount: stat.students.size,
+        avgJumps: Math.round(stat.sum / stat.count),
+        maxJumps: stat.max,
+        passRate: Math.round((stat.pass / stat.count) * 100),
+      }))
+      .sort((a, b) => b.avgJumps - a.avgJumps)
+      .slice(0, 10);
+
+    const studentLeaderboard = [...byStudent.entries()]
+      .map(([studentId, stat]) => {
+        const stu = studentMap.get(studentId);
+        return {
+          studentId,
+          studentName: stu?.name ?? "学生",
+          className: stu?.classId ? (classMap.get(stu.classId) ?? "—") : "—",
+          bestJumps: stat.bestJumps,
+          rpmPeak: stat.rpmPeak,
+        };
+      })
+      .sort((a, b) => b.bestJumps - a.bestJumps)
+      .slice(0, 10);
+
+    return ropeOverviewSchema.parse({
+      devices: {
+        total: raw.devices.length,
+        idle,
+        inUse,
+        lowBattery,
+        maintenance,
+        personal,
+      },
+      sessions: {
+        total: raw.sessions.length,
+        finished: raw.sessions.filter(
+          (s) => s.status === "finished" || s.status === "locked",
+        ).length,
+        running: raw.sessions.filter((s) => s.status === "running").length,
+        totalRecords,
+        avgJumps,
+        passRate,
+      },
+      classRankings,
+      studentLeaderboard,
+      alertDevices: alertDevices.slice(0, 10),
+    });
   }
 
   async deviceRead(schoolId: string, id: string, actor: IdentityContext) {

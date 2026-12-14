@@ -1,4 +1,4 @@
-import { Button, Spinner } from "@heroui/react";
+import { Button, Modal, Spinner } from "@heroui/react";
 import type { RopeBox, RopeDevice } from "@smart-sport/contracts";
 import { useQuery } from "@tanstack/react-query";
 import { type ReactNode, useState } from "react";
@@ -6,9 +6,11 @@ import { useAcademicSelection } from "../../../../shared/hooks/use-academic-sele
 import { RopeBoxForm } from "../components/rope-box-form/RopeBoxForm";
 import { RopeDeviceForm } from "../components/rope-device-form/RopeDeviceForm";
 import { RopeDeviceList } from "../components/rope-device-list/RopeDeviceList";
+import { RopeQrCode } from "../components/rope-qr-code/RopeQrCode";
 import {
   initialRopeQuery,
   type RopeScope,
+  ropeOverviewOptions,
   ropeStudentOptions,
 } from "../hooks/rope-requests";
 import { useRopeMutations } from "../hooks/use-rope-mutations";
@@ -86,6 +88,11 @@ function RopeDevicesWorkspace({ scope }: { scope: RopeScope }) {
     kind: "all",
   });
   const [target, setTarget] = useState<RopeDeviceTarget | null>(null);
+  const [printOpen, setPrintOpen] = useState(false);
+  const overviewQuery = useQuery(
+    ropeOverviewOptions(scope.identityId, scope.schoolId),
+  );
+  const stats = overviewQuery.data?.devices;
   const data = useRopeLedger(scope, boxesQuery, devicesQuery);
   const mutations = useRopeMutations(scope);
   const boxes = data.boxes.data?.items ?? [];
@@ -136,11 +143,72 @@ function RopeDevicesWorkspace({ scope }: { scope: RopeScope }) {
   const studentOptionsQuery = useQuery(ropeStudentOptions(scope));
   const studentOptions = studentOptionsQuery.data ?? [];
 
+  const setStatusFilter = (statusVal: string) => {
+    setDevicesQuery((prev) => {
+      const nextFilters = { ...prev.filters };
+      if (!statusVal) delete nextFilters.status;
+      else nextFilters.status = statusVal;
+      return { ...prev, page: 1, filters: nextFilters };
+    });
+  };
+  const currentStatus = devicesQuery.filters.status ?? "";
+
   return (
     <section className="rope-devices-page">
       <header className="rope-devices-header">
         <h1>跳绳设备台账</h1>
+        <Button
+          size="sm"
+          variant="secondary"
+          isDisabled={devices.length === 0}
+          onPress={() => setPrintOpen(true)}
+        >
+          批量打印二维码贴纸（{devices.length}）
+        </Button>
       </header>
+      {stats && (
+        <div className="rope-status-strip">
+          {[
+            { id: "", label: "全部", value: stats.total, tone: "neutral" },
+            {
+              id: "idle",
+              label: "在箱空闲",
+              value: stats.idle,
+              tone: "neutral",
+            },
+            {
+              id: "in_use",
+              label: "使用中",
+              value: stats.inUse,
+              tone: "accent",
+            },
+            {
+              id: "low_battery",
+              label: "低电预警",
+              value: stats.lowBattery,
+              tone: "warning",
+            },
+            {
+              id: "maintenance",
+              label: "故障报修",
+              value: stats.maintenance,
+              tone: "danger",
+            },
+          ].map((item) => (
+            <Button
+              key={item.id || "all"}
+              size="sm"
+              variant="ghost"
+              className={`rope-status-pill rope-status-pill-${item.tone}`}
+              data-active={currentStatus === item.id}
+              onPress={() => setStatusFilter(item.id)}
+            >
+              <span>{item.label}</span>
+              <strong>{item.value}</strong>
+            </Button>
+          ))}
+        </div>
+      )}
       <div className="rope-devices-workspace">
         <aside className="rope-box-sidebar" aria-label="充电箱与归属筛选">
           <div className="rope-box-items">
@@ -294,6 +362,46 @@ function RopeDevicesWorkspace({ scope }: { scope: RopeScope }) {
           onReload={reloadDevice}
         />
       ) : null}
+
+      <Modal isOpen={printOpen} onOpenChange={setPrintOpen}>
+        <Modal.Backdrop isDismissable>
+          <Modal.Container size="lg" placement="center" scroll="inside">
+            <Modal.Dialog className="rope-qr-print-dialog">
+              <Modal.Header>
+                <Modal.Heading>
+                  批量打印跳绳二维码贴纸（{listTitle} · {devices.length} 根）
+                </Modal.Heading>
+              </Modal.Header>
+              <Modal.Body>
+                <div className="rope-qr-print-grid">
+                  {devices.map((dev) => {
+                    const box = boxes.find((b) => b.id === dev.boxId);
+                    return (
+                      <div key={dev.id} className="rope-qr-sticker">
+                        <RopeQrCode value={dev.qrToken} size={116} />
+                        <strong>{dev.deviceSn}</strong>
+                        <span>
+                          {box
+                            ? `${box.name} · ${dev.slotNo ?? "-"}号槽`
+                            : "学生个人绳"}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </Modal.Body>
+              <Modal.Footer>
+                <Button variant="secondary" onPress={() => setPrintOpen(false)}>
+                  关闭
+                </Button>
+                <Button variant="primary" onPress={() => window.print()}>
+                  立即打印 A4 贴纸
+                </Button>
+              </Modal.Footer>
+            </Modal.Dialog>
+          </Modal.Container>
+        </Modal.Backdrop>
+      </Modal>
     </section>
   );
 }

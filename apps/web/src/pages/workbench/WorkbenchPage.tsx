@@ -23,6 +23,7 @@ import { RolloverPage } from "../../apps/school/rollover";
 import {
   RopeCompetitionsPage,
   RopeDevicesPage,
+  RopeOverviewPage,
   RopeSessionsPage,
 } from "../../apps/school/rope";
 import { ScoresPage } from "../../apps/school/scores";
@@ -159,6 +160,28 @@ export function WorkbenchPage() {
       item ? schoolMenuPermissions(item.key) : [];
     return path === `/m/${module.code}/profile` ? (
       <PersonalProfilePage key={identity.id} identityId={identity.id} />
+    ) : routeHome &&
+      module.code === "rope" &&
+      (identity.type === "school" || identity.type === "teacher") ? (
+      <RopeOverviewPage
+        key={`${identity.id}:${identity.orgId}:rope-overview`}
+        identityId={identity.id}
+        schoolId={identity.orgId}
+      />
+    ) : routeHome && module.code === "rope" ? (
+      <SchoolWorkspacePage
+        key={`${identity.id}:rope-overview`}
+        identityId={identity.id}
+        name="跳绳数据看板"
+        permissions={["rope:device:view", "rope:session:view"]}
+        renderContent={(school) => (
+          <RopeOverviewPage
+            key={`${identity.id}:${school.id}:rope-overview`}
+            identityId={identity.id}
+            schoolId={school.id}
+          />
+        )}
+      />
     ) : routeHome ? (
       <main className="workbench-page">
         <WelcomePanel identity={identity} />
