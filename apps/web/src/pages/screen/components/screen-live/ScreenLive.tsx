@@ -19,61 +19,124 @@ export function ScreenLive({
   layout: ScreenLayout;
 }) {
   const ranked = rankStudents(session.students);
-  const max = ranked[0]?.jumps ?? 1;
+  const max = Math.max(1, ranked[0]?.jumps ?? 1);
+  const total = totalJumps(ranked);
+  const activeCount = ranked.filter((s) => s.jumps > 0).length;
+
+  const summaryBar = (
+    <div className="screen-live-summary">
+      <span>
+        全班总次数 <strong>{total}</strong>
+      </span>
+      <span>
+        活跃跳绳 <strong>{activeCount}</strong> / {ranked.length} 人
+      </span>
+      <span>
+        当前最高 <strong>{ranked[0]?.jumps ?? 0}</strong> 次
+      </span>
+    </div>
+  );
+
   if (layout === "bubble") {
     return (
-      <div className="screen-live screen-live--bubble" title="气泡排版">
-        {ranked.map((s, i) => (
-          <span
-            // biome-ignore lint/suspicious/noArrayIndexKey: 静态按名次渲染，位置即身份
-            key={`bubble-${i}`}
-            className="screen-bubble"
-            style={{ height: `${Math.max(36, (s.jumps / max) * 220)}px` }}
-          >
-            {s.jumps}
-          </span>
-        ))}
+      <div className="screen-live-wrap">
+        {summaryBar}
+        <div className="screen-live screen-live--bubble" title="气泡排版">
+          {ranked.map((s, i) => {
+            const topClass =
+              i === 0
+                ? "screen-bubble screen-bubble--top1"
+                : i === 1
+                  ? "screen-bubble screen-bubble--top2"
+                  : i === 2
+                    ? "screen-bubble screen-bubble--top3"
+                    : "screen-bubble";
+            return (
+              <span
+                key={s.studentId}
+                className={topClass}
+                style={{
+                  height: `${Math.max(48, (s.jumps / max) * 240)}px`,
+                }}
+              >
+                <span className="screen-bubble-rank">#{i + 1}</span>
+                <span>{s.jumps}</span>
+              </span>
+            );
+          })}
+        </div>
       </div>
     );
   }
+
   if (layout === "spectrum") {
     return (
-      <div className="screen-live screen-live--spectrum" title="频谱排版">
-        {ranked.slice(0, 50).map((s, i) => (
-          <span
-            // biome-ignore lint/suspicious/noArrayIndexKey: 静态按名次渲染，位置即身份
-            key={`bar-${i}`}
-            className="screen-bar"
-            style={{ height: `${Math.max(6, (s.jumps / max) * 240)}px` }}
-          />
-        ))}
+      <div className="screen-live-wrap">
+        {summaryBar}
+        <div className="screen-live screen-live--spectrum" title="频谱排版">
+          {ranked.slice(0, 50).map((s, i) => (
+            <span
+              key={s.studentId}
+              className={i < 5 ? "screen-bar screen-bar--hot" : "screen-bar"}
+              style={{ height: `${Math.max(10, (s.jumps / max) * 250)}px` }}
+            />
+          ))}
+        </div>
       </div>
     );
   }
+
   if (layout === "ranking") {
     return (
-      <ol className="screen-ranking" title="排行列表">
-        {ranked.map((s, i) => (
-          <li key={s.studentId}>
-            <span>第 {i + 1} 名</span>
-            <span>{s.jumps} 次</span>
-            <span>断绳 {s.trips}</span>
-          </li>
-        ))}
-      </ol>
+      <div className="screen-live-wrap">
+        {summaryBar}
+        <ol className="screen-ranking" title="排行列表">
+          {ranked.map((s, i) => (
+            <li key={s.studentId}>
+              <span>第 {i + 1} 名</span>
+              <span className="screen-ranking-bar-track">
+                <span
+                  className="screen-ranking-bar-fill"
+                  style={{
+                    display: "block",
+                    width: `${Math.max(4, (s.jumps / max) * 100)}%`,
+                  }}
+                />
+              </span>
+              <span className="screen-ranking-jumps">{s.jumps} 次</span>
+              <span className="screen-ranking-trips">断绳 {s.trips}</span>
+            </li>
+          ))}
+        </ol>
+      </div>
     );
   }
+
   const gridClass =
     layout === "honeycomb" ? "screen-live--honeycomb" : "screen-live--cards";
   return (
-    <div className={`screen-live ${gridClass}`} title={layout}>
-      {ranked.map((s) => (
-        <div key={s.studentId} className="screen-tile">
-          <strong>{s.jumps}</strong>
-          <span>断绳 {s.trips}</span>
-        </div>
-      ))}
-      <p className="screen-total">全班总次数 {totalJumps(ranked)}</p>
+    <div className="screen-live-wrap">
+      {summaryBar}
+      <div className={`screen-live ${gridClass}`} title={layout}>
+        {ranked.map((s, i) => (
+          <div
+            key={s.studentId}
+            className={i < 3 ? "screen-tile screen-tile--top" : "screen-tile"}
+          >
+            <span
+              className={
+                s.jumps > 0
+                  ? "screen-tile-dot screen-tile-dot--active"
+                  : "screen-tile-dot"
+              }
+              aria-hidden="true"
+            />
+            <span className="screen-tile-rank">#{i + 1}</span>
+            <strong>{s.jumps}</strong>
+            <span className="screen-tile-sub">断绳 {s.trips}</span>
+          </div>
+        ))}
+      </div>
     </div>
   );
 }

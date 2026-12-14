@@ -82,64 +82,95 @@ export function ScreenPage() {
     const pairCode = waiting?.pairCode;
     return (
       <main className="screen-page screen-page--waiting">
-        <h1>智能跳绳投屏</h1>
-        <p className="screen-waiting-tip">
-          请老师用手机 H5 扫码或输入下方 6 位投屏码配对大屏
-        </p>
-        {pairCode ? (
-          <p className="screen-pair-code" title="投屏码">
-            {pairCode}
-          </p>
-        ) : (
-          <p className="screen-waiting-tip" role="status">
-            正在申请投屏码…
-          </p>
-        )}
-        {waiting?.expiresAt ? (
+        <div className="screen-waiting-card">
+          <span className="screen-waiting-badge">
+            <span className="screen-waiting-dot" aria-hidden="true" />
+            WAITING FOR PAIRING
+          </span>
+          <h1>智能跳绳竞技投屏</h1>
           <p className="screen-waiting-tip">
-            投屏码有效期内可重复使用，配对成功后自动进入课堂画面
+            请老师用手机 H5 扫码或输入下方 6 位投屏码配对大屏
           </p>
-        ) : null}
-        <p className="screen-waiting-tip">下课后大屏自动退回此待机页。</p>
+          {pairCode ? (
+            <p className="screen-pair-code" title="投屏码">
+              {pairCode}
+            </p>
+          ) : (
+            <p className="screen-waiting-tip" role="status">
+              正在申请投屏码…
+            </p>
+          )}
+          {waiting?.expiresAt ? (
+            <p className="screen-waiting-tip">
+              投屏码有效期内可重复使用，配对成功后自动进入赛场画面
+            </p>
+          ) : null}
+          <p className="screen-waiting-sub">
+            下课或锁定成绩后大屏自动退回此待机页 · 全程脱敏不展示姓名与学号
+          </p>
+        </div>
       </main>
     );
   }
 
   const session = snapshot.session;
+  const statusClass =
+    session.status === "running"
+      ? "screen-status screen-status--running"
+      : session.status === "finished" || session.status === "locked"
+        ? "screen-status screen-status--finished"
+        : "screen-status";
+
   return (
     <main className="screen-page">
       <header className="screen-header">
-        <h1>{session.title}</h1>
-        <span>{session.classNames.join("、") || "课堂"}</span>
-        <span className="screen-status">
+        <div className="screen-header-left">
+          <span className="screen-live-pill">LIVE</span>
+          <h1>{session.title}</h1>
+          <span className="screen-class-badge">
+            {session.classNames.join("、") || "课堂"}
+          </span>
+        </div>
+        <span className={statusClass}>
           {sessionStatusLabel(session.status)}
         </span>
       </header>
-      {view === "pk" || view === "podium" ? (
-        pkRoom ? (
-          <ScreenPk room={pkRoom} />
-        ) : (
-          <section aria-label="PK 对决" className="screen-podium">
-            <p>正在连接 PK 房间聚合流…</p>
+      <div className="screen-main">
+        {view === "pk" || view === "podium" ? (
+          pkRoom ? (
+            <ScreenPk room={pkRoom} forcePodium={view === "podium"} />
+          ) : (
+            <section aria-label="PK 对决" className="screen-podium">
+              <div className="screen-attendance-banner">
+                <p>正在连接 PK 房间聚合流…</p>
+              </div>
+              <ScreenLive session={session} layout={layout} />
+            </section>
+          )
+        ) : view === "attendance" ? (
+          <section aria-label="考勤领绳" className="screen-attendance">
+            <div className="screen-attendance-banner">
+              <p>已考勤进度与领绳状态由老师手机端同步，本屏只展示计数进度。</p>
+              <p>
+                到课 <strong>{session.students.length}</strong> 人 · 已上报{" "}
+                <strong>
+                  {session.students.filter((s) => s.durationSec > 0).length}
+                </strong>{" "}
+                人
+              </p>
+            </div>
             <ScreenLive session={session} layout={layout} />
           </section>
-        )
-      ) : view === "attendance" ? (
-        <section aria-label="考勤领绳" className="screen-attendance">
-          <p>已考勤进度与领绳状态由老师手机端同步，本屏只展示计数进度。</p>
-          <p>
-            到课 {session.students.length} 人 · 已上报{" "}
-            {session.students.filter((s) => s.durationSec > 0).length} 人
-          </p>
+        ) : (
           <ScreenLive session={session} layout={layout} />
-        </section>
-      ) : (
-        <ScreenLive session={session} layout={layout} />
-      )}
+        )}
+      </div>
       <footer className="screen-footer">
-        <span>视图：{viewLabel(view)}</span>
-        <span>排版：{layoutLabel(layout)}</span>
-        <span>{soundOn ? "音效开" : "音效关"}</span>
+        <div className="screen-footer-meta">
+          <span>视图：{viewLabel(view)}</span>
+          <span>排版：{layoutLabel(layout)}</span>
+          <span>{soundOn ? "音效开" : "音效关"}</span>
+        </div>
         <span>大屏只读 · 不显示姓名与学号</span>
       </footer>
     </main>
