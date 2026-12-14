@@ -39,13 +39,15 @@ export function TeacherHome({ identity }: { identity: IdentitySummary }) {
   const sessionCount = ropeSessions.data?.items.length ?? 0;
 
   const goClasses = () => void navigate("/classes");
+  const goRope = () => void navigate("/classes?tab=rope");
+  const goPk = () => void navigate("/classes?tab=pk");
 
   const shortcuts: Shortcut[] = [
     {
       id: "control",
       label: "课堂群控",
       colorClass: "teacher-home-icon--emerald",
-      action: goClasses,
+      action: goRope,
       icon: (
         <svg
           aria-hidden="true"
@@ -66,7 +68,7 @@ export function TeacherHome({ identity }: { identity: IdentitySummary }) {
       id: "attendance",
       label: "拍照考勤",
       colorClass: "teacher-home-icon--cyan",
-      action: goClasses,
+      action: goRope,
       icon: (
         <svg
           aria-hidden="true"
@@ -92,7 +94,7 @@ export function TeacherHome({ identity }: { identity: IdentitySummary }) {
       id: "screen",
       label: "大屏遥控",
       colorClass: "teacher-home-icon--violet",
-      action: goClasses,
+      action: goRope,
       icon: (
         <svg
           aria-hidden="true"
@@ -113,7 +115,7 @@ export function TeacherHome({ identity }: { identity: IdentitySummary }) {
       id: "pk",
       label: "跳绳 PK",
       colorClass: "teacher-home-icon--rose",
-      action: goClasses,
+      action: goPk,
       icon: (
         <svg
           aria-hidden="true"

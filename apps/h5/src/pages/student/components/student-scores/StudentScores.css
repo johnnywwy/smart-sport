@@ -1,55 +1,62 @@
 .student-scores-state {
   display: flex;
-  align-items: center;
+  flex-direction: column;
+  align-items: flex-start;
   gap: 8px;
   margin: 0;
-  padding-top: 8px;
-  color: var(--muted, #667085);
-  font-size: 14px;
-  line-height: 1.7;
-}
-
-.student-scores-state p {
-  margin: 0;
+  color: var(--muted, #64748b);
+  font-size: 13px;
 }
 
 .student-scores-empty {
   margin: 0;
-  padding-top: 8px;
-  color: var(--muted, #667085);
-  font-size: 14px;
-  line-height: 1.7;
+  color: var(--muted, #64748b);
+  font-size: 13px;
+  line-height: 1.6;
 }
 
 .student-scores-body {
-  display: grid;
-  gap: 12px;
-  padding-top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
 }
 
 .student-scores-total {
+  padding: 18px;
+  border-radius: 20px;
+  background: linear-gradient(135deg, #2563eb, #0ea5e9 60%, #14b8a6);
+  color: #fff;
   display: flex;
   align-items: baseline;
-  gap: 10px;
+  justify-content: space-between;
+  gap: 12px;
+  box-shadow: 0 8px 20px rgba(37, 99, 235, 0.2);
 }
 
 .student-scores-total-value {
-  font-size: 28px;
-  font-weight: 700;
-  line-height: 1.2;
+  font-size: 38px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
 }
 
 .student-scores-total-meta {
-  color: var(--muted, #667085);
-  font-size: 13px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.2);
+  font-size: 12px;
+  font-weight: 700;
 }
 
 .student-scores-list {
-  display: grid;
-  gap: 0;
+  display: flex;
+  flex-direction: column;
   margin: 0;
   padding: 0;
   list-style: none;
+  border-radius: 16px;
+  border: 1px solid #f1f5f9;
+  overflow: hidden;
 }
 
 .student-scores-row {
@@ -57,21 +64,32 @@
   grid-template-columns: 1fr auto auto;
   align-items: center;
   gap: 12px;
-  padding: 10px 0;
-  border-top: 1px solid var(--border, #eaecf0);
+  padding: 12px 14px;
+  background: #fff;
   font-size: 14px;
+}
+
+.student-scores-row + .student-scores-row {
+  border-top: 1px solid #f1f5f9;
 }
 
 .student-scores-name {
   font-weight: 600;
+  color: #0f172a;
 }
 
 .student-scores-raw {
-  color: var(--muted, #667085);
+  color: #64748b;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
 }
 
 .student-scores-score {
-  min-width: 76px;
-  text-align: right;
-  font-weight: 600;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(16, 185, 129, 0.12);
+  color: #059669;
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }

@@ -1,27 +1,49 @@
 .student-sports {
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 14px;
+}
+
+.student-sports-seg {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  padding: 5px;
+  border-radius: 18px;
+  background: #fff;
+  border: 1px solid rgba(228, 231, 236, 0.85);
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+}
+
+.student-sports-seg-btn {
+  height: 36px;
+  min-width: 0;
+  border-radius: 13px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #64748b;
+}
+
+.student-sports-seg-btn--active {
+  background: linear-gradient(135deg, #2563eb, #0ea5e9);
+  color: #fff;
+  font-weight: 700;
+  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.24);
 }
 
 .student-sports-title {
-  margin: 0 0 10px;
-  font-size: 16px;
-  font-weight: 600;
+  margin: 0 0 8px;
+  font-size: 15px;
+  font-weight: 700;
+  color: #0f172a;
 }
 
-.student-sports-state {
+.student-sports-state,
+.student-sports-empty {
   display: flex;
   align-items: center;
   gap: 8px;
   margin: 0;
-  color: var(--muted, #667085);
-  font-size: 14px;
-}
-
-.student-sports-empty {
-  margin: 0;
-  color: var(--muted, #667085);
-  font-size: 14px;
-  line-height: 1.7;
+  color: var(--muted, #64748b);
+  font-size: 13px;
 }
