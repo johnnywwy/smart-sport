@@ -910,7 +910,7 @@ export class RopeMutationsService {
         id.toLowerCase(),
       );
       if (!before) throw new ApiException(90004);
-      if (actor.identityType === "student") {
+      if (actor.identityType === "student" || actor.identityType === "parent") {
         const mine = await this.repository.studentRowsForUser(
           school as never,
           actor.userId,
@@ -918,8 +918,20 @@ export class RopeMutationsService {
         if (!before.ownerStudentId || !mine.includes(before.ownerStudentId))
           throw new ApiException(90004);
       }
-      if (actor.identityType === "teacher" && !this.isWhole(scope))
-        throw new ApiException(90004);
+      if (actor.identityType === "teacher" && !this.isWhole(scope)) {
+        if (!before.ownerStudentId) throw new ApiException(90004);
+        const owner = await this.repository.studentById(
+          tx,
+          school,
+          before.ownerStudentId,
+        );
+        if (
+          !owner?.classId ||
+          !scope.selection.classIds?.includes(owner.classId)
+        ) {
+          throw new ApiException(90004);
+        }
+      }
       if (before.version !== input.version) throw new ApiException(90002);
       await this.lazyExpire(tx, school, before.id, actor.userId);
       const active = await this.repository.activeLeaseForDevice(

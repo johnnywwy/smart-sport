@@ -148,7 +148,10 @@ function RopeDevicesWorkspace({ scope }: { scope: RopeScope }) {
         : "全部跳绳设备";
 
   const studentOptionsQuery = useQuery(
-    ropeStudentOptions(scope, claimOpen ? claimStuKeyword : ""),
+    ropeStudentOptions(
+      scope,
+      claimOpen || target?.mode === "bind-device" ? claimStuKeyword : "",
+    ),
   );
   const studentOptions = studentOptionsQuery.data ?? [];
 
@@ -209,7 +212,7 @@ function RopeDevicesWorkspace({ scope }: { scope: RopeScope }) {
             isDisabled={devices.length === 0}
             onPress={() => setPrintOpen(true)}
           >
-            批量打印二维码贴纸（{devices.length}）
+            打印当前页贴纸（{devices.length} 根）
           </Button>
         </div>
       </header>
@@ -404,6 +407,8 @@ function RopeDevicesWorkspace({ scope }: { scope: RopeScope }) {
             : {})}
           boxes={boxes}
           studentOptions={studentOptions}
+          studentKeyword={claimStuKeyword}
+          onStudentKeywordChange={setClaimStuKeyword}
           onClose={() => setTarget(null)}
           mutations={mutations}
           onReload={reloadDevice}
@@ -492,7 +497,8 @@ function RopeDevicesWorkspace({ scope }: { scope: RopeScope }) {
             <Modal.Dialog className="rope-qr-print-dialog">
               <Modal.Header>
                 <Modal.Heading>
-                  批量打印跳绳二维码贴纸（{listTitle} · {devices.length} 根）
+                  打印当前页二维码贴纸（{listTitle} · {devices.length}{" "}
+                  根，左侧选箱可整箱打印）
                 </Modal.Heading>
               </Modal.Header>
               <Modal.Body>

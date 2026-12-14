@@ -324,9 +324,19 @@ export class RopeService {
       }
     }
 
-    const totalRecords = raw.records.length;
-    const totalJumps = raw.records.reduce((acc, r) => acc + r.jumps, 0);
-    const passedRecords = raw.records.filter((r) => r.jumps >= 120).length;
+    const allowedClassIds = this.wholeSelection(scope)
+      ? null
+      : new Set(scope.selection.classIds ?? []);
+    const scopedRecords = allowedClassIds
+      ? raw.records.filter((r) => {
+          const stu = studentMap.get(r.studentId);
+          return Boolean(stu?.classId && allowedClassIds.has(stu.classId));
+        })
+      : raw.records;
+
+    const totalRecords = scopedRecords.length;
+    const totalJumps = scopedRecords.reduce((acc, r) => acc + r.jumps, 0);
+    const passedRecords = scopedRecords.filter((r) => r.jumps >= 120).length;
     const avgJumps = totalRecords ? Math.round(totalJumps / totalRecords) : 0;
     const passRate = totalRecords
       ? Math.round((passedRecords / totalRecords) * 100)
@@ -346,7 +356,7 @@ export class RopeService {
     // 按学生取个人最佳
     const byStudent = new Map<string, { bestJumps: number; rpmPeak: number }>();
 
-    for (const r of raw.records) {
+    for (const r of scopedRecords) {
       const stu = studentMap.get(r.studentId);
       const prevStu = byStudent.get(r.studentId);
       if (!prevStu || r.jumps > prevStu.bestJumps) {

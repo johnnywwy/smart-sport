@@ -1,7 +1,11 @@
 import { Button, Input, Spinner } from "@heroui/react";
 import { useState } from "react";
 import { Cell, CellGroup } from "../../../../shared/components/cell/Cell";
-import { useClaimPersonalRope } from "../../../../shared/hooks/mobile/use-personal-rope";
+import {
+  useClaimPersonalRope,
+  usePersonalRopes,
+  useUnbindPersonalRope,
+} from "../../../../shared/hooks/mobile/use-personal-rope";
 import {
   useClassStudents,
   useTeacherClasses,
@@ -31,8 +35,30 @@ export function ClassStudents({
   const [bindMsg, setBindMsg] = useState<string | null>(null);
   const { calendar } = useTeacherClasses();
   const query = useClassStudents(kind, classId, calendar, keyword);
+  const personalRopes = usePersonalRopes();
   const claimMutation = useClaimPersonalRope();
+  const unbindMutation = useUnbindPersonalRope();
   const items = query.data?.items ?? [];
+  const ropeByStudent = new Map(
+    (personalRopes.data?.items ?? [])
+      .filter((r) => r.ownerStudentId)
+      .map((r) => [r.ownerStudentId as string, r] as const),
+  );
+
+  const handleUnbind = async (
+    studentName: string,
+    deviceId: string,
+    deviceSn: string,
+    version: number,
+  ) => {
+    setBindMsg(null);
+    try {
+      await unbindMutation.mutateAsync({ deviceId, version });
+      setBindMsg(`已解绑 ${studentName} 的自购跳绳 ${deviceSn}`);
+    } catch (e) {
+      setBindMsg(e instanceof Error ? e.message : "解绑失败，请重试");
+    }
+  };
 
   const submitAssistBind = async () => {
     if (!bindTarget) return;
@@ -122,30 +148,54 @@ export function ClassStudents({
         <>
           <p className="class-students-count">共 {items.length} 人</p>
           <CellGroup>
-            {items.map((item) => (
-              <div key={item.id} className="class-students-item">
-                <Cell
-                  title={item.name}
-                  value={item.studentNo}
-                  description={
-                    item.className === className ? undefined : item.className
-                  }
-                />
-                <div className="class-students-item-actions">
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    onPress={() => {
-                      setBindTarget({ id: item.id, name: item.name });
-                      setRopeCode("");
-                      setBindMsg(null);
-                    }}
-                  >
-                    协助绑绳
-                  </Button>
+            {items.map((item) => {
+              const boundRope = ropeByStudent.get(item.id);
+              const descParts = [
+                item.className === className ? null : item.className,
+                boundRope ? `自购绳：${boundRope.deviceSn}` : null,
+              ].filter(Boolean);
+              return (
+                <div key={item.id} className="class-students-item">
+                  <Cell
+                    title={item.name}
+                    value={item.studentNo}
+                    description={
+                      descParts.length > 0 ? descParts.join(" · ") : undefined
+                    }
+                  />
+                  <div className="class-students-item-actions">
+                    {boundRope && (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        isDisabled={unbindMutation.isPending}
+                        onPress={() =>
+                          void handleUnbind(
+                            item.name,
+                            boundRope.id,
+                            boundRope.deviceSn,
+                            boundRope.version,
+                          )
+                        }
+                      >
+                        解绑
+                      </Button>
+                    )}
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onPress={() => {
+                        setBindTarget({ id: item.id, name: item.name });
+                        setRopeCode("");
+                        setBindMsg(null);
+                      }}
+                    >
+                      {boundRope ? "换绑" : "协助绑绳"}
+                    </Button>
+                  </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </CellGroup>
         </>
       )}

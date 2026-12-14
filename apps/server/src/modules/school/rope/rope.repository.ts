@@ -71,9 +71,26 @@ export class RopeRepository extends SchoolWriteRepository {
     }
     if (whole) return deletedState as SQL;
     // 有管理范围：命中范围本身就够（公共池与个人绳都按范围行动作判断，列表先放全部未删，行动作再收窄）。
-    // 这里的 scope 主要用于公司/学校管理员等宽范围；教师 personal 需进一步按场次班级校验在 lease 路径完成，
-    // 台账列表对教师只放公共池，避免把他人个人绳暴露给教师。
+    // 教师可以看到本校公共池跳绳，以及自己任教班级学生的个人自购绳（用于 H5 班级名单回显与解绑）。
     if (actor.identityType === "teacher") {
+      if (scope.selection.classIds?.length) {
+        const stuIdsInClass = school.db
+          .select({ id: school.t.students.id })
+          .from(school.t.students)
+          .where(
+            and(
+              inArray(school.t.students.classId, scope.selection.classIds),
+              isNull(school.t.students.deletedAt),
+            ),
+          );
+        return and(
+          deletedState,
+          or(
+            eq(d.ownership, "school_pool"),
+            inArray(d.ownerStudentId, stuIdsInClass),
+          ),
+        ) as SQL;
+      }
       return and(deletedState, eq(d.ownership, "school_pool")) as SQL;
     }
     return and(
@@ -478,6 +495,29 @@ export class RopeRepository extends SchoolWriteRepository {
         .returning()
     )[0];
   }
+  async studentById(
+    tx: SchoolTransaction | SchoolDatabase["db"],
+    school: SchoolDatabase,
+    studentId: string,
+  ) {
+    return (
+      await tx
+        .select({
+          id: school.t.students.id,
+          name: school.t.students.name,
+          classId: school.t.students.classId,
+        })
+        .from(school.t.students)
+        .where(
+          and(
+            eq(school.t.students.id, studentId),
+            isNull(school.t.students.deletedAt),
+          ),
+        )
+        .limit(1)
+    )[0];
+  }
+
   async studentNamesByIds(school: SchoolDatabase, ids: string[]) {
     if (!ids.length) return new Map<string, string>();
     const rows = await school.db

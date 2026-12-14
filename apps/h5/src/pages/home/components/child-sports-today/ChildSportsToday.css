@@ -38,3 +38,42 @@
   color: var(--muted, #667085);
   font-size: 13px;
 }
+
+.child-sports-rope-card {
+  margin-top: 16px;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--surface, #f8fafc);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.child-sports-rope-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.child-sports-rope-row {
+  display: flex;
+  flex-direction: column;
+}
+
+.child-sports-rope-actions {
+  display: flex;
+  justify-content: flex-end;
+  padding: 0 12px 8px;
+}
+
+.child-sports-rope-bind-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.child-sports-rope-feedback {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted, #667085);
+}

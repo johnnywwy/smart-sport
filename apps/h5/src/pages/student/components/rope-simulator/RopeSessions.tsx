@@ -13,6 +13,15 @@ import {
 import { RopeSimulator } from "./RopeSimulator";
 import "./RopeSessions.css";
 
+const SESSION_STATUS_LABELS: Record<string, string> = {
+  draft: "待开赛",
+  ready: "准备就绪",
+  running: "进行中",
+  paused: "已暂停",
+  finished: "已结束",
+  locked: "已锁定",
+};
+
 /**
  * 学生跳绳场次与历史（T-234）：列表只含本人班级场次；
  * 顶部支持学生/家长自绑个人自购跳绳；下方历史只看本人记录。
@@ -135,7 +144,7 @@ export function RopeSessions() {
             <div key={item.id}>
               <Cell
                 title={item.title}
-                value={item.status}
+                value={SESSION_STATUS_LABELS[item.status] ?? item.status}
                 description={
                   item.myRecord
                     ? `已跳 ${item.myRecord.jumps} 次`

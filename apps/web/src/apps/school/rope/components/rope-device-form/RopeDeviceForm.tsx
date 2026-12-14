@@ -1,3 +1,4 @@
+import { Input } from "@heroui/react";
 import type { RopeBox, RopeDevice } from "@smart-sport/contracts";
 import { FormDialog } from "../../../../../shared/components/form-dialog/FormDialog";
 import type { useRopeMutations } from "../../hooks/use-rope-mutations";
@@ -23,6 +24,8 @@ export function RopeDeviceForm({
   row,
   boxes,
   studentOptions,
+  studentKeyword,
+  onStudentKeywordChange,
   onClose,
   mutations,
   onReload,
@@ -32,6 +35,8 @@ export function RopeDeviceForm({
   row?: RopeDevice | undefined;
   boxes: readonly RopeBox[];
   studentOptions: readonly { id: string; label: string }[];
+  studentKeyword?: string;
+  onStudentKeywordChange?: (keyword: string) => void;
   onClose: () => void;
   mutations: ReturnType<typeof useRopeMutations>;
   onReload: () => Promise<RopeDevice>;
@@ -131,6 +136,16 @@ export function RopeDeviceForm({
       <FormDialog
         {...common}
         title={`个人绑定 · ${row.deviceSn}`}
+        beforeForm={
+          onStudentKeywordChange ? (
+            <Input
+              aria-label="按姓名搜索学生"
+              placeholder="输入学生姓名快速筛选全校学生"
+              value={studentKeyword ?? ""}
+              onChange={(e) => onStudentKeywordChange(e.target.value)}
+            />
+          ) : undefined
+        }
         schema={ropePersonalBindSchema()}
         version={row.version}
         fields={[

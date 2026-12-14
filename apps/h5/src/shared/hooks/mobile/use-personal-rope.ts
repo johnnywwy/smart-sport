@@ -18,27 +18,29 @@ function keys() {
   ] as const;
 }
 
-export function usePersonalRopes(enabled = true) {
+export function usePersonalRopes(enabled = true, schoolIdOverride?: string) {
   const [generation, identityId, orgId] = keys();
+  const schoolId = schoolIdOverride ?? orgId;
   return useQuery({
-    queryKey: ["mobile", generation, identityId, "personal-ropes", orgId],
-    enabled: enabled && Boolean(identityId && orgId),
+    queryKey: ["mobile", generation, identityId, "personal-ropes", schoolId],
+    enabled: enabled && Boolean(identityId && schoolId),
     queryFn: ({ signal }) =>
       apiClient.request(
-        `/api/v1/schools/${orgId}/rope/devices?ownership=personal&page=1&pageSize=20`,
+        `/api/v1/schools/${schoolId}/rope/devices?ownership=personal&page=1&pageSize=100`,
         ropeDeviceListSchema,
         { signal },
       ),
   });
 }
 
-export function useClaimPersonalRope() {
+export function useClaimPersonalRope(schoolIdOverride?: string) {
   const client = useQueryClient();
   const [generation, identityId, orgId] = keys();
+  const schoolId = schoolIdOverride ?? orgId;
   return useMutation({
     mutationFn: (input: ClaimPersonalRope) =>
       apiClient.request(
-        `/api/v1/schools/${orgId}/rope/devices/claim-personal`,
+        `/api/v1/schools/${schoolId}/rope/devices/claim-personal`,
         ropeDeviceMutationResultSchema,
         {
           method: "POST",
@@ -48,18 +50,25 @@ export function useClaimPersonalRope() {
       ),
     onSuccess: () =>
       client.invalidateQueries({
-        queryKey: ["mobile", generation, identityId, "personal-ropes", orgId],
+        queryKey: [
+          "mobile",
+          generation,
+          identityId,
+          "personal-ropes",
+          schoolId,
+        ],
       }),
   });
 }
 
-export function useUnbindPersonalRope() {
+export function useUnbindPersonalRope(schoolIdOverride?: string) {
   const client = useQueryClient();
   const [generation, identityId, orgId] = keys();
+  const schoolId = schoolIdOverride ?? orgId;
   return useMutation({
     mutationFn: (input: { deviceId: string; version: number }) =>
       apiClient.request(
-        `/api/v1/schools/${orgId}/rope/devices/${input.deviceId}/personal-bind`,
+        `/api/v1/schools/${schoolId}/rope/devices/${input.deviceId}/personal-bind`,
         ropeDeviceMutationResultSchema,
         {
           method: "DELETE",
@@ -68,7 +77,13 @@ export function useUnbindPersonalRope() {
       ),
     onSuccess: () =>
       client.invalidateQueries({
-        queryKey: ["mobile", generation, identityId, "personal-ropes", orgId],
+        queryKey: [
+          "mobile",
+          generation,
+          identityId,
+          "personal-ropes",
+          schoolId,
+        ],
       }),
   });
 }
