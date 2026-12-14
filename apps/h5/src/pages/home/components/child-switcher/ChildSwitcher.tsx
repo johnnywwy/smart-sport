@@ -8,7 +8,7 @@ const RELATION_NAMES: Record<GuardianChild["relation"], string> = {
   other: "其他",
 };
 
-/** 首页顶部切换孩子（T-213）：横向卡片，点选切换，选中态加深。 */
+/** 首页顶部切换孩子（1:1 还原设计稿方案 B）：白卡左粉圆头像 + 右琥珀色状态胶囊。 */
 export function ChildSwitcher({
   items,
   selectedId,
@@ -26,7 +26,7 @@ export function ChildSwitcher({
         return (
           <Button
             key={child.studentIndexId}
-            variant="outline"
+            variant="ghost"
             aria-pressed={active}
             className={
               active
@@ -35,10 +35,22 @@ export function ChildSwitcher({
             }
             onPress={() => onSelect(child.studentIndexId)}
           >
-            <span className="child-switcher-name">{child.studentName}</span>
-            <span className="child-switcher-meta">
-              {child.schoolName} · {RELATION_NAMES[child.relation]}
-              {child.status !== "studying" ? " · 只读" : ""}
+            <div className="child-switcher-left">
+              <span className="child-switcher-avatar" aria-hidden="true">
+                {child.studentName.slice(-1)}
+              </span>
+              <div className="child-switcher-info">
+                <span className="child-switcher-name">
+                  {child.studentName} · {RELATION_NAMES[child.relation]}
+                </span>
+                <span className="child-switcher-meta">
+                  {child.schoolName}
+                  {child.status !== "studying" ? " · 只读" : ""}
+                </span>
+              </div>
+            </div>
+            <span className="child-switcher-chip">
+              {active ? "当前" : "切换"}
             </span>
           </Button>
         );

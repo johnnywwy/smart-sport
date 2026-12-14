@@ -23,14 +23,20 @@
 
 .student-scores-total {
   padding: 18px;
-  border-radius: 20px;
-  background: linear-gradient(135deg, #2563eb, #0ea5e9 60%, #14b8a6);
+  border-radius: 22px;
+  background: linear-gradient(135deg, #10b981, #0d9488 60%, #0284c7);
   color: #fff;
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   gap: 12px;
-  box-shadow: 0 8px 20px rgba(37, 99, 235, 0.2);
+  box-shadow: 0 8px 20px rgba(16, 185, 129, 0.2);
+}
+
+.student-scores-hero-sub {
+  margin: 0 0 4px;
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.88);
 }
 
 .student-scores-total-value {

@@ -1,55 +1,72 @@
-.child-scores-state {
+.child-scores-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.child-scores-hero {
+  padding: 18px;
+  border-radius: 22px;
+  background: linear-gradient(135deg, #10b981, #0d9488 60%, #0284c7);
+  color: #fff;
+  box-shadow: 0 8px 20px rgba(16, 185, 129, 0.2);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.child-scores-hero-sub {
+  margin: 0;
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.88);
+}
+
+.child-scores-hero-score {
+  margin: 2px 0 0;
+  font-size: 34px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+}
+
+.child-scores-hero-level {
+  font-size: 14px;
+  font-weight: 700;
+  margin-left: 8px;
+}
+
+.child-scores-hero-note {
+  margin: 4px 0 0;
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.85);
+}
+
+.child-scores-state,
+.child-scores-empty {
   display: flex;
   align-items: center;
   gap: 8px;
   margin: 0;
-  padding: 12px 0 4px;
-  color: var(--muted, #667085);
-  font-size: 14px;
-  line-height: 1.7;
-}
-
-.child-scores-state p {
-  margin: 0;
-}
-
-.child-scores-empty {
-  margin: 0;
-  padding: 12px 0 4px;
-  color: var(--muted, #667085);
-  font-size: 14px;
-  line-height: 1.7;
-}
-
-.child-scores-body {
-  display: grid;
-  gap: 12px;
-  padding-top: 8px;
-}
-
-.child-scores-total {
-  display: flex;
-  align-items: baseline;
-  gap: 10px;
-}
-
-.child-scores-total-value {
-  font-size: 28px;
-  font-weight: 700;
-  line-height: 1.2;
-}
-
-.child-scores-total-meta {
-  color: var(--muted, #667085);
+  padding: 18px 16px;
+  border-radius: 18px;
+  background: #fff;
+  border: 1px solid rgba(228, 228, 231, 0.85);
+  color: #71717a;
   font-size: 13px;
+  line-height: 1.6;
 }
 
 .child-scores-list {
-  display: grid;
-  gap: 0;
+  display: flex;
+  flex-direction: column;
   margin: 0;
   padding: 0;
   list-style: none;
+  border-radius: 18px;
+  background: #fff;
+  border: 1px solid rgba(228, 228, 231, 0.85);
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+  overflow: hidden;
 }
 
 .child-scores-row {
@@ -57,21 +74,26 @@
   grid-template-columns: 1fr auto auto;
   align-items: center;
   gap: 12px;
-  padding: 10px 0;
-  border-top: 1px solid var(--border, #eaecf0);
-  font-size: 14px;
+  padding: 13px 16px;
+  font-size: 13px;
+}
+
+.child-scores-row + .child-scores-row {
+  border-top: 1px solid #f4f4f5;
 }
 
 .child-scores-name {
   font-weight: 600;
+  color: #18181b;
 }
 
 .child-scores-raw {
-  color: var(--muted, #667085);
+  color: #71717a;
+  font-variant-numeric: tabular-nums;
 }
 
 .child-scores-score {
-  min-width: 76px;
-  text-align: right;
-  font-weight: 600;
+  font-weight: 700;
+  color: #059669;
+  font-variant-numeric: tabular-nums;
 }
