@@ -92,6 +92,7 @@
 }
 
 .teacher-home-shortcut {
+  width: 100%;
   height: auto;
   min-width: 0;
   padding: 6px 2px;
