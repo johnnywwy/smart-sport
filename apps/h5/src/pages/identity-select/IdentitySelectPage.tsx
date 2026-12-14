@@ -6,7 +6,6 @@ import {
   loadMobileIdentities,
   selectMobileIdentity,
 } from "../../shared/auth/mobile-auth-requests";
-import { NavBar } from "../../shared/components/nav-bar/NavBar";
 import { useSession } from "../../shared/stores/session";
 import { IdentityCard } from "./components/identity-card/IdentityCard";
 import "./IdentitySelectPage.css";
@@ -63,8 +62,11 @@ export function IdentitySelectPage() {
   };
 
   return (
-    <>
-      <NavBar title="选择身份" />
+    <div className="identity-select-wrap">
+      <header className="identity-select-hero">
+        <h1>选择进入身份</h1>
+        <p>检测到当前账号拥有多个校园身份，请选择本次进入的角色</p>
+      </header>
       <main className="identity-select-page">
         {loading ? (
           <p className="identity-select-state" role="status">
@@ -113,6 +115,6 @@ export function IdentitySelectPage() {
           其他身份请用电脑登录后台，移动端只提供教师、学生和家长入口。
         </p>
       </main>
-    </>
+    </div>
   );
 }

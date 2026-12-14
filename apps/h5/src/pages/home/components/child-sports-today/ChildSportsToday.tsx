@@ -62,14 +62,56 @@ export function ChildSportsToday({ child }: { child: GuardianChild }) {
   }
   const data = query.data;
   const items = data?.items ?? [];
+  const completedCount = items.filter((i) => i.completed).length;
+  const pct =
+    items.length > 0 ? Math.round((completedCount / items.length) * 100) : 0;
+
   return (
-    <section aria-label={`${child.studentName}今日运动情况`}>
-      <div className="child-sports-today-head">
-        <h2>{child.studentName}今日运动</h2>
-        <span className="child-sports-today-week">
-          本周已运动 {data?.weekSportDays ?? 0} 天
-        </span>
+    <section
+      className="child-sports-today"
+      aria-label={`${child.studentName}今日运动情况`}
+    >
+      <div className="child-sports-today-hero">
+        <div className="child-sports-today-hero-top">
+          <span>{child.studentName}今日运动进度</span>
+          <span className="child-sports-today-pill">
+            {completedCount}/{items.length} 项
+          </span>
+        </div>
+        <h2>
+          {items.length > 0
+            ? `已完成 ${completedCount} / ${items.length} 项今日运动`
+            : `${child.studentName}今日运动`}
+        </h2>
+        <div className="child-sports-progress-track" aria-hidden="true">
+          <div
+            className="child-sports-progress-fill"
+            style={{ width: `${pct}%` }}
+          />
+        </div>
+        <div className="child-sports-today-hero-top">
+          <span>本周已运动 {data?.weekSportDays ?? 0} 天</span>
+          <span>打卡由孩子本人完成</span>
+        </div>
       </div>
+
+      <div className="child-sports-kpi-grid">
+        <div className="child-sports-kpi-card">
+          <span className="child-sports-kpi-label">本周运动</span>
+          <strong className="child-sports-kpi-val">
+            {data?.weekSportDays ?? 0} 天
+          </strong>
+          <span className="child-sports-kpi-sub">持续运动中</span>
+        </div>
+        <div className="child-sports-kpi-card">
+          <span className="child-sports-kpi-label">今日任务</span>
+          <strong className="child-sports-kpi-val">
+            {completedCount}/{items.length}
+          </strong>
+          <span className="child-sports-kpi-sub">成绩可在底部「成绩」查看</span>
+        </div>
+      </div>
+
       {items.length === 0 ? (
         <p className="child-sports-today-empty">
           今天还没有下发到该班级的运动任务。
@@ -89,9 +131,6 @@ export function ChildSportsToday({ child }: { child: GuardianChild }) {
           })}
         </CellGroup>
       )}
-      <p className="child-sports-today-hint">
-        打卡由孩子本人完成，家长这里只看进度。
-      </p>
 
       <div className="child-sports-rope-card">
         <h3 className="child-sports-rope-title">

@@ -1,20 +1,26 @@
 .message-item {
-  border-bottom: 1px solid var(--border, #e4e7ec);
+  border-bottom: 1px solid #f4f4f5;
+}
+
+.message-item:last-child {
+  border-bottom: none;
 }
 
 .message-item-toggle {
   width: 100%;
-  min-height: 56px;
+  height: auto;
+  min-height: 54px;
+  border-radius: 0;
   justify-content: flex-start;
   gap: 8px;
-  padding: 10px 16px;
+  padding: 12px 16px;
   text-align: left;
 }
 
 .message-item-dot {
   flex: 0 0 auto;
   width: 10px;
-  color: var(--danger, #f31260);
+  color: #f43f5e;
   font-size: 10px;
   text-align: center;
 }
@@ -22,26 +28,30 @@
 .message-item-main {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 3px;
   min-width: 0;
+  flex: 1 1 auto;
 }
 
 .message-item-title {
-  font-size: 15px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #18181b;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .message-item-meta {
-  color: var(--muted, #667085);
-  font-size: 13px;
+  color: #71717a;
+  font-size: 11px;
 }
 
 .message-item-body {
   margin: 0;
   padding: 0 16px 14px 34px;
-  font-size: 14px;
-  line-height: 1.7;
+  color: #52525b;
+  font-size: 13px;
+  line-height: 1.65;
   white-space: pre-wrap;
 }
