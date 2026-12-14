@@ -213,6 +213,7 @@ export const presetRoles = [
         class: { level: "view" },
         "teaching-class": { level: "view" },
         student: { level: "view" },
+        teacher: { level: "view" },
         "sport-task": { level: "edit" },
         score: { level: "edit" },
       },
@@ -230,7 +231,9 @@ export const presetRoles = [
     dataScope: "personal",
     grants: {
       school: {
+        class: { level: "view" },
         student: { level: "edit" },
+        teacher: { level: "view" },
         "sport-task": { level: "view" },
         score: { level: "view" },
       },
@@ -250,6 +253,7 @@ export const presetRoles = [
       school: {
         class: { level: "view" },
         student: { level: "view" },
+        teacher: { level: "view" },
         "sport-task": { level: "view" },
         score: { level: "view" },
       },
