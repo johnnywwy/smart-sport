@@ -1,7 +1,6 @@
-import { Button, Input, Spinner } from "@heroui/react";
+import { Button, Drawer, Input, Spinner } from "@heroui/react";
 import type { GuardianChild } from "@smart-sport/contracts";
 import { useState } from "react";
-import { Cell, CellGroup } from "../../../../shared/components/cell/Cell";
 import {
   useClaimPersonalRope,
   usePersonalRopes,
@@ -10,7 +9,6 @@ import {
 import { useGuardianRopeRecords } from "../../../../shared/hooks/mobile/use-rope-student";
 import { useGuardianToday } from "../../../../shared/hooks/mobile/use-teacher-sports";
 import { useApiEvents } from "../../../../shared/stores/api-events";
-import { formatShanghaiDateTime } from "../../../student/components/today-tasks/TodayTasks";
 import "./ChildSportsToday.css";
 
 /**
@@ -252,86 +250,99 @@ export function ChildSportsToday({
         </Button>
       </section>
 
-      {items.length > 0 ? (
-        <CellGroup>
-          {items.map((item) => {
-            const unit = item.requirementType === "duration" ? "秒" : "次";
-            return (
-              <Cell
-                key={item.deliveryId}
-                title={item.sportItemName}
-                value={item.completed ? "已完成" : "未完成"}
-                description={`已交 ${item.submittedValue}${unit} / 要求 ${item.requirementValue}${unit} · ${item.className} · 截止 ${formatShanghaiDateTime(item.deadline)}`}
-              />
-            );
-          })}
-        </CellGroup>
-      ) : null}
-
-      {showRopePanel || (personalRopes.data?.items ?? []).length > 0 ? (
-        <div className="child-sports-rope-card">
-          <h3 className="child-sports-rope-title">
-            {child.studentName}的自购跳绳
-          </h3>
-          {(personalRopes.data?.items ?? []).length > 0 ? (
-            <CellGroup>
-              {(personalRopes.data?.items ?? []).map((rope) => (
-                <div key={rope.id} className="child-sports-rope-row">
-                  <Cell
-                    title={rope.deviceSn}
-                    value={
-                      rope.battery != null ? `电量 ${rope.battery}%` : "已绑定"
-                    }
-                    description={
-                      rope.ownerStudentName
-                        ? `绑定给：${rope.ownerStudentName}`
-                        : "个人专属跳绳"
-                    }
-                  />
-                  {rope.allowedActions.includes("unbind") ? (
-                    <div className="child-sports-rope-actions">
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        isDisabled={unbindMutation.isPending}
-                        onPress={() =>
-                          void unbindMutation.mutateAsync({
-                            deviceId: rope.id,
-                            version: rope.version,
-                          })
-                        }
-                      >
-                        解绑
-                      </Button>
-                    </div>
-                  ) : null}
+      <Drawer isOpen={showRopePanel} onOpenChange={setShowRopePanel}>
+        <Drawer.Backdrop variant="blur">
+          <Drawer.Content placement="bottom">
+            <Drawer.Dialog className="child-sports-sheet">
+              <Drawer.Handle />
+              <Drawer.Header className="child-sports-sheet-head">
+                <div className="child-sports-sheet-head-row">
+                  <div>
+                    <Drawer.Heading className="child-sports-sheet-title">
+                      {child.studentName} 的自购智能跳绳
+                    </Drawer.Heading>
+                    <p className="child-sports-sheet-sub">
+                      绑定后课外练习自动同步至家长端与教师作业
+                    </p>
+                  </div>
+                  <Button
+                    variant="ghost"
+                    className="child-sports-sheet-close"
+                    onPress={() => setShowRopePanel(false)}
+                  >
+                    关闭
+                  </Button>
                 </div>
-              ))}
-            </CellGroup>
-          ) : null}
-          <div className="child-sports-rope-bind-row">
-            <Input
-              aria-label="自购跳绳编号"
-              placeholder="输入绳柄编号代孩子绑定"
-              value={ropeCode}
-              onChange={(e) => setRopeCode(e.target.value)}
-            />
-            <Button
-              size="sm"
-              variant="primary"
-              isDisabled={claimMutation.isPending}
-              onPress={() => void handleBind()}
-            >
-              绑定跳绳
-            </Button>
-          </div>
-          {bindFeedback ? (
-            <p role="status" className="child-sports-rope-feedback">
-              {bindFeedback}
-            </p>
-          ) : null}
-        </div>
-      ) : null}
+              </Drawer.Header>
+              <Drawer.Body className="child-sports-sheet-body">
+                {(personalRopes.data?.items ?? [])
+                  .filter(
+                    (rope) =>
+                      !child.studentId ||
+                      rope.ownerStudentId === child.studentId,
+                  )
+                  .map((rope) => (
+                    <div key={rope.id} className="child-sports-bound-row">
+                      <div>
+                        <strong>{rope.deviceSn}</strong>
+                        <span>
+                          个人专属绳
+                          {rope.battery != null
+                            ? ` · 电量 ${rope.battery}%`
+                            : ""}
+                        </span>
+                      </div>
+                      {rope.allowedActions.includes("unbind") ? (
+                        <Button
+                          variant="ghost"
+                          className="child-sports-unbind-btn"
+                          isDisabled={unbindMutation.isPending}
+                          onPress={() =>
+                            void unbindMutation.mutateAsync({
+                              deviceId: rope.id,
+                              version: rope.version,
+                            })
+                          }
+                        >
+                          解绑
+                        </Button>
+                      ) : null}
+                    </div>
+                  ))}
+                <div className="child-sports-rope-bind-row">
+                  <Input
+                    aria-label="自购跳绳编号"
+                    placeholder="输入绳柄编号如 SmartRope-S2 #8801"
+                    className="child-sports-rope-input"
+                    value={ropeCode}
+                    onChange={(e) => setRopeCode(e.target.value)}
+                  />
+                  <Button
+                    variant="ghost"
+                    className="child-sports-bind-btn"
+                    isDisabled={claimMutation.isPending}
+                    onPress={() => void handleBind()}
+                  >
+                    绑定
+                  </Button>
+                </div>
+                {bindFeedback ? (
+                  <p role="status" className="child-sports-rope-feedback">
+                    {bindFeedback}
+                  </p>
+                ) : null}
+                <Button
+                  variant="ghost"
+                  className="child-sports-ble-btn"
+                  onPress={() => comingSoon("蓝牙自动扫描配对")}
+                >
+                  📡 扫描附近蓝牙跳绳（敬请期待）
+                </Button>
+              </Drawer.Body>
+            </Drawer.Dialog>
+          </Drawer.Content>
+        </Drawer.Backdrop>
+      </Drawer>
     </section>
   );
 }

@@ -65,7 +65,7 @@
   min-width: 0;
 }
 
-.h5-login-submit {
+.h5-login-form .h5-login-submit {
   width: 100%;
   min-height: 48px;
   border-radius: 16px;

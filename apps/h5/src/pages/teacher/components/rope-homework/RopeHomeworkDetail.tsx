@@ -1,4 +1,4 @@
-import { Button, Spinner } from "@heroui/react";
+import { Button, ProgressBar, Spinner } from "@heroui/react";
 import { useState } from "react";
 import { useSportTaskDetail } from "../../../../shared/hooks/mobile/use-teacher-sports";
 import { useApiEvents } from "../../../../shared/stores/api-events";
@@ -7,16 +7,14 @@ import "./RopeHomeworkDetail.css";
 
 /**
  * 作业完成明细（1:1 还原设计稿方案 B homeworkDetail，接真实运动任务详情）：
- * 头部卡含标题、完成人数、进度条与「一键催交 / 发送班级战报」（设计稿即为
- * comingSoon 扩展项，点击同样提示敬请期待）；下方学生行按已达标/未交着色，
- * 达标口径 = 已提交值 ≥ 要求值（次数型）/ 已完成标记（秒数型以 submittedValue 对照）。
+ * 头部卡含标题、完成人数、HeroUI 进度条与「一键催交 / 发送班级战报」（敬请期待）；
+ * 下方学生行按已达标/未交着色。
  */
 export function RopeHomeworkDetail({
   taskId,
-  onBack,
 }: {
   taskId: string;
-  onBack: () => void;
+  onBack?: () => void;
 }) {
   const detail = useSportTaskDetail(taskId);
   const [showAll, setShowAll] = useState(false);
@@ -70,27 +68,29 @@ export function RopeHomeworkDetail({
           {classNames} · {completed}/{expected} 人已完成 · 截止{" "}
           {formatShanghaiDateTime(task.deadline)}
         </p>
-        <div
-          className="rope-homework-detail-track"
-          role="progressbar"
-          aria-valuenow={pct}
-          aria-valuemin={0}
-          aria-valuemax={100}
+        <ProgressBar.Root
           aria-label={`完成进度 ${pct}%`}
+          value={pct}
+          minValue={0}
+          maxValue={100}
+          color="success"
+          className="rope-homework-detail-bar"
         >
-          <span style={{ width: `${pct}%` }} />
-        </div>
+          <ProgressBar.Track className="rope-homework-detail-track">
+            <ProgressBar.Fill className="rope-homework-detail-fill" />
+          </ProgressBar.Track>
+        </ProgressBar.Root>
         <div className="rope-homework-detail-actions">
           <Button
-            variant="primary"
-            className="rope-homework-detail-btn"
+            variant="ghost"
+            className="rope-homework-detail-btn rope-homework-detail-btn--primary"
             onPress={() => comingSoon("一键催交家长推送")}
           >
             一键催交（{missing}）
           </Button>
           <Button
-            variant="secondary"
-            className="rope-homework-detail-btn"
+            variant="ghost"
+            className="rope-homework-detail-btn rope-homework-detail-btn--secondary"
             onPress={() => comingSoon("发送班级跳绳战报")}
           >
             发送班级战报
@@ -144,10 +144,6 @@ export function RopeHomeworkDetail({
           查看全部 {task.students.length} 名学生
         </Button>
       ) : null}
-
-      <Button variant="ghost" size="sm" onPress={onBack}>
-        ‹ 返回作业管理
-      </Button>
     </section>
   );
 }

@@ -1,6 +1,6 @@
 import { Button, Input } from "@heroui/react";
 import { useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router";
 import { Cell, CellGroup } from "../../shared/components/cell/Cell";
 import { MobileShell } from "../../shared/components/mobile-shell/MobileShell";
@@ -19,7 +19,6 @@ import {
 import { useTeacherRopeSessions } from "../../shared/hooks/mobile/use-teacher-rope";
 import { useSession } from "../../shared/stores/session";
 import { RopeAttendance } from "./components/rope-attendance/RopeAttendance";
-import { RopeConsole } from "./components/rope-console/RopeConsole";
 import { RopeGroupControl } from "./components/rope-console/RopeGroupControl";
 import { RopePkConsole } from "./components/rope-pk/RopePkConsole";
 import { RopeSessionCreate } from "./components/rope-session-create/RopeSessionCreate";
@@ -51,10 +50,14 @@ export function TeacherClassroomPage() {
   const adminClasses = useTeacherClasses("admin");
   const teachingClasses = useTeacherClasses("teaching");
 
-  const allClasses = [
-    ...(adminClasses.query.data?.items ?? []),
-    ...(teachingClasses.query.data?.items ?? []),
-  ];
+  const allClasses = Array.from(
+    new Map(
+      [
+        ...(adminClasses.query.data?.items ?? []),
+        ...(teachingClasses.query.data?.items ?? []),
+      ].map((c) => [c.classId, c] as const),
+    ).values(),
+  );
 
   const [selectedClassId, setSelectedClassId] = useState<string>(
     () => searchParams.get("classId") ?? "",
@@ -66,7 +69,9 @@ export function TeacherClassroomPage() {
     sessionId: string;
     classId: string;
   } | null>(null);
-  const [showCreate, setShowCreate] = useState(false);
+  const [showCreate, setShowCreate] = useState(
+    () => searchParams.get("create") === "1",
+  );
   const [groupView, setGroupView] = useState<"control" | "attendance">(
     "control",
   );
@@ -75,6 +80,32 @@ export function TeacherClassroomPage() {
 
   const pkOpen = searchParams.get("mode") === "pk";
   const devicesOpen = searchParams.get("sub") === "devices";
+  const attendanceParam = searchParams.get("sub") === "attendance";
+  const items = sessions.data?.items ?? [];
+
+  useEffect(() => {
+    if (!attendanceParam || openSession || showCreate) return;
+    if (items.length === 0) return;
+    const first =
+      items.find(
+        (s) => activeClass && s.classIds.includes(activeClass.classId),
+      ) ?? items[0];
+    if (first) {
+      setGroupView("attendance");
+      setOpenSession({
+        sessionId: first.id,
+        classId: first.classIds[0] ?? activeClass?.classId ?? "",
+      });
+      setSearchParams({}, { replace: true });
+    }
+  }, [
+    attendanceParam,
+    openSession,
+    showCreate,
+    items,
+    activeClass,
+    setSearchParams,
+  ]);
 
   if (pkOpen) {
     return (
@@ -88,6 +119,13 @@ export function TeacherClassroomPage() {
             schoolId={schoolId}
             sessions={sessions.data?.items ?? []}
             onBack={() => setSearchParams({}, { replace: true })}
+            onCreateSession={() => {
+              setSearchParams({}, { replace: true });
+              setShowCreate(true);
+            }}
+            onOpenScreen={() =>
+              setSearchParams({ sub: "screen" }, { replace: true })
+            }
           />
         </main>
       </MobileShell>
@@ -102,7 +140,15 @@ export function TeacherClassroomPage() {
         onBack={() => setSearchParams({}, { replace: true })}
       >
         <main className="teacher-classroom-page">
-          <SchoolRopesMonitor />
+          <SchoolRopesMonitor
+            sessionId={items[0]?.id}
+            classKind={activeClass?.classKind}
+            classId={activeClass?.classId}
+            onGoCreate={() => {
+              setSearchParams({}, { replace: true });
+              setShowCreate(true);
+            }}
+          />
         </main>
       </MobileShell>
     );
@@ -185,7 +231,7 @@ export function TeacherClassroomPage() {
     }
     return (
       <MobileShell
-        title="课堂群控台"
+        title={groupView === "attendance" ? "随堂考勤" : "课堂群控台"}
         identityType={identity?.type}
         onBack={() => {
           setOpenSession(null);
@@ -205,35 +251,25 @@ export function TeacherClassroomPage() {
                 onBackToClassroom={() => setGroupView("control")}
               />
             ) : (
-              <>
-                <RopeGroupControl
-                  schoolId={schoolId}
-                  sessionId={openSession.sessionId}
-                  classKind={activeClass?.classKind ?? "admin"}
-                  classId={openSession.classId}
-                  className={activeClass?.className ?? ""}
-                  calendar={{ academicYearId, semesterId }}
-                  onBack={() => setOpenSession(null)}
-                  onOpenScreen={() =>
-                    setSearchParams({ sub: "screen" }, { replace: true })
-                  }
-                  onOpenDevices={() =>
-                    setSearchParams({ sub: "devices" }, { replace: true })
-                  }
-                  onOpenStudentProfile={(studentId) =>
-                    setStudentProfileId(studentId)
-                  }
-                  onOpenAttendance={() => setGroupView("attendance")}
-                />
-                <RopeConsole
-                  schoolId={schoolId}
-                  sessionId={openSession.sessionId}
-                  classKind={activeClass?.classKind ?? "admin"}
-                  classId={openSession.classId}
-                  calendar={{ academicYearId, semesterId }}
-                  onBack={() => setOpenSession(null)}
-                />
-              </>
+              <RopeGroupControl
+                schoolId={schoolId}
+                sessionId={openSession.sessionId}
+                classKind={activeClass?.classKind ?? "admin"}
+                classId={openSession.classId}
+                className={activeClass?.className ?? ""}
+                calendar={{ academicYearId, semesterId }}
+                onBack={() => setOpenSession(null)}
+                onOpenScreen={() =>
+                  setSearchParams({ sub: "screen" }, { replace: true })
+                }
+                onOpenDevices={() =>
+                  setSearchParams({ sub: "devices" }, { replace: true })
+                }
+                onOpenStudentProfile={(studentId) =>
+                  setStudentProfileId(studentId)
+                }
+                onOpenAttendance={() => setGroupView("attendance")}
+              />
             )
           ) : (
             <div className="teacher-classroom-card">
@@ -254,7 +290,6 @@ export function TeacherClassroomPage() {
     );
   }
 
-  const items = sessions.data?.items ?? [];
   const ropes = poolRopes.data?.items ?? [];
   const issueRopes = ropes.filter(
     (d) =>
@@ -270,8 +305,19 @@ export function TeacherClassroomPage() {
   const openSessionFor = (view: "control" | "attendance") => {
     const first =
       items.find(
+        (s) =>
+          s.sessionType !== "competition" &&
+          s.pkRoomId == null &&
+          activeClass &&
+          s.classIds.includes(activeClass.classId),
+      ) ??
+      items.find(
+        (s) => s.sessionType !== "competition" && s.pkRoomId == null,
+      ) ??
+      items.find(
         (s) => activeClass && s.classIds.includes(activeClass.classId),
-      ) ?? items[0];
+      ) ??
+      items[0];
     if (first) {
       setGroupView(view);
       setOpenSession({
@@ -282,22 +328,6 @@ export function TeacherClassroomPage() {
       setShowCreate(true);
     }
   };
-
-  const attendanceParam = searchParams.get("sub") === "attendance";
-  if (attendanceParam && !openSession && items.length > 0 && !showCreate) {
-    const first =
-      items.find(
-        (s) => activeClass && s.classIds.includes(activeClass.classId),
-      ) ?? items[0];
-    if (first) {
-      setGroupView("attendance");
-      setOpenSession({
-        sessionId: first.id,
-        classId: first.classIds[0] ?? activeClass?.classId ?? "",
-      });
-      setSearchParams({}, { replace: true });
-    }
-  }
 
   const cycleClass = () => {
     if (allClasses.length <= 1) return;
@@ -320,13 +350,14 @@ export function TeacherClassroomPage() {
                 <p className="teacher-classroom-hero-sub">当前上课班级</p>
                 <h2>{activeClass?.className ?? "智能跳绳课堂"}</h2>
               </div>
-              {allClasses.length > 1 ? (
+              {allClasses.length > 0 ? (
                 <Button
                   variant="ghost"
                   className="teacher-classroom-class-pill"
                   onPress={cycleClass}
                 >
-                  切换班级 ▾
+                  {activeClass?.className ?? "切换班级"}
+                  {allClasses.length > 1 ? " ▾" : ""}
                 </Button>
               ) : null}
             </div>
@@ -357,8 +388,8 @@ export function TeacherClassroomPage() {
               }
             >
               <span className="teacher-classroom-alert-text">
-                本校公用跳绳 {onlineRopes.length}/{ropes.length} 根可用 ·{" "}
-                {issueRopes.length} 根低电或异常
+                本校跳绳 {onlineRopes.length}/{ropes.length} 根在线 ·{" "}
+                {issueRopes.length} 根低电
               </span>
               <span className="teacher-classroom-alert-link">查看 ›</span>
             </Button>
@@ -391,7 +422,7 @@ export function TeacherClassroomPage() {
                 </svg>
               </span>
               <strong>大屏遥控</strong>
-              <span>输入 6 位投屏码绑定一体机</span>
+              <span>输入 6 位码绑定大屏</span>
             </Button>
 
             <Button
@@ -495,20 +526,33 @@ export function TeacherClassroomPage() {
               </p>
             ) : (
               <CellGroup>
-                {items.map((s) => (
-                  <Cell
-                    key={s.id}
-                    title={s.title}
-                    value={`${s.recordCount} 条记录`}
-                    description={`${STATUS_LABELS[s.status] ?? s.status} · 到课 ${s.presentCount} 人`}
-                    onPress={() =>
-                      setOpenSession({
-                        sessionId: s.id,
-                        classId: s.classIds[0] ?? activeClass?.classId ?? "",
-                      })
-                    }
-                  />
-                ))}
+                {items.map((s) => {
+                  const isPk =
+                    s.pkRoomId != null || s.sessionType === "competition";
+                  return (
+                    <Cell
+                      key={s.id}
+                      title={s.title}
+                      value={
+                        <span className="teacher-classroom-create-link">
+                          {isPk ? "进赛场" : "去群控"}
+                        </span>
+                      }
+                      description={`${STATUS_LABELS[s.status] ?? s.status} · 到课 ${s.presentCount} 人`}
+                      onPress={() => {
+                        if (isPk) {
+                          setSearchParams({ mode: "pk" }, { replace: true });
+                        } else {
+                          setOpenSession({
+                            sessionId: s.id,
+                            classId:
+                              s.classIds[0] ?? activeClass?.classId ?? "",
+                          });
+                        }
+                      }}
+                    />
+                  );
+                })}
               </CellGroup>
             )}
           </section>

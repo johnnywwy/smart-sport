@@ -74,10 +74,10 @@
 .teacher-classroom-page .teacher-classroom-alert {
   width: 100%;
   height: auto;
-  padding: 11px 14px;
+  padding: 12px;
   border-radius: 16px;
-  background: rgba(245, 158, 11, 0.12);
-  border: 1px solid rgba(245, 158, 11, 0.28);
+  background: rgba(245, 158, 11, 0.15);
+  border: 1px solid rgba(245, 158, 11, 0.25);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -88,7 +88,7 @@
 .teacher-classroom-alert-text {
   font-size: 12px;
   font-weight: 600;
-  color: #b45309;
+  color: #d97706;
   white-space: normal;
 }
 
@@ -96,7 +96,7 @@
   flex: none;
   font-size: 12px;
   font-weight: 700;
-  color: #b45309;
+  color: #d97706;
 }
 
 .teacher-classroom-grid {
@@ -109,21 +109,26 @@
   width: 100%;
   height: auto;
   padding: 14px;
-  border-radius: 20px;
+  border-radius: 16px;
   background: #fff;
-  border: 1px solid rgba(228, 228, 231, 0.85);
-  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+  border: 1px solid rgba(228, 228, 231, 0.8);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   gap: 6px;
   text-align: left;
+  transition: transform 0.12s ease;
+}
+
+.teacher-classroom-grid .teacher-classroom-tile:active {
+  transform: scale(0.95);
 }
 
 .teacher-classroom-tile-icon {
-  width: 38px;
-  height: 38px;
-  border-radius: 14px;
+  width: 36px;
+  height: 36px;
+  border-radius: 16px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -135,23 +140,23 @@
 }
 
 .teacher-classroom-tile-icon--violet {
-  background: rgba(139, 92, 246, 0.14);
-  color: #7c3aed;
+  background: rgba(139, 92, 246, 0.15);
+  color: #8b5cf6;
 }
 
 .teacher-classroom-tile-icon--rose {
-  background: rgba(244, 63, 94, 0.14);
-  color: #e11d48;
+  background: rgba(244, 63, 94, 0.15);
+  color: #f43f5e;
 }
 
 .teacher-classroom-tile-icon--emerald {
-  background: rgba(16, 185, 129, 0.14);
+  background: rgba(16, 185, 129, 0.15);
   color: #059669;
 }
 
 .teacher-classroom-tile-icon--teal {
-  background: rgba(20, 184, 166, 0.14);
-  color: #0d9488;
+  background: rgba(20, 184, 166, 0.15);
+  color: #14b8a6;
 }
 
 .teacher-classroom-tile strong {
@@ -160,7 +165,7 @@
   color: #18181b;
 }
 
-.teacher-classroom-tile span {
+.teacher-classroom-tile > span:not(.teacher-classroom-tile-icon) {
   font-size: 11px;
   color: #71717a;
   line-height: 1.4;
@@ -169,10 +174,10 @@
 
 .teacher-classroom-card {
   padding: 14px;
-  border-radius: 20px;
+  border-radius: 16px;
   background: #fff;
-  border: 1px solid rgba(228, 228, 231, 0.85);
-  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+  border: 1px solid rgba(228, 228, 231, 0.8);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
 }
 
 .teacher-classroom-card-head {
@@ -180,12 +185,12 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  margin-bottom: 10px;
+  margin-bottom: 8px;
 }
 
 .teacher-classroom-section-title {
   margin: 0;
-  font-size: 14px;
+  font-size: 12px;
   font-weight: 700;
   color: #18181b;
 }

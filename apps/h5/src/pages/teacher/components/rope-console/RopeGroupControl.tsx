@@ -43,10 +43,8 @@ export function RopeGroupControl({
   className,
   calendar,
   onBack,
-  onOpenScreen,
   onOpenDevices,
   onOpenStudentProfile,
-  onOpenAttendance,
 }: {
   schoolId: string;
   sessionId: string;
@@ -55,10 +53,10 @@ export function RopeGroupControl({
   className: string;
   calendar: { academicYearId: string; semesterId: string };
   onBack: () => void;
-  onOpenScreen: () => void;
+  onOpenScreen?: () => void;
   onOpenDevices: () => void;
   onOpenStudentProfile: (studentId: string) => void;
-  onOpenAttendance: () => void;
+  onOpenAttendance?: () => void;
 }) {
   const actions = useTeacherRopeActions();
   const detail = useRopeSessionDetail(sessionId);
@@ -333,7 +331,6 @@ export function RopeGroupControl({
     ? controls.find((c) => c.command === "STOP")
     : (controls.find((c) => c.command === "START") ??
       controls.find((c) => c.command === "READY"));
-  const secondaryControls = controls.filter((c) => c !== primaryControl);
 
   return (
     <section className="rope-group" aria-label="课堂群控发令">
@@ -418,53 +415,6 @@ export function RopeGroupControl({
             设备状态（{lowCount} 低电）
           </Button>
         </div>
-
-        {secondaryControls.length > 0 ? (
-          <div className="rope-group-secondary">
-            {secondaryControls.map((control) => (
-              <Button
-                key={control.command}
-                variant="ghost"
-                className="rope-group-secondary-btn"
-                isDisabled={actions.control.isPending}
-                onPress={() => sendControl(control.command)}
-              >
-                {control.label}
-              </Button>
-            ))}
-            <Button
-              variant="ghost"
-              className="rope-group-secondary-btn"
-              onPress={onOpenAttendance}
-            >
-              随堂考勤
-            </Button>
-            <Button
-              variant="ghost"
-              className="rope-group-secondary-btn"
-              onPress={onOpenScreen}
-            >
-              大屏遥控
-            </Button>
-          </div>
-        ) : (
-          <div className="rope-group-secondary">
-            <Button
-              variant="ghost"
-              className="rope-group-secondary-btn"
-              onPress={onOpenAttendance}
-            >
-              随堂考勤
-            </Button>
-            <Button
-              variant="ghost"
-              className="rope-group-secondary-btn"
-              onPress={onOpenScreen}
-            >
-              大屏遥控
-            </Button>
-          </div>
-        )}
       </div>
 
       <div className="rope-group-card">
@@ -549,19 +499,41 @@ export function RopeGroupControl({
           </div>
         ) : (
           <div className="rope-group-board">
-            {leaderboard.slice(0, 10).map((record, index) => (
-              <div key={record.id} className="rope-group-board-row">
-                <span className="rope-group-board-rank tabular-nums">
-                  {index + 1}
-                </span>
-                <span className="rope-group-board-name">
-                  {nameOf(record.studentId)}
-                </span>
-                <span className="rope-group-board-count tabular-nums">
-                  {record.jumps} 次
-                </span>
-              </div>
-            ))}
+            {leaderboard.slice(0, 10).map((record, index) => {
+              const stu = matrixStudents.find((s) => s.id === record.studentId);
+              return (
+                <Button
+                  key={record.id}
+                  variant="ghost"
+                  className="rope-group-board-row"
+                  onPress={() =>
+                    setSheetTarget({
+                      studentId: record.studentId,
+                      name: nameOf(record.studentId),
+                      count: record.jumps,
+                      battery: stu?.battery ?? null,
+                      stateLabel: stu?.stateLabel ?? "出勤",
+                    })
+                  }
+                >
+                  <span
+                    className={
+                      index === 0
+                        ? "rope-group-board-rank rope-group-board-rank--gold tabular-nums"
+                        : "rope-group-board-rank tabular-nums"
+                    }
+                  >
+                    {index + 1}
+                  </span>
+                  <span className="rope-group-board-name">
+                    {nameOf(record.studentId)}
+                  </span>
+                  <span className="rope-group-board-count tabular-nums">
+                    {record.jumps} 次
+                  </span>
+                </Button>
+              );
+            })}
             {leaderboard.length === 0 ? (
               <p className="rope-group-hint">
                 暂无计数，开始后这里按次数实时排名。
@@ -569,7 +541,9 @@ export function RopeGroupControl({
             ) : null}
           </div>
         )}
+      </div>
 
+      <div className="rope-group-switches-card">
         <div className="rope-group-switch-row">
           <span>结束后自动保存跳绳记录</span>
           <Switch.Root
@@ -598,11 +572,6 @@ export function RopeGroupControl({
             </Switch.Content>
           </Switch.Root>
         </div>
-        {lowBatteryAlert && lowCount > 0 ? (
-          <p className="rope-group-lowhint" role="status">
-            本班还有 {lowCount} 根跳绳低电，请在学生卡点按换满电备用绳。
-          </p>
-        ) : null}
       </div>
 
       <RopeStudentSheet

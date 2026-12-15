@@ -81,20 +81,21 @@
   padding-top: 2px;
 }
 
-.teacher-sub-btn {
+.teacher-sub-actions .teacher-sub-btn {
   width: 100%;
+  min-width: 0;
   height: 36px;
   border-radius: 12px;
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 700;
 }
 
-.teacher-sub-btn--secondary {
+.teacher-sub-actions .teacher-sub-btn--secondary {
   background: #f4f4f5;
   color: #27272a;
 }
 
-.teacher-sub-btn--primary {
+.teacher-sub-actions .teacher-sub-btn--primary {
   background: linear-gradient(135deg, #10b981, #14b8a6);
   color: #fff;
 }

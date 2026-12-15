@@ -9,7 +9,7 @@ import { useCurrentCalendar } from "../../shared/hooks/mobile/use-current-calend
 import { useTeacherRopeSessions } from "../../shared/hooks/mobile/use-teacher-rope";
 import { useSession } from "../../shared/stores/session";
 import { ClassStudents } from "./components/class-students/ClassStudents";
-import { RopeConsole } from "./components/rope-console/RopeConsole";
+import { RopeGroupControl } from "./components/rope-console/RopeGroupControl";
 import { RopeHomeworkDetail } from "./components/rope-homework/RopeHomeworkDetail";
 import { RopeHomeworkPublish } from "./components/rope-homework/RopeHomeworkPublish";
 import { SportTasks } from "./components/sport-tasks/SportTasks";
@@ -37,6 +37,7 @@ type OpenRopeSession = {
   sessionId: string;
   classKind: "admin" | "teaching";
   classId: string;
+  className: string;
 };
 
 /**
@@ -59,7 +60,9 @@ export function TeacherClassesPage() {
     return { kind, classId, className };
   });
   const [openRope, setOpenRope] = useState<OpenRopeSession | null>(null);
-  const [openHomeworkId, setOpenHomeworkId] = useState<string | null>(null);
+  const [openHomeworkId, setOpenHomeworkId] = useState<string | null>(
+    () => searchParams.get("taskId") || null,
+  );
   const publishOpen = searchParams.get("publish") === "1";
   const schoolId = identity?.orgId ?? "";
 
@@ -70,9 +73,14 @@ export function TeacherClassesPage() {
   if (openHomeworkId) {
     return (
       <MobileShell
-        title="作业完成明细"
+        title="作业完成详情"
         identityType={identity?.type}
-        onBack={() => setOpenHomeworkId(null)}
+        onBack={() => {
+          setOpenHomeworkId(null);
+          if (searchParams.get("taskId")) {
+            setSearchParams({ tab: "homework" }, { replace: true });
+          }
+        }}
       >
         <main className="teacher-classes-page">
           <RopeHomeworkDetail
@@ -115,7 +123,9 @@ export function TeacherClassesPage() {
             sessionId={openRope.sessionId}
             classKind={openRope.classKind}
             classId={openRope.classId}
+            className={openRope.className}
             onBack={() => setOpenRope(null)}
+            onNavigateClassroom={(query) => void navigate(`/classroom${query}`)}
           />
         </main>
       </MobileShell>
@@ -125,7 +135,7 @@ export function TeacherClassesPage() {
   if (openClass) {
     return (
       <MobileShell
-        title={openClass.className}
+        title="学生名单"
         identityType={identity?.type}
         onBack={() => {
           setOpenClass(null);
@@ -139,12 +149,7 @@ export function TeacherClassesPage() {
             kind={openClass.kind}
             classId={openClass.classId}
             className={openClass.className}
-            onBack={() => {
-              setOpenClass(null);
-              if (searchParams.get("classId")) {
-                setSearchParams({}, { replace: true });
-              }
-            }}
+            onCreateSession={() => void navigate("/classroom?create=1")}
           />
           <TeacherRopeOpenSection
             kind={openClass.kind}
@@ -154,6 +159,7 @@ export function TeacherClassesPage() {
                 sessionId,
                 classKind: openClass.kind,
                 classId: openClass.classId,
+                className: openClass.className,
               })
             }
           />
@@ -230,16 +236,7 @@ export function TeacherClassesPage() {
                 </span>
                 <span className="teacher-classes-publish-link">去发布 →</span>
               </Button>
-              <section aria-label="我布置过的作业">
-                <div className="teacher-classes-section-head">
-                  <h2 className="teacher-classes-section-title">
-                    我布置过的作业
-                  </h2>
-                </div>
-                <SportTasks
-                  onOpenTask={(taskId) => setOpenHomeworkId(taskId)}
-                />
-              </section>
+              <SportTasks onOpenTask={(taskId) => setOpenHomeworkId(taskId)} />
             </>
           )}
         </main>
@@ -253,13 +250,17 @@ function RopeConsoleSection({
   sessionId,
   classKind,
   classId,
+  className,
   onBack,
+  onNavigateClassroom,
 }: {
   schoolId: string;
   sessionId: string;
   classKind: "admin" | "teaching";
   classId: string;
+  className: string;
   onBack: () => void;
+  onNavigateClassroom: (query: string) => void;
 }) {
   const calendar = useCurrentCalendar();
   const academicYearId = calendar.data?.academicYear?.id;
@@ -275,13 +276,18 @@ function RopeConsoleSection({
     );
   }
   return (
-    <RopeConsole
+    <RopeGroupControl
       schoolId={schoolId}
       sessionId={sessionId}
       classKind={classKind}
       classId={classId}
+      className={className}
       calendar={{ academicYearId, semesterId }}
       onBack={onBack}
+      onOpenScreen={() => onNavigateClassroom("?sub=screen")}
+      onOpenDevices={() => onNavigateClassroom("?sub=devices")}
+      onOpenAttendance={() => onNavigateClassroom("?sub=attendance")}
+      onOpenStudentProfile={onBack}
     />
   );
 }

@@ -42,7 +42,7 @@ export function PersonalRopeManage({
     mode === "parent" && child
       ? ropes.filter(
           (rope) =>
-            rope.ownerStudentId === child.studentIndexId || ropes.length <= 1,
+            child.studentId != null && rope.ownerStudentId === child.studentId,
         )
       : ropes;
   const bound = displayRopes[0] ?? null;
@@ -170,15 +170,28 @@ export function PersonalRopeManage({
           if (!open) setSheetOpen(false);
         }}
       >
-        <Drawer.Backdrop>
+        <Drawer.Backdrop variant="blur">
           <Drawer.Content placement="bottom">
             <Drawer.Dialog className="personal-rope-sheet">
               <Drawer.Handle />
-              <Drawer.Header>
-                <Drawer.Heading>绑定个人自购跳绳</Drawer.Heading>
-                <p className="personal-rope-sheet-sub">
-                  输入绳柄 SN 绑定，蓝牙直连扫描即将上线
-                </p>
+              <Drawer.Header className="personal-rope-sheet-head">
+                <div className="personal-rope-sheet-head-row">
+                  <div>
+                    <Drawer.Heading className="personal-rope-sheet-title">
+                      绑定个人自购跳绳
+                    </Drawer.Heading>
+                    <p className="personal-rope-sheet-sub">
+                      输入绳柄 SN 绑定，蓝牙直连扫描即将上线
+                    </p>
+                  </div>
+                  <Button
+                    variant="ghost"
+                    className="personal-rope-sheet-close"
+                    onPress={() => setSheetOpen(false)}
+                  >
+                    关闭
+                  </Button>
+                </div>
               </Drawer.Header>
               <Drawer.Body className="personal-rope-sheet-body">
                 <div className="personal-rope-sheet-row">
@@ -189,15 +202,16 @@ export function PersonalRopeManage({
                     onChange={(e) => setRopeCode(e.target.value)}
                   />
                   <Button
-                    variant="primary"
+                    variant="ghost"
+                    className="personal-rope-sheet-confirm"
                     isDisabled={claimMutation.isPending}
                     onPress={() => void doBind()}
                   >
-                    确认绑定
+                    绑定
                   </Button>
                 </div>
                 <Button
-                  variant="secondary"
+                  variant="ghost"
                   className="personal-rope-bluetooth"
                   onPress={() =>
                     notify(

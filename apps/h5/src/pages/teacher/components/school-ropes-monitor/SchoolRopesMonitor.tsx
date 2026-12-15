@@ -1,7 +1,14 @@
-import { Button, Drawer, Input, Spinner } from "@heroui/react";
+import { Button, Drawer, ProgressBar, Spinner } from "@heroui/react";
 import { useState } from "react";
 import { useSchoolPoolRopes } from "../../../../shared/hooks/mobile/use-mobile-extras";
-import { useTeacherRopeActions } from "../../../../shared/hooks/mobile/use-teacher-rope";
+import {
+  useClassStudents,
+  useTeacherClasses,
+} from "../../../../shared/hooks/mobile/use-teacher-classes";
+import {
+  useTeacherRopeActions,
+  useTeacherRopeSessions,
+} from "../../../../shared/hooks/mobile/use-teacher-rope";
 import { useApiEvents } from "../../../../shared/stores/api-events";
 import "./SchoolRopesMonitor.css";
 
@@ -12,28 +19,61 @@ type RopeDeviceItem = ReturnType<typeof useSchoolPoolRopes>["data"] extends
   ? T
   : never;
 
+function formatRopeTitle(device: RopeDeviceItem) {
+  if (device.slotNo != null) {
+    return `1号箱 · #${String(device.slotNo).padStart(2, "0")}`;
+  }
+  const short = device.deviceSn.replace(/^SR-[A-Z0-9]+-/i, "#");
+  return `公用绳 · ${short}`;
+}
+
+function formatSheetTitle(device: RopeDeviceItem) {
+  if (device.slotNo != null) {
+    return `1号箱 · 公用跳绳 #${String(device.slotNo).padStart(2, "0")}`;
+  }
+  return `公用跳绳 · ${device.deviceSn}`;
+}
+
 /**
- * 公用跳绳管理（1:1 还原设计稿方案 B deviceMonitor，接真实设备台账 + 领绳接口）：
- * 顶部告警横幅（低电/故障数 + 一键唤醒说明）、四段筛选、双列绳卡；
- * 点绳卡开底部抽屉：离线可「重新唤醒检测」（回箱充电通道 dock）、借用中可回箱归还、
- * 在箱空闲可选学生临时代绑（需先选一场次经 leases/auto；无场次时引导先去群控选场）。
- * 唤醒按钮不伪造设备状态：对离线绳批量提示需现场插箱充电后由设备心跳上线。
+ * 公用跳绳管理（1:1 还原设计稿方案 B deviceMonitor + openPoolRopeSheet，接真实设备台账与领绳接口）：
+ * 顶部告警横幅 + 四段筛选 + 双列绳卡（带清晰电量条）；
+ * 点绳卡开毛玻璃底部抽屉：
+ * - 离线：重新唤醒检测；
+ * - 借用中：归还入箱并解绑；
+ * - 空闲/低电：展示本班真实学生 3 列点选网格，一键临时代绑（禁止要求用户输入学生 UUID）。
  */
 export function SchoolRopesMonitor({
   sessionId,
+  classKind,
+  classId,
   onGoCreate,
 }: {
-  sessionId?: string;
-  onGoCreate?: () => void;
+  sessionId?: string | undefined;
+  classKind?: "admin" | "teaching" | undefined;
+  classId?: string | undefined;
+  onGoCreate?: (() => void) | undefined;
 } = {}) {
   const [filter, setFilter] = useState<FilterKind>("all");
   const [selected, setSelected] = useState<RopeDeviceItem | null>(null);
-  const [leaseStudentId, setLeaseStudentId] = useState("");
   const query = useSchoolPoolRopes();
   const actions = useTeacherRopeActions();
+  const sessionsQuery = useTeacherRopeSessions();
+  const { calendar, query: classesQuery } = useTeacherClasses();
 
-  const notify = (message: string) =>
-    useApiEvents.getState().notifySuccess(message, "操作成功");
+  const firstClass = classesQuery.data?.items[0];
+  const resolvedClassId = classId || firstClass?.classId || "";
+  const resolvedClassKind = classKind || firstClass?.classKind || "admin";
+  const resolvedSessionId = sessionId || sessionsQuery.data?.items[0]?.id || "";
+
+  const studentsQuery = useClassStudents(
+    resolvedClassKind,
+    resolvedClassId,
+    resolvedClassId ? calendar : null,
+  );
+  const students = studentsQuery.data?.items ?? [];
+
+  const notify = (message: string, title = "操作成功") =>
+    useApiEvents.getState().notifySuccess(message, title);
   const fail = (caught: unknown, fallback: string) =>
     useApiEvents
       .getState()
@@ -87,7 +127,7 @@ export function SchoolRopesMonitor({
   });
 
   const wakeHint = () =>
-    notify("请把离线跳绳插回充电箱充电，设备上线后电量会自动同步");
+    notify("已广播唤醒提示：请将离线跳绳插回充电箱，上线后电量将自动同步");
 
   const dockSelected = () => {
     if (!selected) return;
@@ -98,8 +138,9 @@ export function SchoolRopesMonitor({
       },
       {
         onSuccess: () => {
+          const title = formatRopeTitle(selected);
           setSelected(null);
-          notify(`${selected.deviceSn} 已回箱，活跃租约自动解绑`);
+          notify(`${title} 已归还入箱并解绑`);
           void query.refetch();
         },
         onError: (caught) => fail(caught, "回箱失败，请确认绳已插回充电箱。"),
@@ -107,29 +148,30 @@ export function SchoolRopesMonitor({
     );
   };
 
-  const leaseSelected = () => {
-    if (!selected?.boxId || !sessionId || !leaseStudentId.trim()) {
-      useApiEvents
-        .getState()
-        .notifySuccess(
-          "临时代绑需在课堂群控台选好场次后，从学生卡进入领绳",
-          "提示",
-        );
+  const leaseToStudent = (studentId: string, studentName: string) => {
+    if (!selected) return;
+    if (!resolvedSessionId) {
+      notify("请先新建一场跳绳场次后再进行临时代绑", "提示");
+      return;
+    }
+    if (!selected.boxId) {
+      notify("该跳绳未关联充电箱，暂不支持按箱自动领绳", "提示");
       return;
     }
     actions.autoLease.mutate(
       {
-        sessionId,
+        sessionId: resolvedSessionId,
         body: {
           boxId: selected.boxId,
-          studentId: leaseStudentId.trim(),
+          studentId,
           expiresInMinutes: 60,
         },
       },
       {
         onSuccess: () => {
+          const title = formatRopeTitle(selected);
           setSelected(null);
-          notify(`${selected.deviceSn} 已临时代绑，下课回箱自动解绑`);
+          notify(`已将 ${title} 临时代绑给 ${studentName}`);
           void query.refetch();
         },
         onError: (caught) =>
@@ -189,7 +231,7 @@ export function SchoolRopesMonitor({
         <div className="school-ropes-grid">
           {list.map((device) => {
             const state = classify(device);
-            const bat = device.battery ?? 100;
+            const bat = Math.max(0, Math.min(100, device.battery ?? 100));
             const dotClass =
               state === "leased"
                 ? "school-ropes-dot school-ropes-dot--leased"
@@ -211,26 +253,22 @@ export function SchoolRopesMonitor({
                 key={device.id}
                 variant="ghost"
                 className="school-ropes-card"
-                aria-label={`${device.deviceSn}，${label}，点按查看与处理`}
-                onPress={() => {
-                  setLeaseStudentId("");
-                  setSelected(device);
-                }}
+                aria-label={`${formatRopeTitle(device)}，${label}，点按查看与处理`}
+                onPress={() => setSelected(device)}
               >
                 <span className="school-ropes-card-inner">
                   <span className="school-ropes-card-top">
-                    <strong>
-                      {device.boxId ? "充电箱" : "公用绳"} · {device.deviceSn}
-                    </strong>
+                    <strong>{formatRopeTitle(device)}</strong>
                     <span className="school-ropes-chip">
                       <span className={dotClass} aria-hidden="true" />
                       {label}
                     </span>
                   </span>
                   <span className="school-ropes-sub">
-                    {device.slotNo != null ? `槽位 #${device.slotNo} · ` : ""}
                     {state === "leased"
-                      ? "课堂动态租用中"
+                      ? device.ownerStudentName
+                        ? `临时借用：${device.ownerStudentName}`
+                        : "课堂动态租用中"
                       : state === "offline"
                         ? "故障或离线"
                         : "在箱充电 · 未绑定学生"}
@@ -245,20 +283,27 @@ export function SchoolRopesMonitor({
                         {state === "leased"
                           ? "点击归还"
                           : state === "offline"
-                            ? "点击唤醒检测"
+                            ? "点击检测"
                             : "点击代绑"}
                       </span>
                     </span>
-                    <span className="school-ropes-bar-track" aria-hidden="true">
-                      <span
-                        className={
-                          bat < 20
-                            ? "school-ropes-bar-fill school-ropes-bar-fill--low"
-                            : "school-ropes-bar-fill"
-                        }
-                        style={{ width: `${Math.min(100, Math.max(0, bat))}%` }}
-                      />
-                    </span>
+                    <ProgressBar.Root
+                      aria-label="电量"
+                      value={bat}
+                      minValue={0}
+                      maxValue={100}
+                      color={bat < 20 ? "warning" : "success"}
+                      size="sm"
+                      className={
+                        bat < 20
+                          ? "school-ropes-bar school-ropes-bar--low"
+                          : "school-ropes-bar"
+                      }
+                    >
+                      <ProgressBar.Track className="school-ropes-bar-track">
+                        <ProgressBar.Fill className="school-ropes-bar-fill" />
+                      </ProgressBar.Track>
+                    </ProgressBar.Root>
                   </span>
                 </span>
               </Button>
@@ -273,41 +318,55 @@ export function SchoolRopesMonitor({
           if (!open) setSelected(null);
         }}
       >
-        <Drawer.Backdrop>
+        <Drawer.Backdrop variant="blur">
           <Drawer.Content placement="bottom">
             <Drawer.Dialog className="school-ropes-sheet">
               <Drawer.Handle />
               {selected ? (
                 <>
-                  <Drawer.Header>
-                    <Drawer.Heading className="school-ropes-sheet-title">
-                      {selected.boxId ? "充电箱" : "公用绳"} · 公用跳绳{" "}
-                      {selected.deviceSn}
-                    </Drawer.Heading>
-                    <p className="school-ropes-sheet-sub">
-                      电量{" "}
-                      {selected.battery != null ? `${selected.battery}%` : "--"}{" "}
-                      ·{" "}
-                      {selectedState === "leased"
-                        ? "当前借用中（课堂租约）"
-                        : selectedState === "offline"
-                          ? "设备故障/离线"
-                          : "在箱空闲 · 未绑定学生"}
-                    </p>
+                  <Drawer.Header className="school-ropes-sheet-head">
+                    <div className="school-ropes-sheet-head-row">
+                      <div>
+                        <Drawer.Heading className="school-ropes-sheet-title">
+                          {formatSheetTitle(selected)}
+                        </Drawer.Heading>
+                        <p className="school-ropes-sheet-sub">
+                          电量{" "}
+                          {selected.battery != null
+                            ? `${selected.battery}%`
+                            : "--"}{" "}
+                          ·{" "}
+                          {selectedState === "leased"
+                            ? selected.ownerStudentName
+                              ? `当前借用人：${selected.ownerStudentName}`
+                              : "当前借用中（课堂租约）"
+                            : selectedState === "offline"
+                              ? "设备故障/离线"
+                              : "在箱空闲 · 未绑定学生"}
+                        </p>
+                      </div>
+                      <Button
+                        variant="ghost"
+                        className="school-ropes-sheet-close"
+                        onPress={() => setSelected(null)}
+                      >
+                        关闭
+                      </Button>
+                    </div>
                   </Drawer.Header>
                   <Drawer.Body className="school-ropes-sheet-body">
                     {selectedState === "offline" ? (
                       <Button
-                        variant="primary"
+                        variant="ghost"
                         className="school-ropes-sheet-action"
                         isDisabled={actions.dockDevice.isPending}
                         onPress={dockSelected}
                       >
-                        重新唤醒检测（插回充电箱）
+                        重新唤醒检测
                       </Button>
                     ) : selectedState === "leased" ? (
                       <Button
-                        variant="primary"
+                        variant="ghost"
                         className="school-ropes-sheet-action"
                         isDisabled={actions.dockDevice.isPending}
                         onPress={dockSelected}
@@ -317,33 +376,50 @@ export function SchoolRopesMonitor({
                     ) : (
                       <div className="school-ropes-sheet-lease">
                         <p>选择本班学生临时代绑（下课回箱自动解绑）</p>
-                        <div className="school-ropes-lease-row">
-                          <Input
-                            aria-label="临时代绑学生编号"
-                            placeholder="粘贴学生编号（学生 id）"
-                            value={leaseStudentId}
-                            onChange={(e) => setLeaseStudentId(e.target.value)}
-                          />
-                          <Button
-                            variant="primary"
-                            isDisabled={actions.autoLease.isPending}
-                            onPress={leaseSelected}
+                        {!resolvedSessionId ? (
+                          <div className="school-ropes-sheet-hint-box">
+                            <span>
+                              当前还没有跳绳场次，先建场后再临时代绑。
+                            </span>
+                            {onGoCreate ? (
+                              <Button
+                                variant="ghost"
+                                className="school-ropes-sheet-action"
+                                onPress={() => {
+                                  setSelected(null);
+                                  onGoCreate();
+                                }}
+                              >
+                                去新建跳绳场次 →
+                              </Button>
+                            ) : null}
+                          </div>
+                        ) : studentsQuery.isLoading ? (
+                          <p
+                            className="school-ropes-sheet-loading"
+                            role="status"
                           >
-                            代绑
-                          </Button>
-                        </div>
-                        {!sessionId ? (
-                          <Button
-                            variant="ghost"
-                            className="school-ropes-sheet-ghost"
-                            onPress={() => {
-                              setSelected(null);
-                              onGoCreate?.();
-                            }}
-                          >
-                            先新建/选一场次，再回此处代绑 →
-                          </Button>
-                        ) : null}
+                            <Spinner size="sm" /> 正在加载本班学生…
+                          </p>
+                        ) : students.length === 0 ? (
+                          <p className="school-ropes-sheet-loading">
+                            当前任教班级暂无可选学生。
+                          </p>
+                        ) : (
+                          <div className="school-ropes-student-grid">
+                            {students.slice(0, 9).map((stu) => (
+                              <Button
+                                key={stu.id}
+                                variant="ghost"
+                                className="school-ropes-student-btn"
+                                isDisabled={actions.autoLease.isPending}
+                                onPress={() => leaseToStudent(stu.id, stu.name)}
+                              >
+                                {stu.name}
+                              </Button>
+                            ))}
+                          </div>
+                        )}
                       </div>
                     )}
                   </Drawer.Body>

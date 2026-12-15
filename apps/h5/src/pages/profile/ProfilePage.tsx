@@ -1,7 +1,7 @@
 import { Button } from "@heroui/react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { useNavigate } from "react-router";
+import { useNavigate, useSearchParams } from "react-router";
 import { selectMobileIdentity } from "../../shared/auth/mobile-auth-requests";
 import { Cell, CellGroup } from "../../shared/components/cell/Cell";
 import { IdentitySheet } from "../../shared/components/identity-sheet/IdentitySheet";
@@ -16,6 +16,7 @@ import {
 import { useMobileIdentities } from "../../shared/hooks/mobile/use-mobile-identities";
 import { useUnreadCount } from "../../shared/hooks/mobile/use-notifications";
 import { usePersonalRopes } from "../../shared/hooks/mobile/use-personal-rope";
+import { useTeacherClasses } from "../../shared/hooks/mobile/use-teacher-classes";
 import { useApiEvents } from "../../shared/stores/api-events";
 import { useSession } from "../../shared/stores/session";
 import { BindChildForm } from "../home/components/bind-child-form/BindChildForm";
@@ -41,14 +42,34 @@ export function ProfilePage() {
   const isParent = identity?.type === "parent";
 
   const poolRopes = useSchoolPoolRopes(isTeacher);
+  const adminClasses = useTeacherClasses("admin");
+  const teachingClasses = useTeacherClasses("teaching");
   const personalRopes = usePersonalRopes(isStudent);
   const bindCode = useStudentBindCode(isStudent);
   const refreshCode = useRefreshBindCode();
   const childrenQuery = useGuardianChildren();
 
+  const [searchParams, setSearchParams] = useSearchParams();
   const [subView, setSubView] = useState<
     "none" | "password" | "bindChild" | "myRopes" | "childRopes"
-  >("none");
+  >(() => {
+    const sub = searchParams.get("sub");
+    if (
+      sub === "password" ||
+      sub === "bindChild" ||
+      sub === "myRopes" ||
+      sub === "childRopes"
+    ) {
+      return sub;
+    }
+    return "none";
+  });
+  const closeSubView = () => {
+    setSubView("none");
+    if (searchParams.get("sub")) {
+      setSearchParams({}, { replace: true });
+    }
+  };
   const [sheetOpen, setSheetOpen] = useState(false);
 
   const identities = identitiesQuery.data?.groups.flatMap((g) => g.items) ?? [];
@@ -76,7 +97,7 @@ export function ProfilePage() {
       <MobileShell
         title="自购跳绳管理"
         identityType={identity?.type}
-        onBack={() => setSubView("none")}
+        onBack={closeSubView}
       >
         <main className="profile-page">
           <PersonalRopeManage mode="student" />
@@ -90,7 +111,7 @@ export function ProfilePage() {
       <MobileShell
         title="孩子自购跳绳"
         identityType={identity?.type}
-        onBack={() => setSubView("none")}
+        onBack={closeSubView}
       >
         <main className="profile-page">
           <PersonalRopeManage mode="parent" />
@@ -104,7 +125,7 @@ export function ProfilePage() {
       <MobileShell
         title="修改登录密码"
         identityType={identity?.type}
-        onBack={() => setSubView("none")}
+        onBack={closeSubView}
       >
         <main className="profile-page">
           <div className="profile-password-box">
@@ -130,7 +151,7 @@ export function ProfilePage() {
       <MobileShell
         title="绑定孩子"
         identityType={identity?.type}
-        onBack={() => setSubView("none")}
+        onBack={closeSubView}
       >
         <main className="profile-page">
           <div className="profile-password-box">
@@ -175,23 +196,63 @@ export function ProfilePage() {
   const myRope = personalRopes.data?.items[0];
   const children = isParent ? (childrenQuery.data?.items ?? []) : [];
 
+  const teacherItems = [
+    ...(adminClasses.query.data?.items ?? []),
+    ...(teachingClasses.query.data?.items ?? []),
+  ];
+  const nameCounts = new Map<string, number>();
+  for (const item of teacherItems) {
+    nameCounts.set(
+      item.teacherName,
+      (nameCounts.get(item.teacherName) ?? 0) + 1,
+    );
+  }
+  const teacherRealName = [...nameCounts.entries()].sort(
+    (a, b) => b[1] - a[1],
+  )[0]?.[0];
+
+  const taughtClassNames = isTeacher
+    ? Array.from(new Set(teacherItems.map((c) => c.className)))
+    : [];
+
+  const displayName = isTeacher
+    ? teacherRealName || identity?.title || "体育教师"
+    : isParent
+      ? children[0]
+        ? `${children[0].studentName}家长`
+        : identity?.title || "学生家长"
+      : identity?.title && identity.title !== "学生"
+        ? identity.title
+        : "学生本人";
+
+  const avatarChar = displayName.slice(0, 1) || "智";
+
   return (
     <MobileShell title="我的" identityType={identity?.type} unread={unread}>
       <main className="profile-page">
         <section className="profile-card" aria-label="当前身份">
           <div className="profile-card-left">
             <div className={avatarClass} aria-hidden="true">
-              {identity?.orgName.slice(0, 1) ?? "智"}
+              {avatarChar}
             </div>
             <div className="profile-head-main">
-              <p className="profile-name">{identity?.orgName ?? "—"}</p>
+              <p className="profile-name">{displayName}</p>
               <p className="profile-sub">{roleLine}</p>
               <p className="profile-desc">
                 {isTeacher
-                  ? "支持课堂群控、连麦 PK 与公用跳绳管理"
+                  ? taughtClassNames.length > 0
+                    ? `任教：${taughtClassNames.join("、")}`
+                    : (identity?.orgName ??
+                      "支持课堂群控、连麦 PK 与公用跳绳管理")
                   : isParent
-                    ? "支持多孩跨校切换与跳绳成长记录查看"
-                    : "个人自购跳绳管理与课堂打卡记录"}
+                    ? `${identity?.orgName ?? ""} · 支持多孩跨校切换`.replace(
+                        /^ · /,
+                        "",
+                      )
+                    : `${identity?.orgName ?? ""} · 个人自购跳绳与打卡记录`.replace(
+                        /^ · /,
+                        "",
+                      )}
               </p>
             </div>
           </div>
@@ -210,7 +271,7 @@ export function ProfilePage() {
               title="学校公用跳绳台账"
               description={
                 poolList.length > 0
-                  ? `共 ${poolList.length} 根 · ${lowCnt} 根低电 · ${faultCnt} 根异常`
+                  ? `已配对 ${poolList.length} 根 · ${lowCnt} 根低电 · ${faultCnt} 根异常`
                   : "查看本校公用跳绳电量与借还状态"
               }
               onPress={() => void navigate("/classroom?sub=devices")}

@@ -1,60 +1,402 @@
-.rope-sessions-state {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 13px;
-  color: #71717a;
-}
-
-.rope-sessions-empty {
-  margin: 0;
-  padding: 16px;
-  border-radius: 18px;
-  background: #fff;
-  border: 1px solid rgba(228, 228, 231, 0.85);
-  font-size: 13px;
-  color: #71717a;
-}
-
-.rope-sessions-title {
-  margin: 14px 0 8px;
-  font-size: 14px;
-  font-weight: 700;
-  color: #18181b;
-}
-
-.rope-sessions-actions {
-  padding: 6px 14px 10px;
-}
-
-.rope-personal-card {
-  margin-bottom: 14px;
-  padding: 16px;
-  border-radius: 18px;
-  background: #fff;
-  border: 1px solid rgba(228, 228, 231, 0.85);
-  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+.rope-sessions-wrap {
   display: flex;
   flex-direction: column;
+  gap: 14px;
+}
+
+.rope-device-card {
+  padding: 14px;
+  border-radius: 18px;
+  background: #fff;
+  border: 1px solid rgba(228, 228, 231, 0.85);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   gap: 10px;
 }
 
-.rope-personal-title {
+.rope-device-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.rope-device-icon {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 14px;
+  background: rgba(16, 185, 129, 0.14);
+  color: #059669;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.rope-device-icon svg {
+  width: 20px;
+  height: 20px;
+}
+
+.rope-device-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.rope-device-meta strong {
+  font-size: 13px;
+  font-weight: 800;
+  color: #18181b;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rope-device-meta span {
+  font-size: 11px;
+  color: #71717a;
+}
+
+.rope-device-meta .rope-device-ok {
+  color: #059669;
+  font-weight: 600;
+}
+
+.rope-device-card .rope-device-btn {
+  flex: none;
+  height: 30px;
+  min-height: 30px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: #f4f4f5;
+  color: #27272a;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.rope-sim-hero {
+  padding: 16px;
+  border-radius: 24px;
+  background: linear-gradient(135deg, #10b981, #14b8a6);
+  color: #fff;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  box-shadow: 0 8px 20px rgba(16, 185, 129, 0.2);
+}
+
+.rope-sim-hero-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.9);
+}
+
+.rope-sim-mode-badge {
+  flex: none;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.2);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.rope-sim-modes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  padding: 4px;
+  border-radius: 16px;
+  background: rgba(0, 0, 0, 0.16);
+}
+
+.rope-sim-modes .rope-sim-mode {
+  width: 100%;
+  min-width: 0;
+  height: 30px;
+  min-height: 30px;
+  padding: 0 4px;
+  border-radius: 12px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.85);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.rope-sim-modes .rope-sim-mode--active {
+  background: #fff;
+  color: #0f172a;
+  font-weight: 800;
+}
+
+.rope-sim-counter {
+  padding: 6px 0;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.rope-sim-counter strong {
+  font-size: 48px;
+  line-height: 1;
+  font-weight: 900;
+}
+
+.rope-sim-counter span {
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.88);
+}
+
+.rope-sim-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.rope-sim-actions .rope-sim-btn {
+  width: 100%;
+  min-width: 0;
+  height: 40px;
+  min-height: 40px;
+  border-radius: 16px;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.rope-sim-actions .rope-sim-btn--primary {
+  background: #fff;
+  color: #047857;
+}
+
+.rope-sim-actions .rope-sim-btn--ghost {
+  background: rgba(255, 255, 255, 0.2);
+  color: #fff;
+}
+
+.rope-session-card {
+  padding: 14px;
+  border-radius: 18px;
+  background: #fff;
+  border: 1px solid rgba(228, 228, 231, 0.85);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.rope-session-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.rope-session-card-head h3 {
   margin: 0;
-  font-size: 14px;
+  font-size: 13px;
+  font-weight: 800;
+  color: #18181b;
+}
+
+.rope-session-card-head span {
+  font-size: 11px;
+  color: #a1a1aa;
+}
+
+.rope-sessions-state,
+.rope-sessions-empty {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 12px;
+  color: #71717a;
+}
+
+.rope-session-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.rope-session-list .rope-session-row {
+  width: 100%;
+  height: auto;
+  padding: 10px 0;
+  border-radius: 0;
+  border-bottom: 1px solid #f4f4f5;
+  background: transparent;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  text-align: left;
+}
+
+.rope-session-list .rope-session-row:last-child {
+  border-bottom: none;
+}
+
+.rope-session-row-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.rope-session-row-main strong {
+  font-size: 13px;
   font-weight: 700;
   color: #18181b;
 }
 
-.rope-personal-bind-row {
-  display: flex;
-  gap: 8px;
-  align-items: center;
+.rope-session-row-main span {
+  font-size: 11px;
+  color: #71717a;
 }
 
-.rope-personal-feedback {
-  margin: 0;
-  font-size: 12px;
+.rope-session-pill {
+  flex: none;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #fffbeb;
+  color: #b45309;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.rope-session-pill--active {
+  background: #ecfdf5;
   color: #059669;
+}
+
+.rope-device-sheet {
+  border-radius: 24px 24px 0 0;
+  padding: 0;
+}
+
+.rope-device-sheet-head {
+  padding: 8px 16px 4px;
+}
+
+.rope-device-sheet-head-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+}
+
+.rope-device-sheet-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 800;
+  color: #18181b;
+}
+
+.rope-device-sheet-sub {
+  margin: 2px 0 0;
+  font-size: 11px;
+  color: #71717a;
+}
+
+.rope-device-sheet-head-row .rope-device-sheet-close {
+  flex: none;
+  height: 28px;
+  min-height: 28px;
+  padding: 0 8px;
+  border-radius: 8px;
+  background: transparent;
+  color: #71717a;
+  font-size: 12px;
   font-weight: 600;
+}
+
+.rope-device-sheet-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 8px 16px calc(22px + env(safe-area-inset-bottom, 0px));
+}
+
+.rope-device-bound-row {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #f4f4f5;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.rope-device-bound-row strong {
+  display: block;
+  font-size: 13px;
+  color: #18181b;
+}
+
+.rope-device-bound-row span {
+  font-size: 11px;
+  color: #059669;
+}
+
+.rope-device-bound-row .rope-device-unbind {
+  flex: none;
+  height: 28px;
+  min-height: 28px;
+  padding: 0 10px;
+  border-radius: 8px;
+  background: rgba(244, 63, 94, 0.14);
+  color: #e11d48;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.rope-device-input-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.rope-device-input-row .rope-device-input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.rope-device-input-row .rope-device-confirm {
+  flex: none;
+  height: 40px;
+  min-height: 40px;
+  padding: 0 18px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #10b981, #14b8a6);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.rope-device-err {
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: rgba(244, 63, 94, 0.1);
+  color: #e11d48;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.rope-device-sheet-body .rope-device-ble {
+  width: 100%;
+  height: 40px;
+  min-height: 40px;
+  border-radius: 12px;
+  background: #f4f4f5;
+  color: #3f3f46;
+  font-size: 12px;
+  font-weight: 700;
 }

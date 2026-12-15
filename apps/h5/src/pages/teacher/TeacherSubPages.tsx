@@ -149,13 +149,13 @@ export function TeacherAlertsPage() {
 
   return (
     <MobileShell
-      title="班级学情预警"
+      title="作业未交预警"
       identityType={identity?.type}
       onBack={() => void navigate("/", { replace: true })}
     >
       <main className="teacher-sub-page">
         <div className="teacher-sub-banner">
-          系统根据作业打卡进度自动识别需重点跟进的班级与运动任务，便于及时家校沟通。
+          根据跳绳作业打卡进度自动识别需重点跟进的班级任务。
         </div>
         {tasksQuery.isLoading ? (
           <p className="teacher-sub-empty" role="status">
@@ -163,45 +163,57 @@ export function TeacherAlertsPage() {
           </p>
         ) : items.length === 0 ? (
           <p className="teacher-sub-empty">
-            近期全部运动任务均已完成，暂无学情预警。
+            近期全部跳绳作业均已完成，暂无未交预警。
           </p>
         ) : (
-          items.map(({ task, expected, completed, missing }) => (
-            <div key={task.id} className="teacher-sub-card">
-              <div className="teacher-sub-card-top">
-                <p className="teacher-sub-title">
-                  {task.label || task.sportItemName}
+          items.map(({ task, expected, completed, missing }) => {
+            const classNames = task.deliveries
+              .map((d) => d.className)
+              .join("、");
+            return (
+              <div key={task.id} className="teacher-sub-card">
+                <div className="teacher-sub-card-top">
+                  <p className="teacher-sub-title">
+                    {task.label || task.sportItemName}
+                  </p>
+                  <span className="teacher-sub-chip teacher-sub-chip--rose">
+                    {missing} 人未交
+                  </span>
+                </div>
+                <p className="teacher-sub-desc">
+                  {classNames} · 已完成 {completed}/{expected} 人 · 截止{" "}
+                  {formatShanghaiDateTime(task.deadline)}
                 </p>
-                <span className="teacher-sub-chip teacher-sub-chip--rose">
-                  {missing} 人未完成
-                </span>
+                <div className="teacher-sub-actions">
+                  <Button
+                    variant="ghost"
+                    className="teacher-sub-btn teacher-sub-btn--primary"
+                    onPress={() =>
+                      void navigate(
+                        `/classes?tab=homework&taskId=${encodeURIComponent(task.id)}`,
+                      )
+                    }
+                  >
+                    查看明细
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    className="teacher-sub-btn teacher-sub-btn--secondary"
+                    onPress={() =>
+                      useApiEvents
+                        .getState()
+                        .notifySuccess(
+                          "「一键提醒未交家长」正在开发中，敬请期待",
+                          "敬请期待",
+                        )
+                    }
+                  >
+                    提醒家长
+                  </Button>
+                </div>
               </div>
-              <p className="teacher-sub-desc">
-                项目：{task.sportItemName} · 当前完成 {completed}/{expected} 人
-                · 截止 {formatShanghaiDateTime(task.deadline)}
-              </p>
-              <div className="teacher-sub-actions">
-                <Button
-                  variant="ghost"
-                  className="teacher-sub-btn teacher-sub-btn--primary"
-                  onPress={() => void navigate("/classes?tab=homework")}
-                >
-                  查看明细
-                </Button>
-                <Button
-                  variant="ghost"
-                  className="teacher-sub-btn teacher-sub-btn--secondary"
-                  onPress={() =>
-                    useApiEvents
-                      .getState()
-                      .notifySuccess("已记录跟进提醒", "操作成功")
-                  }
-                >
-                  标记已跟进
-                </Button>
-              </div>
-            </div>
-          ))
+            );
+          })
         )}
       </main>
     </MobileShell>

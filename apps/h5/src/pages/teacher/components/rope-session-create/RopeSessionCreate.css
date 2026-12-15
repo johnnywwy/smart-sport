@@ -9,8 +9,8 @@
   align-items: center;
   gap: 8px;
   margin: 0;
-  color: var(--muted, #667085);
-  font-size: 14px;
+  color: #71717a;
+  font-size: 13px;
 }
 
 .rope-session-create-field {
@@ -19,41 +19,73 @@
   gap: 6px;
 }
 
-.rope-session-create-row {
-  display: flex;
-  flex-wrap: wrap;
+.rope-session-create-label {
+  font-size: 12px;
+  font-weight: 700;
+  color: #71717a;
+}
+
+.rope-session-create-input {
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.rope-session-create-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
 }
 
-.rope-session-create-chip {
-  min-height: 44px;
+.rope-session-create-grid .rope-session-create-option {
+  width: 100%;
+  min-width: 0;
+  height: 38px;
+  min-height: 38px;
+  padding: 0 6px;
+  border-radius: 12px;
+  border: 1px solid rgba(228, 228, 231, 0.95);
+  background: #fff;
+  color: #3f3f46;
+  font-size: 11px;
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.rope-session-create-classes {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.rope-session-create-class {
-  justify-content: flex-start;
-  min-height: 44px;
-  text-align: left;
+.rope-session-create-grid .rope-session-create-option--active {
+  border-color: #10b981;
+  background: rgba(16, 185, 129, 0.1);
+  color: #047857;
 }
 
 .rope-session-create-error {
   margin: 0;
-  color: var(--danger, #d92d20);
-  font-size: 14px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: rgba(244, 63, 94, 0.1);
+  color: #e11d48;
+  font-size: 12px;
+  font-weight: 600;
 }
 
-.rope-session-create-submit {
-  min-height: 48px;
+.rope-session-create .rope-session-create-submit {
+  width: 100%;
+  min-height: 46px;
+  border-radius: 16px;
+  background: linear-gradient(135deg, #10b981, #14b8a6);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 800;
+  box-shadow: 0 6px 16px rgba(16, 185, 129, 0.25);
 }
 
 .rope-session-create-hint {
   margin: 0;
-  color: var(--muted, #667085);
-  font-size: 13px;
-  line-height: 1.6;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #f8fafc;
+  color: #71717a;
+  font-size: 12px;
+  line-height: 1.5;
 }

@@ -1,30 +1,23 @@
 import { Button, Input, Label, Spinner } from "@heroui/react";
 import { createIdempotencyKey } from "@smart-sport/api-client";
 import type { CreateRopeSession } from "@smart-sport/contracts";
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useTeacherClasses } from "../../../../shared/hooks/mobile/use-teacher-classes";
 import { useTeacherRopeActions } from "../../../../shared/hooks/mobile/use-teacher-rope";
 import "./RopeSessionCreate.css";
 
-type RopeSessionType = CreateRopeSession["sessionType"];
 type RopeSessionMode = CreateRopeSession["mode"];
-
-const TYPE_OPTIONS: { value: RopeSessionType; label: string }[] = [
-  { value: "practice", label: "练习" },
-  { value: "test", label: "测试" },
-  { value: "competition", label: "比赛" },
-];
 
 const MODE_OPTIONS: { value: RopeSessionMode; label: string }[] = [
   { value: "countdown_60", label: "1分钟定时" },
   { value: "countdown_120", label: "2分钟耐力" },
   { value: "free", label: "自由跳" },
-  { value: "target_count", label: "目标计数" },
 ];
 
 /**
- * 新建跳绳场次（T-235）：只列本人任教班级（服务端范围），
- * 模式与类型按契约枚举；目标计数模式必须填目标值。创建成功回调进群控台。
+ * 新建跳绳场次（1:1 还原设计稿方案 B createSession，接真实 T-235 接口）：
+ * 严格三段式：场次名称 → 上课班级（3 列描边圆角卡片）→ 跳绳模式（3 列描边圆角卡片）→ 满宽翠绿按钮。
+ * 选中班级或切换模式时自动拼接默认场次名称，用户手动编辑后保留输入。
  */
 export function RopeSessionCreate({
   onCreated,
@@ -34,22 +27,42 @@ export function RopeSessionCreate({
   const { calendarQuery, query } = useTeacherClasses();
   const actions = useTeacherRopeActions();
   const [title, setTitle] = useState("");
-  const [sessionType, setSessionType] = useState<RopeSessionType>("practice");
+  const [titleTouched, setTitleTouched] = useState(false);
   const [mode, setMode] = useState<RopeSessionMode>("countdown_60");
-  const [targetText, setTargetText] = useState("");
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [error, setError] = useState<string | null>(null);
   const [idemKey] = useState(() => createIdempotencyKey());
 
   const academicYearId = calendarQuery.data?.academicYear?.id;
   const semesterId = calendarQuery.data?.semester?.id;
-  const options = query.data?.items ?? [];
-  const targetValue = Number(targetText);
-  const targetValid =
-    mode !== "target_count" ||
-    (Number.isInteger(targetValue) &&
-      targetValue > 0 &&
-      targetValue <= 10000000);
+  const options = useMemo(
+    () =>
+      Array.from(
+        new Map(
+          (query.data?.items ?? []).map(
+            (item) => [item.classId, item] as const,
+          ),
+        ).values(),
+      ),
+    [query.data?.items],
+  );
+
+  useEffect(() => {
+    if (selected.size === 0 && options[0]) {
+      setSelected(new Set([options[0].classId]));
+    }
+  }, [options, selected.size]);
+
+  const firstSelectedClass = options.find((o) => selected.has(o.classId));
+  const modeLabel =
+    MODE_OPTIONS.find((o) => o.value === mode)?.label ?? "1分钟定时";
+
+  useEffect(() => {
+    if (titleTouched) return;
+    if (firstSelectedClass) {
+      setTitle(`${firstSelectedClass.className} · ${modeLabel}`);
+    }
+  }, [firstSelectedClass, modeLabel, titleTouched]);
 
   const toggle = (classId: string) => {
     setSelected((prev) => {
@@ -66,12 +79,13 @@ export function RopeSessionCreate({
       setError("学校尚未设置当前学年学期，暂时无法建场。");
       return;
     }
-    if (!title.trim()) {
+    const finalTitle =
+      title.trim() ||
+      (firstSelectedClass
+        ? `${firstSelectedClass.className} · ${modeLabel}`
+        : "");
+    if (!finalTitle) {
       setError("请填写场次名称。");
-      return;
-    }
-    if (!targetValid) {
-      setError("目标计数模式必须填写正整数目标值。");
       return;
     }
     if (selected.size === 0) {
@@ -83,10 +97,9 @@ export function RopeSessionCreate({
         body: {
           academicYearId,
           semesterId,
-          sessionType,
-          title: title.trim(),
+          sessionType: "practice",
+          title: finalTitle,
           mode,
-          targetValue: mode === "target_count" ? targetValue : undefined,
           classIds: [...selected],
         },
         idempotencyKey: idemKey,
@@ -124,96 +137,83 @@ export function RopeSessionCreate({
   return (
     <div className="rope-session-create">
       <div className="rope-session-create-field">
-        <Label>场次名称</Label>
+        <Label className="rope-session-create-label">场次名称</Label>
         <Input
           aria-label="场次名称"
           placeholder="如 初二(3)班 · 1分钟定时"
+          className="rope-session-create-input"
           value={title}
-          onChange={(e) => setTitle(e.target.value)}
+          onChange={(e) => {
+            setTitleTouched(true);
+            setTitle(e.target.value);
+          }}
         />
       </div>
+
       <div className="rope-session-create-field">
-        <Label>场次类型</Label>
-        <div
-          className="rope-session-create-row"
-          role="radiogroup"
-          aria-label="场次类型"
-        >
-          {TYPE_OPTIONS.map((o) => (
-            <Button
-              key={o.value}
-              variant={sessionType === o.value ? "primary" : "outline"}
-              aria-pressed={sessionType === o.value}
-              className="rope-session-create-chip"
-              onPress={() => setSessionType(o.value)}
-            >
-              {o.label}
-            </Button>
-          ))}
-        </div>
-      </div>
-      <div className="rope-session-create-field">
-        <Label>跳绳模式</Label>
-        <div
-          className="rope-session-create-row"
-          role="radiogroup"
-          aria-label="跳绳模式"
-        >
-          {MODE_OPTIONS.map((o) => (
-            <Button
-              key={o.value}
-              variant={mode === o.value ? "primary" : "outline"}
-              aria-pressed={mode === o.value}
-              className="rope-session-create-chip"
-              onPress={() => setMode(o.value)}
-            >
-              {o.label}
-            </Button>
-          ))}
-        </div>
-      </div>
-      {mode === "target_count" ? (
-        <div className="rope-session-create-field">
-          <Label>目标次数</Label>
-          <Input
-            aria-label="目标次数"
-            inputMode="numeric"
-            placeholder="如 180"
-            value={targetText}
-            onChange={(e) => setTargetText(e.target.value)}
-          />
-        </div>
-      ) : null}
-      <div className="rope-session-create-field">
-        <Label>上课班级</Label>
+        <Label className="rope-session-create-label">上课班级</Label>
         {options.length === 0 ? (
           <p className="rope-session-create-hint">本学期还没有任教班级记录。</p>
         ) : (
-          <div className="rope-session-create-classes">
+          <div className="rope-session-create-grid">
             {options.map((item) => {
               const active = selected.has(item.classId);
               return (
                 <Button
                   key={item.id}
-                  variant={active ? "primary" : "outline"}
+                  variant="ghost"
                   aria-pressed={active}
-                  className="rope-session-create-class"
+                  className={
+                    active
+                      ? "rope-session-create-option rope-session-create-option--active"
+                      : "rope-session-create-option"
+                  }
                   onPress={() => toggle(item.classId)}
                 >
-                  {item.className} ·{" "}
-                  {item.classKind === "admin" ? "行政班" : "教学班"}
+                  {item.className}
                 </Button>
               );
             })}
           </div>
         )}
       </div>
+
+      <div className="rope-session-create-field">
+        <Label className="rope-session-create-label">跳绳模式</Label>
+        <div
+          className="rope-session-create-grid"
+          role="radiogroup"
+          aria-label="跳绳模式"
+        >
+          {MODE_OPTIONS.map((o) => {
+            const active = mode === o.value;
+            return (
+              <Button
+                key={o.value}
+                variant="ghost"
+                aria-pressed={active}
+                className={
+                  active
+                    ? "rope-session-create-option rope-session-create-option--active"
+                    : "rope-session-create-option"
+                }
+                onPress={() => setMode(o.value)}
+              >
+                {o.label}
+              </Button>
+            );
+          })}
+        </div>
+      </div>
+
       {error ? (
         <p className="rope-session-create-error" role="alert">
           {error}
         </p>
       ) : null}
+
       <Button
+        variant="ghost"
         className="rope-session-create-submit"
         isDisabled={actions.createSession.isPending}
         onPress={submit}

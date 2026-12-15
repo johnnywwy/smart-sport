@@ -1,6 +1,5 @@
-import { Button, Input, Spinner } from "@heroui/react";
+import { Button, Drawer, Input, Spinner } from "@heroui/react";
 import { useState } from "react";
-import { Cell, CellGroup } from "../../../../shared/components/cell/Cell";
 import {
   useClaimPersonalRope,
   usePersonalRopes,
@@ -10,123 +9,116 @@ import {
   useClassStudents,
   useTeacherClasses,
 } from "../../../../shared/hooks/mobile/use-teacher-classes";
+import { useApiEvents } from "../../../../shared/stores/api-events";
 import "./ClassStudents.css";
 
 /**
- * 班级学生名单（T-214）：搜索只过滤服务端结果；每行支持老师现场协助学生绑定自购跳绳。
+ * 班级学生名单（1:1 还原设计稿方案 B classStudents + studentDetail 协助绑绳）：
+ * 顶部白卡汇总人数与「+ 新建本班跳绳」入口；搜索框实时过滤；
+ * 点任意学生打开毛玻璃底部抽屉查看个人跳绳并协助绑定/解绑。
  */
 export function ClassStudents({
   kind,
   classId,
   className,
-  onBack,
+  onCreateSession,
 }: {
   kind: "admin" | "teaching";
   classId: string;
   className: string;
-  onBack: () => void;
+  onBack?: () => void;
+  onCreateSession?: () => void;
 }) {
   const [keyword, setKeyword] = useState("");
-  const [bindTarget, setBindTarget] = useState<{
+  const [activeStudent, setActiveStudent] = useState<{
     id: string;
     name: string;
+    studentNo: string;
   } | null>(null);
   const [ropeCode, setRopeCode] = useState("");
-  const [bindMsg, setBindMsg] = useState<string | null>(null);
+  const [bindErr, setBindErr] = useState<string | null>(null);
   const { calendar } = useTeacherClasses();
   const query = useClassStudents(kind, classId, calendar, keyword);
   const personalRopes = usePersonalRopes();
   const claimMutation = useClaimPersonalRope();
   const unbindMutation = useUnbindPersonalRope();
+
   const items = query.data?.items ?? [];
   const ropeByStudent = new Map(
     (personalRopes.data?.items ?? [])
       .filter((r) => r.ownerStudentId)
       .map((r) => [r.ownerStudentId as string, r] as const),
   );
+  const activeRope = activeStudent
+    ? ropeByStudent.get(activeStudent.id)
+    : undefined;
 
-  const handleUnbind = async (
-    studentName: string,
-    deviceId: string,
-    deviceSn: string,
-    version: number,
-  ) => {
-    setBindMsg(null);
+  const handleUnbind = async () => {
+    if (!activeStudent || !activeRope) return;
+    setBindErr(null);
     try {
-      await unbindMutation.mutateAsync({ deviceId, version });
-      setBindMsg(`已解绑 ${studentName} 的自购跳绳 ${deviceSn}`);
+      await unbindMutation.mutateAsync({
+        deviceId: activeRope.id,
+        version: activeRope.version,
+      });
+      useApiEvents
+        .getState()
+        .notifySuccess(
+          `已协助解绑 ${activeStudent.name} 的自购跳绳`,
+          "操作成功",
+        );
     } catch (e) {
-      setBindMsg(e instanceof Error ? e.message : "解绑失败，请重试");
+      setBindErr(e instanceof Error ? e.message : "解绑失败，请重试");
     }
   };
 
   const submitAssistBind = async () => {
-    if (!bindTarget) return;
+    if (!activeStudent) return;
     const code = ropeCode.trim();
     if (code.length < 2) {
-      setBindMsg("请输入或扫描学生的跳绳编号");
+      setBindErr("请输入或扫描学生的绳柄编号");
       return;
     }
-    setBindMsg(null);
+    setBindErr(null);
     try {
-      await claimMutation.mutateAsync({ code, studentId: bindTarget.id });
-      setBindMsg(`已成功将跳绳 ${code} 绑定到 ${bindTarget.name}`);
+      await claimMutation.mutateAsync({ code, studentId: activeStudent.id });
       setRopeCode("");
-      setBindTarget(null);
+      useApiEvents
+        .getState()
+        .notifySuccess(
+          `已协助 ${activeStudent.name} 绑定跳绳 ${code}`,
+          "绑定成功",
+        );
     } catch (e) {
-      setBindMsg(e instanceof Error ? e.message : "绑定失败，请重试");
+      setBindErr(e instanceof Error ? e.message : "绑定失败，请重试");
     }
   };
 
   return (
-    <section aria-label={`${className}学生名单`}>
-      <div className="class-students-head">
-        <Button variant="ghost" size="sm" onPress={onBack}>
-          ‹ 返回班级
-        </Button>
-        <h2>{className}</h2>
+    <section className="class-students" aria-label={`${className}学生名单`}>
+      <div className="class-students-summary">
+        <strong>
+          {className} · {items.length} 名学生
+        </strong>
+        {onCreateSession ? (
+          <Button
+            variant="ghost"
+            className="class-students-create-btn"
+            onPress={onCreateSession}
+          >
+            + 新建本班跳绳
+          </Button>
+        ) : null}
       </div>
+
       <Input
         aria-label="搜索学生姓名或学号"
+        className="class-students-search"
         value={keyword}
         onChange={(e) => setKeyword(e.target.value)}
         placeholder="搜索姓名或学号"
       />
-      {bindTarget && (
-        <div className="class-students-bind-box">
-          <div className="class-students-bind-head">
-            <strong>协助 {bindTarget.name} 绑定自购跳绳</strong>
-            <Button
-              size="sm"
-              variant="ghost"
-              onPress={() => setBindTarget(null)}
-            >
-              取消
-            </Button>
-          </div>
-          <div className="class-students-bind-row">
-            <Input
-              aria-label="跳绳编号"
-              placeholder="扫描或输入绳柄编号（新绳自动入库）"
-              value={ropeCode}
-              onChange={(e) => setRopeCode(e.target.value)}
-            />
-            <Button
-              size="sm"
-              variant="primary"
-              isDisabled={claimMutation.isPending}
-              onPress={() => void submitAssistBind()}
-            >
-              确认绑定
-            </Button>
-          </div>
-        </div>
-      )}
-      {bindMsg && (
-        <p role="status" className="class-students-bind-msg">
-          {bindMsg}
-        </p>
-      )}
+
       {query.isLoading ? (
         <p className="class-students-state" role="status">
           <Spinner size="sm" /> 正在加载名单…
@@ -143,62 +135,138 @@ export function ClassStudents({
           </Button>
         </div>
       ) : items.length === 0 ? (
-        <p className="class-students-state">这个班还没有学生。</p>
+        <p className="class-students-empty">这个班还没有学生。</p>
       ) : (
-        <>
-          <p className="class-students-count">共 {items.length} 人</p>
-          <CellGroup>
-            {items.map((item) => {
-              const boundRope = ropeByStudent.get(item.id);
-              const descParts = [
-                item.className === className ? null : item.className,
-                boundRope ? `自购绳：${boundRope.deviceSn}` : null,
-              ].filter(Boolean);
-              return (
-                <div key={item.id} className="class-students-item">
-                  <Cell
-                    title={item.name}
-                    value={item.studentNo}
-                    description={
-                      descParts.length > 0 ? descParts.join(" · ") : undefined
+        <div className="class-students-list">
+          {items.map((item) => {
+            const boundRope = ropeByStudent.get(item.id);
+            return (
+              <Button
+                key={item.id}
+                variant="ghost"
+                className="class-students-row"
+                onPress={() => {
+                  setActiveStudent({
+                    id: item.id,
+                    name: item.name,
+                    studentNo: item.studentNo,
+                  });
+                  setRopeCode("");
+                  setBindErr(null);
+                }}
+              >
+                <span className="class-students-row-main">
+                  <strong>
+                    {item.name} <small>{item.studentNo}</small>
+                  </strong>
+                  <span>
+                    {boundRope
+                      ? `自购绳：${boundRope.deviceSn}`
+                      : "未绑自购绳（点击协助绑定）"}
+                  </span>
+                </span>
+                <span className="class-students-row-right">
+                  <span
+                    className={
+                      boundRope
+                        ? "class-students-tag class-students-tag--bound"
+                        : "class-students-tag"
                     }
-                  />
-                  <div className="class-students-item-actions">
-                    {boundRope && (
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        isDisabled={unbindMutation.isPending}
-                        onPress={() =>
-                          void handleUnbind(
-                            item.name,
-                            boundRope.id,
-                            boundRope.deviceSn,
-                            boundRope.version,
-                          )
-                        }
-                      >
-                        解绑
-                      </Button>
-                    )}
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      onPress={() => {
-                        setBindTarget({ id: item.id, name: item.name });
-                        setRopeCode("");
-                        setBindMsg(null);
-                      }}
-                    >
-                      {boundRope ? "换绑" : "协助绑绳"}
-                    </Button>
-                  </div>
-                </div>
-              );
-            })}
-          </CellGroup>
-        </>
+                  >
+                    {boundRope ? "已绑绳" : "协助绑绳"}
+                  </span>
+                  <span aria-hidden="true">›</span>
+                </span>
+              </Button>
+            );
+          })}
+        </div>
       )}
+
+      <Drawer
+        isOpen={activeStudent != null}
+        onOpenChange={(open) => {
+          if (!open) setActiveStudent(null);
+        }}
+      >
+        <Drawer.Backdrop variant="blur">
+          <Drawer.Content placement="bottom">
+            <Drawer.Dialog className="class-students-sheet">
+              <Drawer.Handle />
+              {activeStudent ? (
+                <>
+                  <Drawer.Header className="class-students-sheet-head">
+                    <div className="class-students-sheet-head-row">
+                      <div>
+                        <Drawer.Heading className="class-students-sheet-title">
+                          {activeStudent.name} · {className}
+                        </Drawer.Heading>
+                        <p className="class-students-sheet-sub">
+                          学号 {activeStudent.studentNo} ·
+                          仅展示跳绳绑定，不展示敏感证件
+                        </p>
+                      </div>
+                      <Button
+                        variant="ghost"
+                        className="class-students-sheet-close"
+                        onPress={() => setActiveStudent(null)}
+                      >
+                        关闭
+                      </Button>
+                    </div>
+                  </Drawer.Header>
+                  <Drawer.Body className="class-students-sheet-body">
+                    {activeRope ? (
+                      <div className="class-students-bound-box">
+                        <div>
+                          <strong>{activeRope.deviceSn}</strong>
+                          <span>
+                            已绑定个人专属绳
+                            {activeRope.battery != null
+                              ? ` · 电量 ${activeRope.battery}%`
+                              : ""}
+                          </span>
+                        </div>
+                        <Button
+                          variant="ghost"
+                          className="class-students-unbind-btn"
+                          isDisabled={unbindMutation.isPending}
+                          onPress={() => void handleUnbind()}
+                        >
+                          解绑
+                        </Button>
+                      </div>
+                    ) : (
+                      <div className="class-students-bind-row">
+                        <Input
+                          aria-label="输入绳柄编号协助绑定"
+                          placeholder="输入绳柄编号协助绑定"
+                          className="class-students-bind-input"
+                          value={ropeCode}
+                          onChange={(e) => setRopeCode(e.target.value)}
+                        />
+                        <Button
+                          variant="ghost"
+                          className="class-students-bind-btn"
+                          isDisabled={claimMutation.isPending}
+                          onPress={() => void submitAssistBind()}
+                        >
+                          协助绑定
+                        </Button>
+                      </div>
+                    )}
+                    {bindErr ? (
+                      <p className="class-students-err" role="alert">
+                        {bindErr}
+                      </p>
+                    ) : null}
+                  </Drawer.Body>
+                </>
+              ) : null}
+            </Drawer.Dialog>
+          </Drawer.Content>
+        </Drawer.Backdrop>
+      </Drawer>
     </section>
   );
 }

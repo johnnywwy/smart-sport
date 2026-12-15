@@ -1,5 +1,25 @@
 # 地基 M1 进度记录
 
+## 2026-12-16 · 补齐演示种子闭环并修 H5 口径（T-235）
+
+- 演示种子补齐任教关系（`ensureTeacherAssignment`）、演示学生登录账号
+  （`ensureDemoStudentLogin`：用户 + student 身份 + 索引回填 + 登录映射）、
+  个人绳（`ensureDemoPersonalRope`）；`teacher.demo` 登录后首页显示
+  「任教 4 个班」，课堂可建场次。手工补的场次 id 须用 UUIDv7 格式，
+  否则列表接口校验拒绝。
+- 模拟器上报改为学生行 id：契约 `ropeStudentSessionItemSchema.studentId`
+  新增可空字段，后端 `studentSessions` 按 `studentRowsForUser` 同源返回，
+  前端不再传 identity.id；无映射时禁用开始并提示。
+- 家长代绑个人绳改走监护关系：仓储新增 `studentRowsForGuardian`
+  （`guardianLinks.userId` → 学生行），契约 `guardianChildSchema.studentId`
+  新增，家长页按学生行 id 过滤，不再与索引 id 比对。
+- 课堂四瓷砖按设计稿校色（500 原色、15% 底色、16px 圆角、36px 图标块、
+  按压缩放），告警横幅与近期场次卡同步；公用绳电量条改用 HeroUI
+  `ProgressBar`（翡翠/琥珀填充 + 深色轨道）。
+- 验证：contracts/server/h5 类型检查通过；H5 测试 33 项通过；原生元素
+  审计 0 处；`scripts/check-ui.mjs` 通过；种子在本地库幂等重跑通过，
+  任课/学生映射/进行中场次接口实测返回。
+
 ## 2026-12-15 · H5 按设计稿补齐登录、大屏遥控、随堂考勤、PK 直播与作业页（T-235）
 
 - 登录页与身份选择页按设计稿卡片版式重排：翡翠绿 hero 卡 + 白色表单卡，

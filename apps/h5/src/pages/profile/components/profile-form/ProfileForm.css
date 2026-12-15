@@ -20,7 +20,12 @@
   font-size: 14px;
 }
 
-.profile-form-submit {
+.profile-form .profile-form-submit {
   width: 100%;
-  min-height: 48px;
+  min-height: 46px;
+  border-radius: 16px;
+  background: linear-gradient(135deg, #10b981, #14b8a6);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 800;
 }

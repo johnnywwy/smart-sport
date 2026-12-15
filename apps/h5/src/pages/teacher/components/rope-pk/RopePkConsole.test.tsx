@@ -29,6 +29,6 @@ describe("连麦 PK 控场页（T-239）", () => {
 
   it("无本班场次时提示先建场", () => {
     const markup = render();
-    expect(markup).toContain("先回班级列表新建一场");
+    expect(markup).toContain("先新建一场");
   });
 });

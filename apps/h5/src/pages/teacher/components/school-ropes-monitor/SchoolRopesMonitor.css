@@ -15,7 +15,19 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 10px;
+}
+
+.school-ropes-alert .school-ropes-wake-btn {
+  flex: none;
+  height: 28px;
+  min-height: 28px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: #f59e0b;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 800;
 }
 
 .school-ropes-seg {
@@ -52,14 +64,24 @@
   gap: 10px;
 }
 
-.school-ropes-card {
+.school-ropes-grid .school-ropes-card {
+  width: 100%;
+  min-width: 0;
+  height: auto;
   padding: 12px;
   border-radius: 16px;
   background: #fff;
   border: 1px solid rgba(228, 228, 231, 0.85);
+  text-align: left;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+}
+
+.school-ropes-card-inner {
   display: flex;
   flex-direction: column;
   gap: 8px;
+  width: 100%;
+  min-width: 0;
 }
 
 .school-ropes-card-top {
@@ -71,7 +93,7 @@
 
 .school-ropes-card-top strong {
   font-size: 12px;
-  font-weight: 700;
+  font-weight: 800;
   color: #18181b;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -119,6 +141,13 @@
   white-space: nowrap;
 }
 
+.school-ropes-bat-block {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  width: 100%;
+}
+
 .school-ropes-bat-row {
   display: flex;
   justify-content: space-between;
@@ -126,21 +155,32 @@
   color: #71717a;
 }
 
-.school-ropes-bar-track {
+.school-ropes-bar {
+  display: block;
+  width: 100%;
+}
+
+.school-ropes-bar .school-ropes-bar-track {
+  display: block;
+  position: relative;
   width: 100%;
   height: 6px;
   border-radius: 999px;
-  background: #f4f4f5;
+  background: rgba(24, 24, 27, 0.08);
   overflow: hidden;
 }
 
-.school-ropes-bar-fill {
+.school-ropes-bar .school-ropes-bar-fill {
+  display: block;
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
   height: 100%;
   border-radius: 999px;
   background: #10b981;
 }
 
-.school-ropes-bar-fill--low {
+.school-ropes-bar--low .school-ropes-bar-fill {
   background: #f59e0b;
 }
 
@@ -155,81 +195,109 @@
   text-align: center;
 }
 
-.school-ropes-alert {
+.school-ropes-sheet {
+  border-radius: 24px 24px 0 0;
+  padding: 0;
+}
+
+.school-ropes-sheet-head {
+  padding: 8px 16px 4px;
+}
+
+.school-ropes-sheet-head-row {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
-  gap: 10px;
-}
-.school-ropes-wake-btn {
-  flex: none;
-  height: 28px;
-  min-height: 28px;
-  padding: 0 12px;
-  border-radius: 999px;
-  background: #f59e0b;
-  color: #fff;
-  font-size: 11px;
-  font-weight: 800;
-}
-.school-ropes-grid .school-ropes-card {
-  width: 100%;
-  height: auto;
-  padding: 12px;
-  text-align: left;
-}
-.school-ropes-card-inner {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
+  gap: 12px;
   width: 100%;
 }
-.school-ropes-bat-block {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
+
 .school-ropes-sheet-title {
+  margin: 0;
   font-size: 15px;
   font-weight: 800;
   color: #18181b;
 }
+
 .school-ropes-sheet-sub {
   margin: 2px 0 0;
   font-size: 11px;
   color: #71717a;
 }
+
+.school-ropes-sheet-head-row .school-ropes-sheet-close {
+  flex: none;
+  height: 28px;
+  min-height: 28px;
+  padding: 0 8px;
+  border-radius: 8px;
+  background: transparent;
+  color: #71717a;
+  font-size: 12px;
+  font-weight: 600;
+}
+
 .school-ropes-sheet-body {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  padding: 4px 16px calc(20px + env(safe-area-inset-bottom, 0px));
+  padding: 8px 16px calc(22px + env(safe-area-inset-bottom, 0px));
 }
-.school-ropes-sheet-action {
+
+.school-ropes-sheet-body .school-ropes-sheet-action {
   width: 100%;
   min-height: 44px;
   border-radius: 14px;
+  background: linear-gradient(135deg, #10b981, #14b8a6);
+  color: #fff;
+  font-size: 13px;
   font-weight: 800;
 }
+
 .school-ropes-sheet-lease {
   display: flex;
   flex-direction: column;
   gap: 10px;
 }
+
 .school-ropes-sheet-lease p {
   margin: 0;
   font-size: 11px;
   color: #71717a;
 }
-.school-ropes-lease-row {
+
+.school-ropes-sheet-hint-box {
   display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-size: 12px;
+  color: #71717a;
+}
+
+.school-ropes-sheet-loading {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 12px;
+  color: #71717a;
+}
+
+.school-ropes-student-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
 }
-.school-ropes-lease-row input {
-  flex: 1 1 auto;
+
+.school-ropes-student-grid .school-ropes-student-btn {
+  width: 100%;
   min-width: 0;
-}
-.school-ropes-sheet-ghost {
-  color: #059669;
+  height: 38px;
+  min-height: 38px;
+  padding: 0 8px;
+  border-radius: 12px;
+  background: #f4f4f5;
+  color: #18181b;
+  font-size: 12px;
   font-weight: 700;
 }

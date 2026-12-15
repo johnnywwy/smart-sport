@@ -87,6 +87,8 @@
   gap: 6px;
 }
 .rope-homework-deadlines .rope-homework-deadline {
+  width: 100%;
+  min-width: 0;
   height: 40px;
   border-radius: 12px;
   border: 1px solid rgba(228, 228, 231, 0.9);

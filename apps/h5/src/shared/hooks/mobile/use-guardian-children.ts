@@ -21,8 +21,10 @@ function childrenKey() {
 export function useGuardianChildren() {
   const generation = useSession((s) => s.generation);
   const identityId = useSession((s) => s.currentIdentity?.id);
+  const identityType = useSession((s) => s.currentIdentity?.type);
   return useQuery({
     queryKey: ["mobile", generation, identityId, "guardian-children"],
+    enabled: Boolean(identityId && identityType === "parent"),
     queryFn: ({ signal }) =>
       apiClient.request(
         "/api/v1/mobile/guardian/children",

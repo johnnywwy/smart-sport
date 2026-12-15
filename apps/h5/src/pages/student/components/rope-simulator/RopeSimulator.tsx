@@ -15,6 +15,7 @@ import "./RopeSimulator.css";
 
 type Props = {
   sessionId: string;
+  studentId: string | null;
   canReport: boolean;
 };
 
@@ -23,7 +24,7 @@ type Props = {
  * 拿不到传感器时用演示序列兜底。运行中订阅场次 SSE 收发令，
  * 计数通过既有 telemetry 接口单调上报（服务端取 max，不回退）。
  */
-export function RopeSimulator({ sessionId, canReport }: Props) {
+export function RopeSimulator({ sessionId, studentId, canReport }: Props) {
   const identity = useSession((s) => s.currentIdentity);
   const report = useReportRopeTelemetry();
   const [running, setRunning] = useState(false);
@@ -68,12 +69,12 @@ export function RopeSimulator({ sessionId, canReport }: Props) {
     nextTrips: number,
     durationSec: number,
   ) => {
-    if (!identity) return;
+    if (!identity || !studentId) return;
     try {
       await report({
         schoolId: identity.orgId,
         sessionId,
-        studentId: identity.id,
+        studentId,
         jumps: nextJumps,
         trips: nextTrips,
         durationSec,
@@ -84,7 +85,7 @@ export function RopeSimulator({ sessionId, canReport }: Props) {
   };
 
   const start = () => {
-    if (!canReport) {
+    if (!canReport || !studentId) {
       setError("当前场次不在计时中，不能上报。");
       return;
     }
@@ -178,7 +179,7 @@ export function RopeSimulator({ sessionId, canReport }: Props) {
             variant="primary"
             size="sm"
             onPress={start}
-            isDisabled={!canReport}
+            isDisabled={!canReport || !studentId}
           >
             开始模拟跳绳
           </Button>

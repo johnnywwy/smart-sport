@@ -130,16 +130,14 @@
   background: rgba(244, 63, 94, 0.15);
   color: #e11d48;
 }
-.rope-attendance-save {
+.rope-attendance-card .rope-attendance-save {
   width: 100%;
   min-height: 44px;
   border-radius: 14px;
+  background: linear-gradient(135deg, #10b981, #14b8a6);
+  color: #fff;
+  font-size: 13px;
   font-weight: 800;
-}
-.rope-attendance-back {
-  width: 100%;
-  color: #71717a;
-  font-size: 12px;
 }
 .rope-attendance-state {
   display: flex;

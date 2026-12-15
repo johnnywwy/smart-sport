@@ -1,10 +1,7 @@
 import { Button, Spinner } from "@heroui/react";
 import type { GuardianChild } from "@smart-sport/contracts";
-import { ropeGuardianRecordsSchema } from "@smart-sport/contracts";
-import { useQuery } from "@tanstack/react-query";
-import { apiClient } from "../../../../shared/api/client";
 import { Cell, CellGroup } from "../../../../shared/components/cell/Cell";
-import { useSession } from "../../../../shared/stores/session";
+import { useGuardianRopeRecords } from "../../../../shared/hooks/mobile/use-rope-student";
 import "./ChildRopeRecords.css";
 
 /**
@@ -12,24 +9,7 @@ import "./ChildRopeRecords.css";
  * 只看该孩子记录，无上报入口；未绑定/已解绑由后端 404 拦截。
  */
 export function ChildRopeRecords({ child }: { child: GuardianChild }) {
-  const generation = useSession((s) => s.generation);
-  const identityId = useSession((s) => s.currentIdentity?.id);
-  const query = useQuery({
-    queryKey: [
-      "mobile",
-      generation,
-      identityId,
-      "rope-guardian-records",
-      child.schoolId,
-      child.studentIndexId,
-    ],
-    queryFn: ({ signal }) =>
-      apiClient.request(
-        `/api/v1/schools/${child.schoolId}/rope/guardian/records?studentIndexId=${child.studentIndexId}&page=1&pageSize=20`,
-        ropeGuardianRecordsSchema,
-        { signal },
-      ),
-  });
+  const query = useGuardianRopeRecords(child.schoolId, child.studentIndexId);
   if (query.isLoading)
     return (
       <p role="status" className="child-rope-state">

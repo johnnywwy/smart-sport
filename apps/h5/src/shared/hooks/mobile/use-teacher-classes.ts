@@ -23,7 +23,9 @@ function calendarParams(calendar: Calendar) {
 export function useTeacherClasses(kind?: "admin" | "teaching") {
   const generation = useSession((s) => s.generation);
   const identityId = useSession((s) => s.currentIdentity?.id);
+  const identityType = useSession((s) => s.currentIdentity?.type);
   const orgId = useSession((s) => s.currentIdentity?.orgId);
+  const isTeacher = identityType === "teacher";
   const calendarQuery = useCurrentCalendar();
   const academicYear = calendarQuery.data?.academicYear;
   const semester = calendarQuery.data?.semester;
@@ -42,7 +44,7 @@ export function useTeacherClasses(kind?: "admin" | "teaching") {
       calendar?.semesterId,
       kind ?? "all",
     ],
-    enabled: Boolean(calendar && identityId && orgId),
+    enabled: Boolean(isTeacher && calendar && identityId && orgId),
     queryFn: ({ signal }) => {
       if (!calendar || !orgId) {
         throw new Error("missing calendar or schoolId");

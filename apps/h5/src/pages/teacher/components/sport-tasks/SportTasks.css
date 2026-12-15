@@ -1,34 +1,84 @@
-.sport-tasks-state {
+.sport-tasks-card {
+  padding: 16px;
+  border-radius: 18px;
+  background: #fff;
+  border: 1px solid rgba(228, 228, 231, 0.85);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sport-tasks-heading {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 800;
+  color: #18181b;
+}
+
+.sport-tasks-state,
+.sport-tasks-empty {
   display: flex;
   align-items: center;
   gap: 8px;
   margin: 0;
-  color: var(--muted, #667085);
-  font-size: 14px;
-}
-
-.sport-tasks-empty {
-  margin: 0;
-  color: var(--muted, #667085);
-  font-size: 14px;
+  color: #71717a;
+  font-size: 12px;
   line-height: 1.6;
 }
 
-.sport-task-detail {
-  margin-top: 14px;
+.sport-tasks-list {
   display: flex;
   flex-direction: column;
+}
+
+.sport-tasks-list .sport-tasks-row {
+  width: 100%;
+  height: auto;
+  padding: 11px 0;
+  border-radius: 0;
+  border-bottom: 1px solid #f4f4f5;
+  background: transparent;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   gap: 10px;
+  text-align: left;
 }
 
-.sport-task-detail-title {
-  margin: 0;
-  font-size: 15px;
-  font-weight: 600;
+.sport-tasks-list .sport-tasks-row:last-child {
+  border-bottom: none;
 }
 
-.sport-task-detail-subtitle {
-  margin: 6px 0 0;
-  color: var(--muted, #667085);
+.sport-tasks-row-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.sport-tasks-row-main strong {
   font-size: 13px;
+  font-weight: 700;
+  color: #18181b;
+}
+
+.sport-tasks-row-main span {
+  font-size: 11px;
+  color: #71717a;
+}
+
+.sport-tasks-row-right {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #a1a1aa;
+  font-size: 14px;
+}
+
+.sport-tasks-row-right strong {
+  color: #10b981;
+  font-size: 13px;
+  font-weight: 800;
 }

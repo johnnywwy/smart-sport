@@ -18,6 +18,15 @@ type Shortcut = {
   action: () => void;
 };
 
+function formatSubjectLabel(subject: string | null | undefined) {
+  if (!subject) return "体育";
+  const lower = subject.trim().toLowerCase();
+  if (lower === "pe" || lower === "homeroom" || lower === "sports") {
+    return "体育";
+  }
+  return subject;
+}
+
 function todayGreeting() {
   const now = new Date();
   const h = now.getHours();
@@ -42,7 +51,11 @@ export function TeacherHome({ identity }: { identity: IdentitySummary }) {
 
   const adminItems = adminClasses.query.data?.items ?? [];
   const teachingItems = teachingClasses.query.data?.items ?? [];
-  const allClasses = [...adminItems, ...teachingItems];
+  const allClasses = Array.from(
+    new Map(
+      [...adminItems, ...teachingItems].map((c) => [c.classId, c] as const),
+    ).values(),
+  );
   const totalClasses = allClasses.length;
 
   const taskItems = tasksQuery.data?.items ?? [];
@@ -364,15 +377,18 @@ export function TeacherHome({ identity }: { identity: IdentitySummary }) {
                 key={item.id}
                 variant="ghost"
                 className="teacher-home-todo-row"
-                onPress={() => void navigate("/classes?tab=homework")}
+                onPress={() =>
+                  void navigate(
+                    `/classes?tab=homework&taskId=${encodeURIComponent(item.id)}`,
+                  )
+                }
               >
                 <div className="teacher-home-todo-main">
                   <strong>
                     {item.label || item.sportItemName} · {missing} 人未交
                   </strong>
                   <span>
-                    截止 {formatShanghaiDateTime(item.deadline)} ·
-                    点击查看作业完成详情
+                    截止 {formatShanghaiDateTime(item.deadline)} · 点击查看明细
                   </span>
                 </div>
                 <span className="teacher-home-chevron" aria-hidden="true">
@@ -401,42 +417,60 @@ export function TeacherHome({ identity }: { identity: IdentitySummary }) {
           </p>
         ) : (
           <div className="teacher-home-class-list">
-            {allClasses.slice(0, 4).map((c) => (
-              <div key={c.id} className="teacher-home-class-row">
-                <Button
-                  variant="ghost"
-                  className="teacher-home-class-info"
-                  onPress={() =>
-                    void navigate(
-                      `/classes?classId=${encodeURIComponent(c.classId)}&kind=${c.classKind}&name=${encodeURIComponent(c.className)}`,
-                    )
-                  }
-                >
-                  <div className="teacher-home-class-title">
-                    <strong>{c.className}</strong>
-                    <span className="teacher-home-class-tag">
-                      {c.classKind === "admin" ? "行政班" : "教学班"}
-                    </span>
-                  </div>
-                  <span className="teacher-home-class-meta">
-                    {[c.subject, c.isHead ? "班主任" : "任课教师"]
+            {allClasses.slice(0, 4).map((c) => {
+              const classDeliveries = taskItems.flatMap((t) =>
+                t.deliveries.filter((d) => d.classId === c.classId),
+              );
+              const classExpected = classDeliveries.reduce(
+                (s, d) => s + d.expectedCount,
+                0,
+              );
+              const classCompleted = classDeliveries.reduce(
+                (s, d) => s + d.completedCount,
+                0,
+              );
+              const metaText =
+                classExpected > 0
+                  ? `${classDeliveries[0]?.expectedCount ?? classExpected}人 · 本周作业 ${Math.round((classCompleted / classExpected) * 100)}%`
+                  : [
+                      formatSubjectLabel(c.subject),
+                      c.isHead ? "班主任" : "任课教师",
+                    ]
                       .filter(Boolean)
-                      .join(" · ")}
-                  </span>
-                </Button>
-                <Button
-                  variant="ghost"
-                  className="teacher-home-go-class"
-                  onPress={() =>
-                    void navigate(
-                      `/classroom?classId=${encodeURIComponent(c.classId)}`,
-                    )
-                  }
-                >
-                  去上课
-                </Button>
-              </div>
-            ))}
+                      .join(" · ");
+              return (
+                <div key={c.id} className="teacher-home-class-row">
+                  <Button
+                    variant="ghost"
+                    className="teacher-home-class-info"
+                    onPress={() =>
+                      void navigate(
+                        `/classes?classId=${encodeURIComponent(c.classId)}&kind=${c.classKind}&name=${encodeURIComponent(c.className)}`,
+                      )
+                    }
+                  >
+                    <div className="teacher-home-class-title">
+                      <strong>{c.className}</strong>
+                      <span className="teacher-home-class-tag">
+                        {c.classKind === "admin" ? "行政班" : "教学班"}
+                      </span>
+                    </div>
+                    <span className="teacher-home-class-meta">{metaText}</span>
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    className="teacher-home-go-class"
+                    onPress={() =>
+                      void navigate(
+                        `/classroom?classId=${encodeURIComponent(c.classId)}`,
+                      )
+                    }
+                  >
+                    去上课
+                  </Button>
+                </div>
+              );
+            })}
           </div>
         )}
       </section>

@@ -27,7 +27,6 @@ export function RopeAttendance({
   className,
   calendar,
   onSaved,
-  onBackToClassroom,
 }: {
   sessionId: string;
   classKind: "admin" | "teaching";
@@ -35,7 +34,7 @@ export function RopeAttendance({
   className: string;
   calendar: { academicYearId: string; semesterId: string };
   onSaved: () => void;
-  onBackToClassroom: () => void;
+  onBackToClassroom?: () => void;
 }) {
   const actions = useTeacherRopeActions();
   const studentsQuery = useClassStudents(classKind, classId, calendar);
@@ -221,20 +220,13 @@ export function RopeAttendance({
           </p>
         ) : null}
         <Button
-          variant="primary"
+          variant="ghost"
           className="rope-attendance-save"
           isDisabled={saving || students.length === 0}
           onPress={() => void save()}
         >
           {saving ? <Spinner size="sm" /> : null}
           保存考勤并进入群控 →
-        </Button>
-        <Button
-          variant="ghost"
-          className="rope-attendance-back"
-          onPress={onBackToClassroom}
-        >
-          先回课堂，随后再考勤
         </Button>
       </div>
     </section>

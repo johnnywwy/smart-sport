@@ -3,6 +3,15 @@ import { useState } from "react";
 import { useTeacherClasses } from "../../../../shared/hooks/mobile/use-teacher-classes";
 import "./TeacherClasses.css";
 
+function formatSubjectLabel(subject: string | null | undefined) {
+  if (!subject) return "体育";
+  const lower = subject.trim().toLowerCase();
+  if (lower === "pe" || lower === "homeroom" || lower === "sports") {
+    return "体育";
+  }
+  return subject;
+}
+
 /**
  * 我任教的班级（对齐设计稿方案 B）：
  * 琥珀色小胶囊切换 行政班(N) / 教学班(N)；圆角白卡列表每项自带 录成绩 / 留作业 / 进群控 快捷入口。
@@ -57,9 +66,21 @@ export function TeacherClasses({
       </p>
     );
 
-  const adminCount = adminQuery.query.data?.items.length ?? 0;
-  const teachingCount = teachingQuery.query.data?.items.length ?? 0;
-  const items = active.query.data?.items ?? [];
+  const dedupAdmin = Array.from(
+    new Map(
+      (adminQuery.query.data?.items ?? []).map((c) => [c.classId, c] as const),
+    ).values(),
+  );
+  const dedupTeaching = Array.from(
+    new Map(
+      (teachingQuery.query.data?.items ?? []).map(
+        (c) => [c.classId, c] as const,
+      ),
+    ).values(),
+  );
+  const adminCount = dedupAdmin.length;
+  const teachingCount = dedupTeaching.length;
+  const items = kind === "admin" ? dedupAdmin : dedupTeaching;
 
   return (
     <section aria-label="我任教的班级">
@@ -109,7 +130,10 @@ export function TeacherClasses({
                 <div className="teacher-classes-item-info">
                   <strong>{item.className}</strong>
                   <span>
-                    {[item.subject, item.isHead ? "班主任" : "任课教师"]
+                    {[
+                      formatSubjectLabel(item.subject),
+                      item.isHead ? "班主任" : "任课教师",
+                    ]
                       .filter(Boolean)
                       .join(" · ")}
                   </span>
