@@ -8,6 +8,7 @@ import type { TableQuery } from "../components/data-table/types";
 const schoolMenus = new Set([
   "colleges",
   "classes",
+  "teaching-class",
   "students",
   "teachers",
   "sports",
