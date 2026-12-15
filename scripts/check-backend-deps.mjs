@@ -3,6 +3,14 @@ import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { pathToFileURL } from "node:url";
 
+// 部分依赖只暴露子路径，没有根入口，需按实际导入路径解析。
+const resolveTarget = (name) => {
+  if (name === "@smart-sport/config") return `${name}/env`;
+  if (name === "read-excel-file" || name === "write-excel-file")
+    return `${name}/node`;
+  return name;
+};
+
 // 从各 workspace 解析依赖，避免根目录的提升依赖掩盖缺失声明。
 for (const workspace of ["server", "worker"]) {
   const manifest = new URL(
@@ -12,18 +20,10 @@ for (const workspace of ["server", "worker"]) {
   const { dependencies } = JSON.parse(await readFile(manifest, "utf8"));
   const require = createRequire(manifest);
   for (const name of Object.keys(dependencies)) {
-    await import(
-      pathToFileURL(
-        require.resolve(name === "@smart-sport/config" ? `${name}/env` : name),
-      ).href
-    );
+    await import(pathToFileURL(require.resolve(resolveTarget(name))).href);
   }
   const load = (name) =>
-    import(
-      pathToFileURL(
-        require.resolve(name === "@smart-sport/config" ? `${name}/env` : name),
-      ).href
-    );
+    import(pathToFileURL(require.resolve(resolveTarget(name))).href);
   const { Module } = await load("@nestjs/common");
   const { NestFactory } = await load("@nestjs/core");
   class DependencyProbe {}
