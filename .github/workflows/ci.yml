@@ -1,5 +1,7 @@
 name: 工程检查
 
+run-name: 工程检查 · H5 与跳绳业务批次
+
 on:
   push:
   pull_request:
