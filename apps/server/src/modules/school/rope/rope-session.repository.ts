@@ -1,8 +1,14 @@
 import { Inject, Injectable } from "@nestjs/common";
-import type {
-  RopeSessionListQuery,
-  RopeTelemetry,
+import {
+  type RopeSessionListQuery,
+  type RopeTelemetry,
+  schoolStageYearsSchema,
 } from "@smart-sport/contracts";
+import {
+  calculateGrade,
+  type SchoolStage,
+  shanghaiDate,
+} from "@smart-sport/domain";
 import {
   and,
   asc,
@@ -17,6 +23,8 @@ import {
 import { DataSourceRegistry } from "../../../database/registry.js";
 import type { SchoolDatabase } from "../../../infra/tenant/index.js";
 import type { SchoolTransaction } from "../../../infra/tenant/school-write.repository.js";
+import { academicYears } from "../../../schema/academic.js";
+import { schoolProfiles } from "../../../schema/public.js";
 import type { RopeScope } from "./rope.repository.js";
 
 const escapeLike = (value: string) => value.replace(/[\\%_]/g, "\\$&");
@@ -322,10 +330,79 @@ export class RopeSessionRepository {
   ) {
     if (!classIds.length) return [];
     const c = school.t.classes;
-    return db
-      .select()
-      .from(c)
-      .where(and(inArray(c.id, [...classIds]), isNull(c.deletedAt)));
+    const tc = school.t.teachingClasses;
+    const publicDb = this.sources.get().db;
+    const [adminRows, teachingRows, profileRows, yearRows] = await Promise.all([
+      db
+        .select()
+        .from(c)
+        .where(and(inArray(c.id, [...classIds]), isNull(c.deletedAt))),
+      db
+        .select({ id: tc.id, name: tc.name })
+        .from(tc)
+        .where(and(inArray(tc.id, [...classIds]), isNull(tc.deletedAt))),
+      publicDb
+        .select({ stageYears: schoolProfiles.stageYears })
+        .from(schoolProfiles)
+        .where(
+          and(
+            eq(schoolProfiles.schoolId, school.schoolId),
+            isNull(schoolProfiles.deletedAt),
+          ),
+        )
+        .limit(1),
+      publicDb
+        .select({ startDate: academicYears.startDate })
+        .from(academicYears)
+        .where(
+          and(
+            eq(academicYears.isCurrent, true),
+            isNull(academicYears.deletedAt),
+          ),
+        )
+        .limit(1),
+    ]);
+    const parsedStageYears = schoolStageYearsSchema.safeParse(
+      profileRows[0]?.stageYears,
+    );
+    const startDate = yearRows[0]?.startDate;
+    const academicStartYear = startDate
+      ? Number(shanghaiDate(startDate).slice(0, 4))
+      : null;
+
+    const formattedAdmin = adminRows.map((r) => {
+      if (r.name) return r;
+      const years = parsedStageYears.success
+        ? (parsedStageYears.data as Record<string, number | undefined>)[
+            String(r.stage)
+          ]
+        : undefined;
+      const computedName =
+        years && academicStartYear
+          ? `${
+              calculateGrade({
+                stage: r.stage as SchoolStage,
+                years,
+                enrollmentYear: r.entryYear,
+                academicStartYear,
+              }).name
+            }(${r.classNo})班`
+          : `${r.entryYear}级(${r.classNo})班`;
+      return { ...r, name: computedName };
+    });
+
+    const adminIds = new Set(formattedAdmin.map((r) => r.id));
+    const syntheticTeaching = teachingRows
+      .filter((r) => !adminIds.has(r.id))
+      .map((r) => ({
+        id: r.id,
+        name: r.name,
+        stage: 0,
+        entryYear: 0,
+        classNo: 0,
+        collegeId: null,
+      }));
+    return [...formattedAdmin, ...syntheticTeaching];
   }
 
   async studentClassIds(

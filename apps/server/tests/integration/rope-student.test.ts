@@ -168,6 +168,9 @@ it("学生只看本班场次可上报，家长只读绑定孩子，未绑定 404
   expect(list.items.map((i) => i.id)).toContain(sessionA.id);
   expect(list.items.map((i) => i.id)).not.toContain(sessionB.id);
   expect(list.items.find((i) => i.id === sessionA.id)?.canReport).toBe(true);
+  expect(list.items.find((i) => i.id === sessionA.id)?.studentId).toBe(
+    studentAId,
+  );
 
   // 学生上报本人场次计数
   const tel = await f.request(

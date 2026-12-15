@@ -23,7 +23,7 @@ import {
   SchoolWriteRepository,
 } from "../../../infra/tenant/school-write.repository.js";
 import type { SchoolStructureScope } from "../../../infra/tenant/scope-filter.js";
-import { studentLogins } from "../../../schema/public.js";
+import { guardianLinks, studentLogins } from "../../../schema/public.js";
 
 export type RopeScope = SchoolStructureScope;
 export type RopeActorKind = "manage-view" | "student-self" | "other";
@@ -395,6 +395,39 @@ export class RopeRepository extends SchoolWriteRepository {
       );
     return rows.map((r) => r.id);
   }
+
+  /** 家长可代绑的学生行学生行：监护关系 (guardianLinks.userId) -> studentIndexId -> 学校 students.id。独立家长账号没有 studentLogins 映射时，仅按监护关系解析。 */
+  async studentRowsForGuardian(
+    school: SchoolDatabase,
+    userId: string,
+  ): Promise<string[]> {
+    const links = await this.sources
+      .get()
+      .db.select({ studentIndexId: guardianLinks.studentIndexId })
+      .from(guardianLinks)
+      .where(
+        and(
+          eq(guardianLinks.userId, userId),
+          isNull(guardianLinks.deletedAt),
+          isNull(guardianLinks.revokedAt),
+        ),
+      );
+    if (!links.length) return [];
+    const rows = await school.db
+      .select({ id: school.t.students.id })
+      .from(school.t.students)
+      .where(
+        and(
+          inArray(
+            school.t.students.studentIndexId,
+            links.map((l) => l.studentIndexId),
+          ),
+          isNull(school.t.students.deletedAt),
+        ),
+      );
+    return rows.map((r) => r.id);
+  }
+
   async sessionClassesInScope(
     tx: SchoolTransaction,
     school: SchoolDatabase,

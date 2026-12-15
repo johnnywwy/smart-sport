@@ -288,9 +288,29 @@ export class SchoolDataScopeService {
       const profile = await this.repository.profile(schoolId);
       if (!profile) throw new ApiException(90004);
       const stageYears = schoolStageYearsSchema.parse(profile.stageYears);
-      const { selection } = own
-        ? await this.ownScope(actor, option, school, stageYears)
-        : { selection: { kind: "school" as const, schoolId } };
+      const year = own ? await this.repository.currentYear() : null;
+      const term =
+        own && year ? await this.repository.currentSemester(year.id) : null;
+      const calendar =
+        year && term
+          ? { academicYearId: year.id, semesterId: term.id }
+          : undefined;
+      const resolvedOwn = own
+        ? await this.ownScope(actor, option, school, stageYears, calendar)
+        : null;
+      const selection: SchoolSelection = resolvedOwn
+        ? resolvedOwn.selection.classIds !== undefined
+          ? {
+              ...resolvedOwn.selection,
+              classIds: [
+                ...new Set([
+                  ...resolvedOwn.selection.classIds,
+                  ...resolvedOwn.teachingClassIds,
+                ]),
+              ],
+            }
+          : resolvedOwn.selection
+        : { kind: "school" as const, schoolId };
       if (await this.contexts.isCurrent(revision))
         return { schoolId, stageYears, selection };
     }

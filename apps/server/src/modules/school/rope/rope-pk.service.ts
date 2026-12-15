@@ -220,7 +220,17 @@ export class RopePkService {
       part.sessionId,
     );
     const totalJumps = records.reduce((sum, r) => sum + r.jumps, 0);
-    const participantCount = new Set(records.map((r) => r.studentId)).size;
+    let participantCount = new Set(records.map((r) => r.studentId)).size;
+    if (participantCount === 0) {
+      const attendances = await this.sessions.allAttendances(
+        school as never,
+        part.sessionId,
+      );
+      const presentCnt = attendances.filter(
+        (a) => a.status === "present" || a.status === "late",
+      ).length;
+      participantCount = presentCnt || part.participantCount;
+    }
     return {
       participantCount,
       totalJumps,

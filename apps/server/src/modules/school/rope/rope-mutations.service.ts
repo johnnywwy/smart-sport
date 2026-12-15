@@ -746,10 +746,16 @@ export class RopeMutationsService {
       );
       let targetStudentId = input.studentId?.toLowerCase() ?? "";
       if (actor.identityType === "student" || actor.identityType === "parent") {
-        const mine = await this.repository.studentRowsForUser(
-          school as never,
-          actor.userId,
-        );
+        const mine =
+          actor.identityType === "parent"
+            ? await this.repository.studentRowsForGuardian(
+                school as never,
+                actor.userId,
+              )
+            : await this.repository.studentRowsForUser(
+                school as never,
+                actor.userId,
+              );
         if (!targetStudentId) targetStudentId = mine[0] ?? "";
         if (!targetStudentId || !mine.includes(targetStudentId))
           throw new ApiException(90004);

@@ -2198,6 +2198,7 @@ export class RopeSessionService {
         const mine = records.find((r) => ownRows.includes(r.studentId));
         return {
           id: row.id,
+          studentId: mine?.studentId ?? ownRows[0] ?? null,
           title: row.title,
           sessionType: row.sessionType,
           mode: row.mode,
