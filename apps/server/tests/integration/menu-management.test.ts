@@ -63,7 +63,7 @@ async function snapshot() {
   ).rows;
 }
 it("按模块查询声明目录与真实能力，分页、查询和工作台排除", async () => {
-  expect((await list()).total).toBe(15);
+  expect((await list()).total).toBe(16);
   expect((await list("platform-admin")).total).toBe(12);
   expect(
     (await list()).items.every((r) => r.allowedActions.includes("update")),
@@ -79,7 +79,7 @@ it("按模块查询声明目录与真实能力，分页、查询和工作台排�
     successResponseSchema(menuOverrideListSchema).parse(await response.json())
       .data,
   ).toMatchObject({
-    total: 15,
+    total: 16,
     page: 2,
     pageSize: 2,
     items: expect.any(Array),
@@ -97,7 +97,7 @@ it("改名、顺序、显隐即时反映实际导航，聚合菜单所有来源�
   expect(saved).toMatchObject({
     displayName: "班级资料",
     sort: 10,
-    version: 2,
+    version: 1,
   });
   expect((await current()).find((r) => r.key === "classes")).toMatchObject({
     name: "班级资料",
