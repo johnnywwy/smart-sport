@@ -28,6 +28,7 @@ export type BindChildRequest = z.infer<typeof bindChildRequestSchema>;
 
 export const guardianChildSchema = z.strictObject({
   studentIndexId: idSchema,
+  studentId: idSchema.nullable(),
   schoolId: idSchema,
   schoolName: z.string().min(1).max(128),
   studentNo: z.string().min(1).max(64),

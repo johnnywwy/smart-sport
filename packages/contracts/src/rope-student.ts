@@ -12,6 +12,7 @@ import {
  */
 export const ropeStudentSessionItemSchema = z.strictObject({
   id: idSchema,
+  studentId: idSchema.nullable(),
   title: z.string().trim().min(1).max(200),
   sessionType: ropeSessionTypeSchema,
   mode: ropeSessionModeSchema,
