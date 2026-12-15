@@ -232,7 +232,14 @@ describe("当前身份的可用应用与菜单", () => {
     ]);
     expect(
       (await menus("school", teacherToken)).map(({ key }) => key).sort(),
-    ).toEqual(["class", "scores", "sports", "student", "teaching-class"]);
+    ).toEqual([
+      "class",
+      "scores",
+      "sports",
+      "student",
+      "teacher",
+      "teaching-class",
+    ]);
     expect(await menus("system", teacherToken)).toEqual([]);
   });
   it("身份类型限制不因错误配置的跨应用授权而放宽", async () => {
@@ -378,7 +385,7 @@ describe("新版模块导航", () => {
         name: "本校学生",
         sort: 0,
       });
-      expect(items.some(({ key }) => key === "classes")).toBe(true);
+      expect(items.some(({ key }) => key === "classes")).toBe(false);
       await pool.query(
         "UPDATE public.features SET status=0 WHERE app_code='school' AND code='teaching-class'",
       );
@@ -388,7 +395,7 @@ describe("新版模块导航", () => {
       ).data;
       expect(
         remaining.flatMap(({ children }) => children).map(({ key }) => key),
-      ).toEqual(["students", "sports", "scores"]);
+      ).toEqual(["students", "teachers", "sports", "scores"]);
     } finally {
       await pool.query("DELETE FROM public.menu_overrides");
       await syncCatalog(pool);
@@ -409,6 +416,7 @@ describe("新版模块导航", () => {
     ).data;
     expect(groups.map(({ name }) => name)).toEqual([
       "学校数据",
+      "体育教学",
       "学籍变动",
       "授权记录",
     ]);
@@ -433,7 +441,14 @@ describe("新版模块导航", () => {
     ).data;
     expect(
       groups.flatMap(({ children }) => children).map(({ name }) => name),
-    ).toEqual(["班级管理", "学生管理", "运动任务", "成绩管理"]);
+    ).toEqual([
+      "班级管理",
+      "教学班管理",
+      "学生管理",
+      "教师管理",
+      "运动任务",
+      "成绩管理",
+    ]);
     // T-230：测试学校只开通 school/org，未订阅 rope 时跳绳模块与菜单均不返回。
     const ropeAvailable = await request("modules/available", teacherToken);
     expect(
@@ -485,11 +500,11 @@ describe("新版模块导航", () => {
     const all = await menusOf(teacherMobileToken);
     expect(all.every((item) => item.path.startsWith("/h5/"))).toBe(true);
     const mobileKeys = all.map((item) => item.key);
-    // 基础标签随登录态可见；teacher-pe 角色没有 teacher 功能 view，故无班级标签。
+    // 基础标签随登录态可见；teacher-pe 已补齐 teacher 功能 view，班级标签可见。
     expect(mobileKeys).toContain("m-home");
     expect(mobileKeys).toContain("m-profile");
     expect(mobileKeys).toContain("m-messages");
-    expect(mobileKeys).not.toContain("m-teacher-classes");
+    expect(mobileKeys).toContain("m-teacher-classes");
     expect(mobileKeys).toContain("m-sports");
     expect(mobileKeys).toContain("m-scores");
     expect(mobileKeys).not.toContain("teacher");
