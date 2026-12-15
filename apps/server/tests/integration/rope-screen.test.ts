@@ -220,19 +220,28 @@ it("投屏码配对、遥控广播、大屏只读与下课吊销", async () => {
   controller.abort();
   await reader.cancel().catch(() => {});
 
-  // 吊销后同令牌建流应失败
-  let lastStatus = 200;
-  for (let attempt = 0; attempt < 5; attempt++) {
+  // 吊销后同令牌建流应失败。SSE 头部一旦发出就无法改状态码，
+  // 无效令牌在流建立时抛错表现为立即结束的空流，故以“拿不到 snapshot”为准。
+  let revoked = false;
+  for (let attempt = 0; attempt < 5 && !revoked; attempt++) {
     const afterRevoke = await fetch(
       `${f.base}/api/v1/screen/stream?screen_token=${encodeURIComponent(auth.screenToken)}`,
       { headers: { Accept: "text/event-stream" } },
     );
-    lastStatus = afterRevoke.status;
-    await afterRevoke.body?.cancel().catch(() => {});
-    if ([400, 401, 403, 404].includes(afterRevoke.status)) break;
-    await new Promise((r) => setTimeout(r, 300));
+    const reader = afterRevoke.body?.getReader();
+    let probe = "";
+    const decoder = new TextDecoder();
+    const deadline = Date.now() + 1000;
+    while (Date.now() < deadline && !probe.includes('"type":"snapshot"')) {
+      const { value, done } = await reader!.read();
+      if (done) break;
+      probe += decoder.decode(value, { stream: true });
+    }
+    await reader?.cancel().catch(() => {});
+    revoked = !probe.includes('"type":"snapshot"');
+    if (!revoked) await new Promise((r) => setTimeout(r, 300));
   }
-  expect([400, 401, 403, 404]).toContain(lastStatus);
+  expect(revoked).toBe(true);
 });
 
 it("转存体测草稿防重复、运动记录回填与已发布隔离", async () => {

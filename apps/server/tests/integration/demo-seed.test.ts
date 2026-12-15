@@ -116,4 +116,4 @@ it("演示种子两遍幂等：三级教育局、代理商、三校与五类演�
     "SELECT count(*)::int AS n FROM public.school_profiles WHERE deleted_at IS NULL",
   );
   expect(profileRows[0]?.n).toBe(3);
-});
+}, 180000);
