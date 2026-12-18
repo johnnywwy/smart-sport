@@ -120,14 +120,14 @@ WEB_PID=$!
 echo "等待前端可用（http://127.0.0.1:${WEB_PORT}）..."
 i=0
 while [ "$i" -lt 300 ]; do
+  if ! kill -0 "$SERVER_PID" 2>/dev/null || ! kill -0 "$WORKER_PID" 2>/dev/null || ! kill -0 "$WEB_PID" 2>/dev/null; then
+    echo "隔离栈进程提前退出，服务日志：" >&2
+    tail -n 60 /tmp/smart-sport-e2e-web.log /tmp/smart-sport-e2e-server.log /tmp/smart-sport-e2e-worker.log >&2 || true
+    exit 1
+  fi
   if curl -fsS "http://127.0.0.1:${WEB_PORT}/" >/dev/null 2>&1; then
     echo "隔离栈就绪。"
     break
-  fi
-  if ! kill -0 "$SERVER_PID" 2>/dev/null || ! kill -0 "$WEB_PID" 2>/dev/null; then
-    echo "隔离栈进程提前退出，服务日志：" >&2
-    tail -n 60 /tmp/smart-sport-e2e-web.log /tmp/smart-sport-e2e-server.log >&2 || true
-    exit 1
   fi
   i=$((i + 1))
   sleep 2
@@ -138,4 +138,10 @@ while [ "$i" -lt 300 ]; do
   fi
 done
 
-wait
+# 前端就绪后继续监测后台进程，避免 worker 退出后测试只表现为页面超时。
+while kill -0 "$SERVER_PID" 2>/dev/null && kill -0 "$WORKER_PID" 2>/dev/null && kill -0 "$WEB_PID" 2>/dev/null; do
+  sleep 2
+done
+echo "隔离栈进程提前退出，服务日志：" >&2
+tail -n 60 /tmp/smart-sport-e2e-web.log /tmp/smart-sport-e2e-server.log /tmp/smart-sport-e2e-worker.log >&2 || true
+exit 1

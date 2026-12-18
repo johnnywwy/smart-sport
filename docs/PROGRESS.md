@@ -1,5 +1,24 @@
 # 地基 M1 进度记录
 
+## 2026-12-18 · 修复 PK 战报导出导致的 worker 启动失败（T-240）
+
+- GitHub PR #9 的运行 `49857837021` 中，`imports.test.ts` 的 SIGABRT 来自
+  Nest 初始化失败后的 `process.abort()`：`ExportsExecutionService` 注入了
+  `RopePkService`，但 worker 的 `JobExecutionModule` 未登记对应 provider。
+  E2E 的 worker 同样在该上下文初始化时退出，学校开通一直等待执行。
+- 补齐 PK 服务、PK 仓储、场次仓储与广播服务的独立 worker 装配；设置
+  `abortOnError: false`，初始化失败时释放数据源并抛出异常，由 worker
+  启动错误处理接管，不再直接中止 Vitest 进程。
+- E2E 栈启动及运行期间同时监测 API、worker 和前端进程，任一退出即输出
+  三个进程的诊断日志并回收隔离栈，避免只表现为页面等待超时。
+- 验证：导入集成测试 12 项通过（含 worker 独立装配）；隔离 E2E 主流程
+  1 项通过（学校开通、新管理员改密、班级与学生导入）；后端单测 99 项、
+  全仓类型检查、lint、依赖方向检查、shell 语法检查通过。
+- 全量后端集成测试 96 个文件、611 项全部通过（约 142 秒）。首次本地调用
+  因未指定 OrbStack socket 而无法发现 Docker；显式设置 `DOCKER_HOST` 后
+  重跑通过。本次推送后的 GitHub CI 结果待确认。
+- 本次不改接口契约、数据库结构或前端业务；原有学校开通页面继续使用真实接口。
+
 ## 2026-12-16 · 补齐演示种子闭环并修 H5 口径（T-235）
 
 - 演示种子补齐任教关系（`ensureTeacherAssignment`）、演示学生登录账号
