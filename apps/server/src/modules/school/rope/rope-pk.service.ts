@@ -446,7 +446,7 @@ export class RopePkService {
         )
           throw new ApiException(20708);
         if (parts.length >= MAX_PARTICIPANTS) throw new ApiException(20708);
-        const side: "red" | "blue" = parts.length % 2 === 0 ? "blue" : "red";
+        const side: "red" | "blue" = parts.length % 2 === 1 ? "blue" : "red";
         // 2 班红蓝对决：第二位定为 blue；3+ 班按加入顺序红蓝交替仅作展示分组
         const row = await this.pkRepo.insertParticipant(tx, {
           id: v7(),
@@ -785,11 +785,37 @@ export class RopePkService {
     });
   }
 
-  /** T-240 战报导出取数：仅参赛校、凭本校 competition publish/control 权限可取聚合行。 */
-  async reportRows(roomId: string, actor: IdentityContext) {
+  /** 登记与消费都重验 publish 权限、应用状态、参赛归属及本校场次范围。 */
+  async authorizeReport(
+    roomId: string,
+    schoolId: string,
+    actor: IdentityContext,
+  ) {
+    const revision = await this.snapshotActors(actor);
+    const scope = await this.resolve(
+      actor,
+      "rope:competition:publish",
+      schoolId,
+    );
     const { room, parts } = await this.loadRoom(roomId);
-    const withMine = parts.find((p) => p.schoolId === actor.orgId);
-    if (!withMine && room.hostIdentityId !== actor.identityId) throw notFound();
+    const mine = parts.find((p) => p.schoolId === scope.schoolId);
+    if (!mine) throw notFound();
+    const school = await this.tenants.forSchool(scope.schoolId);
+    if (
+      !(await this.sessions.reportSessionVisible(school, scope, mine.sessionId))
+    )
+      throw notFound();
+    await this.assertCurrent(revision);
+    return { room, parts, revision };
+  }
+
+  /** T-240 战报导出取数仅含聚合数据，不把其他参赛学校的学生明细下发。 */
+  async reportRows(roomId: string, schoolId: string, actor: IdentityContext) {
+    const { room, parts, revision } = await this.authorizeReport(
+      roomId,
+      schoolId,
+      actor,
+    );
     const hydrated = await Promise.all(
       parts.map(async (p) => {
         try {
@@ -799,7 +825,8 @@ export class RopePkService {
         }
       }),
     );
-    const view = this.decorate(room, hydrated, actor, actor.orgId);
+    await this.assertCurrent(revision);
+    const view = this.decorate(room, hydrated, actor, schoolId.toLowerCase());
     return { room: view, rows: view.participants };
   }
 

@@ -555,8 +555,12 @@ export class ExportsExecutionService {
         // 参赛归属与订阅在 RopePkService.reportRows 内重新校验，不含学生明细。
         const { room, rows } = await this.ropePk.reportRows(
           input.query.roomId,
+          schoolId as string,
           actor,
         );
+        const scoreOf = (row: (typeof rows)[number]) =>
+          room.scoringMode === "total_jumps" ? row.totalJumps : row.avgJumps;
+        const ranked = [...rows].sort((a, b) => scoreOf(b) - scoreOf(a));
         return {
           sheetName: "跳绳连麦战报",
           headers: [
@@ -570,18 +574,10 @@ export class ExportsExecutionService {
             "是否胜方",
             "房间状态",
           ],
-          rows: rows.map((row, index) => {
-            const score =
-              room.scoringMode === "total_jumps"
-                ? row.totalJumps
-                : row.avgJumps;
+          rows: ranked.map((row) => {
+            const score = scoreOf(row);
             const rank =
-              rows.filter(
-                (other) =>
-                  (room.scoringMode === "total_jumps"
-                    ? other.totalJumps
-                    : other.avgJumps) > score,
-              ).length + 1;
+              ranked.filter((other) => scoreOf(other) > score).length + 1;
             return [
               rank,
               row.schoolName,
@@ -592,8 +588,7 @@ export class ExportsExecutionService {
               row.avgJumps,
               row.isWinner ? "是" : "否",
               room.status,
-              index,
-            ].slice(0, 9);
+            ];
           }),
         };
       }

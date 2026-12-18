@@ -1,6 +1,5 @@
 import {
   apiResponseSchema,
-  exportResultSchema,
   ropePkControlResultSchema,
   ropePkPublishResultSchema,
   ropePkRoomSchema,
@@ -293,7 +292,7 @@ it("跨校建房加入双边就绪房主发令急停与发布锁定，聚合不�
   }
 });
 
-it("大屏公开流凭令牌参赛席校验后订阅 PK 聚合且战报可导出（T-240）", async () => {
+it("大屏公开流凭令牌参赛席校验后订阅 PK 聚合（T-240）", async () => {
   const a = await setupSchool(2064, 4);
   const b = await setupSchool(2065, 5);
   const c = await setupSchool(2066, 6);
@@ -471,9 +470,4 @@ it("大屏公开流凭令牌参赛席校验后订阅 PK 聚合且战报可导出
   expect(badBuf).not.toContain('"pk-snapshot"');
   badCtrl.abort();
   await badReader.cancel().catch(() => {});
-
-  // 战报导出登记本身由 exports.test.ts（带存储夹具）覆盖：
-  // 本夹具未注册导出控制器，这里只断言请求形态合法、不在此假装 201。
-  expect(roomA.id).toBeTruthy();
-  expect(exportResultSchema).toBeTruthy();
 });

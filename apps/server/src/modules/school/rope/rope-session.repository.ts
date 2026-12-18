@@ -23,6 +23,7 @@ import {
 import { DataSourceRegistry } from "../../../database/registry.js";
 import type { SchoolDatabase } from "../../../infra/tenant/index.js";
 import type { SchoolTransaction } from "../../../infra/tenant/school-write.repository.js";
+import { classScopeFilter } from "../../../infra/tenant/scope-filter.js";
 import { academicYears } from "../../../schema/academic.js";
 import { schoolProfiles } from "../../../schema/public.js";
 import type { RopeScope } from "./rope.repository.js";
@@ -35,7 +36,7 @@ const escapeLike = (value: string) => value.replace(/[\\%_]/g, "\\$&");
  */
 export function sessionInScope(
   school: SchoolDatabase,
-  scope: RopeScope,
+  scope: Pick<RopeScope, "schoolId" | "selection">,
   classIds: readonly string[] | null | undefined,
 ): boolean {
   if (
@@ -127,6 +128,47 @@ export class RopeSessionRepository {
         .where(and(eq(s.id, id), isNull(s.deletedAt)))
         .for("update")
     )[0];
+  }
+
+  /** 战报导出按 publish 动作的范围核验本校参赛场次，不扩大为全校可见。 */
+  async reportSessionVisible(
+    school: SchoolDatabase,
+    scope: Pick<RopeScope, "schoolId" | "selection" | "stageYears">,
+    id: string,
+  ) {
+    const session = await this.sessionVisible(school.db, school, scope, id);
+    if (!session) return undefined;
+    if (sessionInScope(school, scope, session.classIds)) return session;
+    if (!session.classIds.length) return undefined;
+    const [year] = await this.sources
+      .get()
+      .db.select({ startDate: academicYears.startDate })
+      .from(academicYears)
+      .where(
+        and(
+          eq(academicYears.id, session.academicYearId),
+          isNull(academicYears.deletedAt),
+        ),
+      );
+    if (!year) return undefined;
+    const c = school.t.classes;
+    const rows = await school.db
+      .select({ id: c.id })
+      .from(c)
+      .where(
+        and(
+          inArray(c.id, session.classIds),
+          classScopeFilter(school, {
+            ...scope,
+            academicYearId: session.academicYearId,
+            semesterId: session.semesterId,
+            academicStartYear: Number(shanghaiDate(year.startDate).slice(0, 4)),
+            teachingClassIds: [],
+          }),
+        ),
+      )
+      .limit(1);
+    return rows.length ? session : undefined;
   }
 
   async lockStudent(tx: SchoolTransaction, school: SchoolDatabase, id: string) {
