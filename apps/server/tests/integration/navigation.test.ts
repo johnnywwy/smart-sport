@@ -44,6 +44,7 @@ import { authentication } from "../helpers/authentication.js";
 
 let postgres: StartedPostgreSqlContainer;
 let pool: pg.Pool;
+let closingPool = false;
 let security: Awaited<ReturnType<typeof authentication>>;
 let app: INestApplication;
 let base: string;
@@ -119,6 +120,10 @@ async function seed(
 beforeAll(async () => {
   postgres = await new PostgreSqlContainer(POSTGRES_IMAGE).start();
   pool = new pg.Pool({ connectionString: postgres.getConnectionUri() });
+  pool.on("error", (error: Error & { code?: string }) => {
+    // pg 结束空闲连接与容器停止可能交错；只接住已进入收尾的管理员断连。
+    if (!closingPool || error.code !== "57P01") throw error;
+  });
   await migratePublic(pool);
   await syncCatalog(pool);
   await pool.query(
@@ -156,6 +161,7 @@ beforeAll(async () => {
 afterAll(async () => {
   await app?.close();
   await security?.stop();
+  closingPool = true;
   await pool?.end();
   await postgres?.stop();
 }, 30000);
