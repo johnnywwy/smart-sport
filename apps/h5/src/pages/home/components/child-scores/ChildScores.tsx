@@ -1,107 +1,82 @@
-import { Button, Card, Spinner } from "@heroui/react";
+import { Button, Spinner } from "@heroui/react";
 import type { GuardianChild } from "@smart-sport/contracts";
-import {
-  type StudentScoreSummary,
-  scoreLevelLabels,
-} from "@smart-sport/contracts";
-import { useCurrentCalendar } from "../../../../shared/hooks/mobile/use-current-calendar";
-import { useGuardianScore } from "../../../../shared/hooks/mobile/use-scores";
+import { useGuardianRopeRecords } from "../../../../shared/hooks/mobile/use-rope-student";
 import "./ChildScores.css";
 
-const STATUS_NAMES: Record<GuardianChild["status"], string> = {
-  studying: "在读",
-  graduated: "已毕业（只读）",
-  transferred_out: "已转出（只读）",
-};
-
 /**
- * 选中孩子的已发布成绩（T-225）：按绑定关系只读真实汇总，
- * 无已测项目时显示空状态，不编造分数。
+ * 选中孩子的跳绳成长统计与记录（1:1 还原设计稿方案 B · 智能跳绳定稿）：
+ * 纯翡翠绿三栏统计 Hero（单场最高 / 累计场次 / 累计总跳数）+ 白色跳绳历史列表。
  */
 export function ChildScores({ child }: { child: GuardianChild }) {
-  const calendar = useCurrentCalendar();
-  const academicYearId = calendar.data?.academicYear?.id;
-  const summary = useGuardianScore(
-    child.schoolId,
-    child.studentIndexId,
-    academicYearId,
-  );
-  return (
-    <Card>
-      <Card.Header>
-        <Card.Title>{child.studentName}的成绩</Card.Title>
-        <Card.Description>
-          {child.schoolName} · {STATUS_NAMES[child.status]}
-          {calendar.data?.academicYear
-            ? ` · ${calendar.data.academicYear.name}`
-            : ""}
-        </Card.Description>
-      </Card.Header>
-      <Card.Content>
-        {calendar.isPending || summary.isPending ? (
-          <p className="child-scores-state">
-            <Spinner size="sm" /> 正在加载成绩…
-          </p>
-        ) : calendar.isError || summary.isError ? (
-          <div className="child-scores-state">
-            <p>成绩加载失败，请下拉刷新重试。</p>
-            <Button
-              size="sm"
-              variant="secondary"
-              onPress={() => {
-                void calendar.refetch();
-                void summary.refetch();
-              }}
-            >
-              重新加载
-            </Button>
-          </div>
-        ) : !academicYearId || !summary.data ? (
-          <p className="child-scores-empty">
-            学校尚未发布体测成绩，发布后将在这里显示总分、等级与各项目得分。
-          </p>
-        ) : (
-          <ChildScoreView summary={summary.data} />
-        )}
-      </Card.Content>
-    </Card>
-  );
-}
+  const query = useGuardianRopeRecords(child.schoolId, child.studentIndexId);
 
-function ChildScoreView({ summary }: { summary: StudentScoreSummary }) {
-  if (summary.items.length === 0) {
+  if (query.isPending) {
     return (
-      <p className="child-scores-empty">
-        学校尚未发布体测成绩，发布后将在这里显示总分、等级与各项目得分。
+      <p className="child-scores-state" role="status">
+        <Spinner size="sm" /> 正在加载跳绳记录…
       </p>
     );
   }
-  return (
-    <div className="child-scores-body">
-      <div className="child-scores-total">
-        <span className="child-scores-total-value">
-          {summary.totalScore ?? "—"}
-        </span>
-        <span className="child-scores-total-meta">
-          {summary.level ? scoreLevelLabels[summary.level] : "暂无等级"} · 已测{" "}
-          {summary.testedCount} 项
-        </span>
+  if (query.isError) {
+    return (
+      <div className="child-scores-state" role="alert">
+        <span>跳绳记录加载失败，请下拉刷新重试。</span>
+        <Button
+          size="sm"
+          variant="secondary"
+          onPress={() => void query.refetch()}
+        >
+          重新加载
+        </Button>
       </div>
-      <ul className="child-scores-list">
-        {summary.items.map((item) => (
-          <li key={item.sportItemCode} className="child-scores-row">
-            <span className="child-scores-name">{item.sportItemName}</span>
-            <span className="child-scores-raw">
-              {item.rawValue}
-              {item.unit}
-            </span>
-            <span className="child-scores-score">
-              {item.score ?? "—"}
-              {item.level ? ` · ${scoreLevelLabels[item.level]}` : ""}
-            </span>
-          </li>
-        ))}
-      </ul>
+    );
+  }
+
+  const items = query.data?.items ?? [];
+  const best = items.length > 0 ? Math.max(...items.map((r) => r.jumps)) : 0;
+  const totalJumps = items.reduce((s, r) => s + r.jumps, 0);
+
+  return (
+    <div className="child-scores-wrap">
+      <section className="child-scores-hero" aria-label="孩子跳绳成长统计">
+        <p className="child-scores-hero-sub">
+          {child.studentName}（{child.schoolName}）· 跳绳成长统计
+        </p>
+        <div className="child-scores-stats">
+          <div className="child-scores-stat">
+            <strong>{best}</strong>
+            <span>单场最高(次)</span>
+          </div>
+          <div className="child-scores-stat">
+            <strong>{items.length}</strong>
+            <span>累计场次</span>
+          </div>
+          <div className="child-scores-stat">
+            <strong>{totalJumps.toLocaleString()}</strong>
+            <span>累计总跳数</span>
+          </div>
+        </div>
+      </section>
+
+      {items.length === 0 ? (
+        <p className="child-scores-empty">
+          还没有跳绳记录，孩子参与课堂跳绳或完成作业打卡后将自动同步到这里。
+        </p>
+      ) : (
+        <ul className="child-scores-list">
+          {items.map((item) => (
+            <li key={item.id} className="child-scores-row">
+              <div className="child-scores-main">
+                <span className="child-scores-name">{item.sessionTitle}</span>
+                <span className="child-scores-raw">
+                  断绳 {item.trips} 次 · 用时 {item.durationSec} 秒
+                </span>
+              </div>
+              <span className="child-scores-score">{item.jumps} 次</span>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }

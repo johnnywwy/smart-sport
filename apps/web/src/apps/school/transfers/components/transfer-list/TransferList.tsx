@@ -36,6 +36,7 @@ export function TransferList({
         data={{ ...table.data, items: toRows(table.data.items) }}
         config={{
           title: "转学管理",
+          hideTitle: true,
           description:
             "目标学校发起转入，原学校同意或拒绝；处理完成前申请只读。",
           searchable: false,

@@ -1,0 +1,312 @@
+.rope-group {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.rope-group-state {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: #71717a;
+  font-size: 13px;
+}
+.rope-group-hero {
+  padding: 16px;
+  border-radius: 24px;
+  background: linear-gradient(135deg, #10b981, #14b8a6);
+  color: #fff;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  box-shadow: 0 8px 20px rgba(16, 185, 129, 0.2);
+}
+.rope-group-hero-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.rope-group-hero-top p {
+  margin: 0;
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.85);
+}
+.rope-group-hero-top h2 {
+  margin: 2px 0 0;
+  font-size: 17px;
+  font-weight: 800;
+}
+.rope-group-status-pill {
+  flex: none;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.2);
+  font-size: 11px;
+  font-weight: 700;
+}
+.rope-group-modes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  padding: 4px;
+  border-radius: 14px;
+  background: rgba(0, 0, 0, 0.15);
+}
+.rope-group-modes .rope-group-mode {
+  width: 100%;
+  min-width: 0;
+  height: 32px;
+  min-height: 32px;
+  border-radius: 10px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.85);
+  font-size: 11px;
+  font-weight: 600;
+}
+.rope-group-modes .rope-group-mode--active {
+  background: #fff;
+  color: #18181b;
+  font-weight: 800;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12);
+}
+.rope-group-mode-hint {
+  margin: 0;
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.85);
+}
+.rope-group-timer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 0;
+}
+.rope-group-timer strong {
+  font-size: 36px;
+  font-weight: 900;
+  line-height: 1;
+}
+.rope-group-timer span {
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.85);
+}
+.rope-group-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.rope-group-actions .rope-group-main {
+  width: 100%;
+  min-width: 0;
+  height: 40px;
+  border-radius: 14px;
+  background: #fff;
+  color: #059669;
+  font-size: 12px;
+  font-weight: 800;
+}
+.rope-group-actions .rope-group-main--stop {
+  background: #fff1f2;
+  color: #e11d48;
+}
+.rope-group-actions .rope-group-devices {
+  width: 100%;
+  min-width: 0;
+  height: 40px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.2);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+}
+.rope-group-maintext {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.85);
+}
+.rope-group-secondary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.rope-group-secondary .rope-group-secondary-btn {
+  height: 30px;
+  min-height: 30px;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+}
+.rope-group-card {
+  padding: 14px;
+  border-radius: 18px;
+  background: #fff;
+  border: 1px solid rgba(228, 228, 231, 0.85);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.rope-group-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.rope-group-card-head h3 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 800;
+  color: #18181b;
+}
+.rope-group-viewseg {
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 10px;
+  background: #f4f4f5;
+}
+.rope-group-viewseg .rope-group-viewbtn {
+  height: 26px;
+  min-height: 26px;
+  padding: 0 10px;
+  border-radius: 8px;
+  background: transparent;
+  color: #71717a;
+  font-size: 11px;
+  font-weight: 700;
+}
+.rope-group-viewseg .rope-group-viewbtn--active {
+  background: #10b981;
+  color: #fff;
+}
+.rope-group-matrix {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+}
+.rope-group-matrix .rope-group-student {
+  width: 100%;
+  min-width: 0;
+  height: auto;
+  padding: 7px 3px;
+  border-radius: 12px;
+  background: #f4f4f5;
+  border: 1px solid transparent;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+.rope-group-student-name {
+  position: relative;
+  font-size: 11px;
+  font-weight: 700;
+  color: #27272a;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rope-group-dot {
+  position: absolute;
+  top: -1px;
+  right: -8px;
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: #10b981;
+}
+.rope-group-dot--low {
+  background: #f43f5e;
+}
+.rope-group-dot--amber {
+  background: #f59e0b;
+}
+.rope-group-dot--rose {
+  background: #94a3b8;
+}
+.rope-group-student-count {
+  font-size: 13px;
+  font-weight: 900;
+  color: #18181b;
+}
+.rope-group-board {
+  display: flex;
+  flex-direction: column;
+}
+.rope-group-board .rope-group-board-row {
+  width: 100%;
+  height: auto;
+  border-radius: 0;
+  background: transparent;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 2px;
+  border-bottom: 1px solid #f4f4f5;
+  font-size: 12px;
+  text-align: left;
+}
+.rope-group-board .rope-group-board-row:last-child {
+  border-bottom: none;
+}
+.rope-group-board-rank {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 999px;
+  background: #f4f4f5;
+  color: #3f3f46;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10px;
+  font-weight: 800;
+}
+.rope-group-board-rank--gold {
+  background: #fbbf24;
+  color: #09090b;
+}
+.rope-group-board-name {
+  flex: 1 1 auto;
+  font-weight: 700;
+  color: #27272a;
+}
+.rope-group-board-count {
+  font-weight: 900;
+  color: #18181b;
+}
+.rope-group-hint {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.6;
+  color: #71717a;
+}
+.rope-group-switches-card {
+  padding: 0 16px;
+  border-radius: 18px;
+  background: #fff;
+  border: 1px solid rgba(228, 228, 231, 0.85);
+  display: flex;
+  flex-direction: column;
+}
+.rope-group-switch-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 0;
+  border-bottom: 1px solid #f4f4f5;
+  font-size: 12px;
+  font-weight: 600;
+  color: #27272a;
+}
+.rope-group-switch-row:last-child {
+  border-bottom: none;
+}

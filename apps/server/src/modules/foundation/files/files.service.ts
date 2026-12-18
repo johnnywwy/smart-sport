@@ -1,6 +1,10 @@
 import { createHash } from "node:crypto";
 import { Inject, Injectable, Logger } from "@nestjs/common";
-import { fileDownloadSchema, storedFileSchema } from "@smart-sport/contracts";
+import {
+  fileDownloadSchema,
+  ropePhotoStoredFileSchema,
+  storedFileSchema,
+} from "@smart-sport/contracts";
 import { v7 } from "uuid";
 import { ApiException } from "../../../api-response.js";
 import { ObjectStorage } from "../../../infra/storage/object-storage.js";
@@ -8,6 +12,7 @@ import type { IdentityContext } from "../../platform/identity-context/index.js";
 import { type UploadFile, validateExcelFile } from "./excel-file.js";
 import { FileAccessService } from "./file-access.service.js";
 import { FilesRepository } from "./files.repository.js";
+import { validateAttendancePhoto } from "./image-file.js";
 
 @Injectable()
 export class FilesService {
@@ -187,5 +192,96 @@ export class FilesService {
       url,
       expiresAt: new Date(now + seconds * 1000).toISOString(),
     });
+  }
+
+  /** 考勤照片：只认本校身份与真实图片魔数，存本校私有桶并给长留档（90 天），到期后由过期清理删除。 */
+  async uploadPhoto(
+    actor: IdentityContext,
+    schoolId: string,
+    file: UploadFile | undefined,
+  ) {
+    const { context, revision } = await this.access.snapshot(actor, schoolId);
+    const { buffer, ...metadata } = await validateAttendancePhoto(file);
+    const now = new Date();
+    const id = v7();
+    const [year, month] = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Shanghai",
+      year: "numeric",
+      month: "2-digit",
+    })
+      .format(now)
+      .split("-");
+    const objectKey = `${schoolId.toLowerCase()}/${year}/${month}/${id}`;
+    await this.access.current(revision);
+    let created = false;
+    try {
+      await this.storage.put(
+        objectKey,
+        buffer,
+        metadata.contentType,
+        metadata.sha256,
+      );
+      await this.access.current(revision);
+      const row = await this.repository.create({
+        ...metadata,
+        id,
+        objectKey,
+        identityId: context.identityId,
+        orgId: context.orgId,
+        schoolId: schoolId.toLowerCase(),
+        purpose: "rope-attendance-photo",
+        createdAt: now,
+        updatedAt: now,
+        createdBy: context.identityId,
+        updatedBy: context.identityId,
+        expiresAt: new Date(now.getTime() + 90 * 86_400_000),
+      });
+      created = true;
+      await this.access.current(revision);
+      return ropePhotoStoredFileSchema.parse({
+        id: row.id,
+        filename: row.filename,
+        contentType: row.contentType,
+        size: row.size,
+        schoolId: row.schoolId,
+        purpose: row.purpose,
+        createdAt: row.createdAt.toISOString(),
+        expiresAt: row.expiresAt.toISOString(),
+        allowedActions: [],
+      });
+    } catch (error) {
+      if (created) {
+        try {
+          await this.repository.abandon(id, context.identityId);
+        } catch {
+          this.logger.error("失败照片元数据待对账清理");
+        }
+      }
+      try {
+        await this.storage.remove(objectKey);
+      } catch {
+        this.logger.error("失败照片对象待对账清理");
+      }
+      throw error;
+    }
+  }
+
+  /** 考勤提交时核对 photoFileId 的归属、用途、学校与有效期；不合规统一 404。 */
+  async requirePhoto(
+    actor: IdentityContext,
+    schoolId: string,
+    photoFileId: string,
+  ) {
+    const { context, revision } = await this.access.snapshot(actor, schoolId);
+    const row = await this.repository.owned(
+      photoFileId.toLowerCase(),
+      context.identityId,
+      context.orgId,
+      schoolId.toLowerCase(),
+    );
+    if (!row || row.purpose !== "rope-attendance-photo")
+      throw new ApiException(90004);
+    await this.access.current(revision);
+    return row;
   }
 }

@@ -38,9 +38,6 @@ export function PresetRolesPage({ identityId }: { identityId: string }) {
     <main className="preset-roles-page role-permission-surface">
       <header className="preset-roles-heading">
         <h1>角色模板</h1>
-        <p>
-          在这里设置每种角色的默认权限，所有组织自动沿用。只需要回答两个问题：能看到哪些数据，能做什么。
-        </p>
       </header>
       {data.query.isPending ? (
         <div className="preset-roles-state" role="status">

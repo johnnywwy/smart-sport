@@ -138,10 +138,11 @@ describe("角色模板草稿和预览", () => {
       "编辑",
     ]);
     const classes = menus.find((menu) => menu.name === "班级管理");
-    expect(classes?.children.map((feature) => feature.name)).toEqual([
-      "行政班",
-      "教学班",
-    ]);
+    expect(classes).toBeDefined();
+    const teachingClasses = menus.find((menu) => menu.name === "教学班管理");
+    expect(teachingClasses?.children.map((action) => action.name)).toContain(
+      "查询",
+    );
     expect(menus.find((menu) => menu.name === "院系专业")).toBeDefined();
     expect(menus.findIndex((menu) => menu.name === "院系专业")).toBeLessThan(
       menus.findIndex((menu) => menu.name === "班级管理"),
@@ -182,15 +183,20 @@ describe("角色模板草稿和预览", () => {
     expect(html).toContain("disabled");
     expect(html).not.toContain("细调按钮");
   });
-  it("班级菜单只配置两类班级，院系专业单独配置，完整提交不会漏项", () => {
+  it("行政班、教学班与院系专业各自独立配置，完整提交不会漏项", () => {
     const groups = configurationGroups(role);
     const classes = groups
       .flatMap((group) => group.items)
       .find((item) => item.name === "班级管理");
     expect(classes?.features.map((feature) => feature.feature)).toEqual([
       "class",
-      "teaching-class",
     ]);
+    const teachingClasses = groups
+      .flatMap((group) => group.items)
+      .find((item) => item.name === "教学班管理");
+    expect(teachingClasses?.features.map((feature) => feature.feature)).toEqual(
+      ["teaching-class"],
+    );
     const colleges = groups
       .flatMap((group) => group.items)
       .find((item) => item.name === "院系专业");
@@ -203,11 +209,24 @@ describe("角色模板草稿和预览", () => {
       ),
     );
     const applicable = role.grants.filter((feature) =>
-      ["org", "school"].includes(feature.app),
+      ["org", "school", "rope"].includes(feature.app),
     );
     expect(new Set(keys).size).toBe(applicable.length);
     expect(keys).toHaveLength(applicable.length);
     expect(groups.some((group) => group.name === "其他功能")).toBe(false);
+    // T-230：跳绳三个菜单必须出现在配置树中并引用各自功能。
+    for (const [name, feature] of [
+      ["设备台账", "device"],
+      ["课堂群控", "session"],
+      ["跳绳 PK", "competition"],
+    ] as const) {
+      const menu = groups
+        .flatMap((group) => group.items)
+        .find((item) => item.name === name);
+      expect(
+        menu?.features.map((entry) => `${entry.app}:${entry.feature}`),
+      ).toEqual([`rope:${feature}`]);
+    }
     expect(
       savePresetRoleSchema.parse(templateValues(role)).grants,
     ).toHaveLength(role.grants.length);

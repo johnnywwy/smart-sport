@@ -102,8 +102,19 @@ export class FoundationJobsWorker {
           throw new UnrecoverableError("导入导出事件参数无效");
         try {
           return await run(parsed.data);
-        } catch {
-          throw new Error("导入导出事件执行失败，请检查任务并重试");
+        } catch (error) {
+          if (error instanceof UnrecoverableError) throw error;
+          this.logger.error(
+            {
+              topic,
+              jobId: job.id,
+              err: error instanceof Error ? error.message : String(error),
+            },
+            "导入导出事件执行失败，等待重试",
+          );
+          throw error instanceof Error
+            ? error
+            : new Error("导入导出事件执行失败，请检查任务并重试");
         }
       },
       {

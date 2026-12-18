@@ -14,7 +14,7 @@ const values = {
   NODE_ENV: "production",
   HOST: "127.0.0.1",
   PORT: "3000",
-  DATABASE_URL: `postgresql://smart_sport_m1_app:${dbPassword}@192.168.2.16:5432/smart_sport_m1`,
+  DATABASE_URL: `postgresql://smart_sport_m1_app:${dbPassword}@192.168.3.16:5432/smart_sport_m1`,
   EXTRA_DATASOURCES: "{}",
   REDIS_PASSWORD: redis,
   REDIS_URL: `redis://:${redis}@127.0.0.1:16379/0`,

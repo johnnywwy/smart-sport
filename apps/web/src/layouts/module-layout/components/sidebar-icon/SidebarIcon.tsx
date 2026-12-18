@@ -82,6 +82,18 @@ const icons: Record<string, ReactNode> = {
       <path d="M4 21a8 8 0 0 1 16 0" />
     </>
   ),
+  "teaching-class": (
+    <>
+      <rect x="3" y="4" width="18" height="13" rx="2" />
+      <path d="M8 21h8M12 17v4M7 9h6M7 13h4" />
+    </>
+  ),
+  "rope-screen": (
+    <>
+      <rect x="2" y="4" width="20" height="14" rx="2" />
+      <path d="M8 21h8M12 18v3" />
+    </>
+  ),
   teachers: (
     <>
       <circle cx="9" cy="8" r="3.5" />
@@ -106,6 +118,55 @@ const icons: Record<string, ReactNode> = {
       <path d="m11 12 8-8M16 7l3 3" />
     </>
   ),
+  grant: (
+    <>
+      <circle cx="8" cy="15" r="4" />
+      <path d="m11 12 8-8M16 7l3 3" />
+    </>
+  ),
+  accessors: (
+    <>
+      <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+      <circle cx="9" cy="7" r="4" />
+      <path d="M19 8v6M22 11h-6" />
+    </>
+  ),
+  sports: (
+    <>
+      <circle cx="13" cy="5" r="2" />
+      <path d="m7 21 3-6 3 2v4M10 15l2-5 4 2 2-3M6 12l3-2 3 1" />
+    </>
+  ),
+  scores: (
+    <>
+      <path d="M4 20V10M10 20V4M16 20v-7M22 20H2" />
+    </>
+  ),
+  rope: (
+    <>
+      <path d="M3 12h4l3-7 4 14 3-7h4" />
+    </>
+  ),
+  "rope-device": (
+    <>
+      <path d="M17 21v-2a1 1 0 0 1-1-1v-1a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v1a1 1 0 0 1-1 1v2" />
+      <path d="M19 15V6.5a1 1 0 0 0-7 0v11a1 1 0 0 1-7 0V9" />
+      <path d="M2 5h6v3a3 3 0 0 1-6 0V5zM5 3v2" />
+    </>
+  ),
+  "rope-session": (
+    <>
+      <circle cx="12" cy="13" r="8" />
+      <path d="M12 9v4l2.5 2.5M9 2h6M12 2v3" />
+    </>
+  ),
+  "rope-competition": (
+    <>
+      <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6M18 9h1.5a2.5 2.5 0 0 0 0-5H18" />
+      <path d="M4 22h16M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22" />
+      <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z" />
+    </>
+  ),
   "platform-admin:audits": (
     <path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2" />
   ),
@@ -116,6 +177,7 @@ const icons: Record<string, ReactNode> = {
     </>
   ),
 };
+const fallbackIcon = <circle cx="12" cy="12" r="4" />;
 export function SidebarIcon({ name }: { name: string }) {
   return (
     <svg
@@ -127,7 +189,7 @@ export function SidebarIcon({ name }: { name: string }) {
       strokeLinecap="round"
       strokeLinejoin="round"
     >
-      {icons[name]}
+      {icons[name] ?? fallbackIcon}
     </svg>
   );
 }

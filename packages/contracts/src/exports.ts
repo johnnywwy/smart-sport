@@ -2,6 +2,7 @@ import { z } from "zod";
 import { agentGrantOverviewQuerySchema } from "./agent-grant-overview.js";
 import { classWorkspaceListQuerySchema } from "./class-workspace.js";
 import { collegeListQuerySchema, majorListQuerySchema } from "./colleges.js";
+import { idSchema } from "./common.js";
 import { scoreRecordListQuerySchema } from "./scores.js";
 import { studentListQuerySchema } from "./students.js";
 import { taskSchema } from "./tasks.js";
@@ -21,6 +22,7 @@ export const exportFeatureSchema = z.enum([
   "major",
   "score",
   "agent-grant-overview",
+  "rope-pk-report",
 ]);
 export type ExportFeature = z.infer<typeof exportFeatureSchema>;
 
@@ -35,6 +37,15 @@ export const exportOptionsSchema = z.strictObject({
   canViewSensitive: z.boolean(),
 });
 export type ExportOptions = z.infer<typeof exportOptionsSchema>;
+
+/**
+ * 跳绳连麦 PK 战报导出查询（T-240）：只按房间 id 取聚合行，
+ * 产物只有校名、班级展示名与计数，服务端在 worker 里重新校验参赛归属与权限。
+ */
+export const ropePkReportQuerySchema = z.strictObject({
+  roomId: idSchema,
+});
+export type RopePkReportQuery = z.infer<typeof ropePkReportQuerySchema>;
 
 /**
  * 导出请求复用列表查询契约，`page` 被忽略、`pageSize` 只作为服务端取数块大小
@@ -76,6 +87,10 @@ export const exportRequestSchema = z.discriminatedUnion("feature", [
   z.strictObject({
     feature: z.literal("score"),
     query: scoreRecordListQuerySchema,
+  }),
+  z.strictObject({
+    feature: z.literal("rope-pk-report"),
+    query: ropePkReportQuerySchema,
   }),
 ]);
 export type ExportRequest = z.infer<typeof exportRequestSchema>;

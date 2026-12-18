@@ -31,7 +31,9 @@ const path = (s: CollegeScope, kind: "colleges" | "majors", id?: string) =>
   `/api/v1/schools/${s.schoolId}/${kind}${id ? `/${id}` : ""}`;
 const queryString = (input: Record<string, unknown>) =>
   new URLSearchParams(
-    Object.entries(input).map(([key, value]) => [key, String(value)]),
+    Object.entries(input)
+      .filter(([, value]) => value !== undefined && value !== "")
+      .map(([key, value]) => [key, String(value)]),
   );
 export function collegesOptions(s: CollegeScope, query: TableQuery) {
   const input = collegeListQuerySchema.parse({

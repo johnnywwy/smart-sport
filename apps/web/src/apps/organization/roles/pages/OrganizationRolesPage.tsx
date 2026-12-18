@@ -46,9 +46,6 @@ export function OrganizationRolesPage({
     <main className="organization-roles-page role-permission-surface">
       <header className="organization-roles-heading">
         <h1>角色权限</h1>
-        <p>
-          设置本组织的角色：能看到哪些数据，能使用哪些菜单和按钮。新建角色后可分配给成员。
-        </p>
       </header>
       {data.list.isPending ? (
         <div className="organization-roles-state" role="status">

@@ -1,0 +1,116 @@
+.rope-console {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.rope-console-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.rope-console-head h2 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.rope-console-badge {
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #ecfdf5;
+  color: #047857;
+  border: 1px solid rgba(167, 243, 208, 0.85);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.rope-console-live {
+  color: #059669;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.rope-console-offline {
+  color: #71717a;
+  font-size: 12px;
+}
+
+.rope-console-block {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px;
+  border: 1px solid rgba(228, 228, 231, 0.85);
+  border-radius: 18px;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+}
+
+.rope-console-block h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.rope-console-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.rope-console-btn {
+  min-height: 44px;
+}
+
+.rope-console-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.rope-console-grid-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 14px;
+}
+
+.rope-console-device-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 14px;
+}
+
+.rope-console-state,
+.rope-console-hint {
+  margin: 0;
+  color: var(--muted, #667085);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.rope-console-state {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+}
+
+.rope-console-error {
+  margin: 0;
+  color: var(--danger, #d92d20);
+  font-size: 14px;
+}
+
+.rope-console-notice {
+  margin: 0;
+  color: #027a48;
+  font-size: 14px;
+}

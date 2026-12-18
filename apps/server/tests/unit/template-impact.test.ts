@@ -41,7 +41,10 @@ describe("院系专业独立菜单的模板影响预览", () => {
         roleId: "test-role",
         roleName: "学校管理员",
         added: [],
-        removed: [{ module: "基础信息", name: "班级管理" }],
+        removed: [
+          { module: "基础信息", name: "班级管理" },
+          { module: "基础信息", name: "教学班管理" },
+        ],
       },
     ]);
   });

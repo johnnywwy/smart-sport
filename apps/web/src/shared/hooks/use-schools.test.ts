@@ -26,12 +26,16 @@ const page = (
   current = 1,
 ) => ({ items, total, page: current, pageSize: 100 });
 const signal = () => new AbortController().signal;
+const classMenuPermissions = [
+  "school:class:view",
+  "school:teaching-class:view",
+] as const;
 beforeEach(() => {
   request.mockReset();
 });
 it("按真实菜单引用所有功能权限；组织菜单没有当前学校", () => {
-  expect(schoolMenuPermissions("classes")).toEqual([
-    "school:class:view",
+  expect(schoolMenuPermissions("classes")).toEqual(["school:class:view"]);
+  expect(schoolMenuPermissions("teaching-class")).toEqual([
     "school:teaching-class:view",
   ]);
   expect(schoolMenuPermissions("colleges")).toEqual(["school:college:view"]);
@@ -84,24 +88,15 @@ it("只有教学班权限也可进入；不能用学校查看权限替代班级�
     .mockRejectedValueOnce(new ApiError(403, 11101))
     .mockResolvedValueOnce(page([school("target")]));
   expect(
-    (
-      await findMenuSchool(
-        school("target"),
-        schoolMenuPermissions("classes"),
-        signal(),
-      )
-    )?.id,
+    (await findMenuSchool(school("target"), classMenuPermissions, signal()))
+      ?.id,
   ).toBe("target");
   expect(
     request.mock.calls.every((call) => !call[0].includes("ops%3Aschool")),
   ).toBe(true);
   request.mockRejectedValue(new ApiError(403, 11101));
   await expect(
-    findMenuSchool(
-      school("target"),
-      schoolMenuPermissions("classes"),
-      signal(),
-    ),
+    findMenuSchool(school("target"), classMenuPermissions, signal()),
   ).rejects.toMatchObject({ status: 403, code: 11101 });
 });
 it("班级候选合并两种权限的独立范围、去重分页，不合并写权限", async () => {
@@ -123,7 +118,7 @@ it("班级候选合并两种权限的独立范围、去重分页，不合并写�
     );
   const result = await requestMenuSchools(
     { page: 2, pageSize: 2 },
-    schoolMenuPermissions("classes"),
+    classMenuPermissions,
     signal(),
   );
   expect(result.total).toBe(3);

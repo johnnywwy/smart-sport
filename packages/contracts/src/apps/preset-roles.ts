@@ -65,6 +65,7 @@ export const presetRoles = [
       org: allFeatures("org", "manage"),
       ops: allFeatures("ops", "manage"),
       school: allFeatures("school", "manage"),
+      rope: allFeatures("rope", "manage"),
     },
   }),
   definePresetRole({
@@ -182,6 +183,7 @@ export const presetRoles = [
     grants: {
       org: allFeatures("org", "manage"),
       school: allFeatures("school", "manage"),
+      rope: allFeatures("rope", "manage"),
     },
   }),
   definePresetRole({
@@ -211,8 +213,14 @@ export const presetRoles = [
         class: { level: "view" },
         "teaching-class": { level: "view" },
         student: { level: "view" },
+        teacher: { level: "view" },
         "sport-task": { level: "edit" },
         score: { level: "edit" },
+      },
+      rope: {
+        device: { level: "custom", actions: ["view", "bind"] },
+        session: { level: "manage" },
+        competition: { level: "manage" },
       },
     },
   }),
@@ -223,9 +231,16 @@ export const presetRoles = [
     dataScope: "personal",
     grants: {
       school: {
+        class: { level: "view" },
         student: { level: "edit" },
+        teacher: { level: "view" },
         "sport-task": { level: "view" },
         score: { level: "view" },
+      },
+      rope: {
+        device: { level: "custom", actions: ["view", "bind"] },
+        session: { level: "manage" },
+        competition: { level: "manage" },
       },
     },
   }),
@@ -238,6 +253,7 @@ export const presetRoles = [
       school: {
         class: { level: "view" },
         student: { level: "view" },
+        teacher: { level: "view" },
         "sport-task": { level: "view" },
         score: { level: "view" },
       },
@@ -253,6 +269,11 @@ export const presetRoles = [
         "sport-task": { level: "custom", actions: ["view", "submit"] },
         score: { level: "custom", actions: ["view"] },
       },
+      rope: {
+        device: { level: "custom", actions: ["view", "bind"] },
+        session: { level: "custom", actions: ["view", "submit"] },
+        competition: { level: "custom", actions: ["view"] },
+      },
     },
   }),
   definePresetRole({
@@ -264,6 +285,11 @@ export const presetRoles = [
       school: {
         "sport-task": { level: "custom", actions: ["view"] },
         score: { level: "custom", actions: ["view"] },
+      },
+      rope: {
+        device: { level: "custom", actions: ["view", "bind"] },
+        session: { level: "custom", actions: ["view"] },
+        competition: { level: "custom", actions: ["view"] },
       },
     },
   }),

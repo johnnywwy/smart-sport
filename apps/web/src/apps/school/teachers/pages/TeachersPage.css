@@ -21,3 +21,19 @@
   display: flex;
   justify-content: flex-end;
 }
+.teachers-page > .tabs {
+  gap: 16px;
+}
+.teachers-page > .tabs > .tabs__list-container {
+  align-self: flex-start;
+  width: max-content;
+}
+.teachers-page > .tabs > .tabs__list-container .tabs__tab {
+  flex: none;
+  width: auto;
+  min-width: 88px;
+  white-space: nowrap;
+}
+.teachers-page > .tabs > .tabs__panel {
+  padding: 0;
+}

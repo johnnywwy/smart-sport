@@ -22,6 +22,7 @@ function schoolId() {
 /** 教师可布置班级：仅本人任教班级，由服务端按任课关系计算。 */
 export function useSportClassOptions() {
   const generation = useSession((s) => s.generation);
+  const identityId = useSession((s) => s.currentIdentity?.id);
   const orgId = useSession((s) => s.currentIdentity?.orgId);
   const calendarQuery = useCurrentCalendar();
   const academicYearId = calendarQuery.data?.academicYear?.id;
@@ -30,12 +31,13 @@ export function useSportClassOptions() {
     queryKey: [
       "mobile",
       generation,
+      identityId,
       "sport-class-options",
       orgId,
       academicYearId,
       semesterId,
     ],
-    enabled: Boolean(orgId && academicYearId && semesterId),
+    enabled: Boolean(identityId && orgId && academicYearId && semesterId),
     queryFn: ({ signal }) =>
       apiClient.request(
         `/api/v1/schools/${orgId}/sports/class-options?academicYearId=${academicYearId}&semesterId=${semesterId}`,
@@ -49,18 +51,20 @@ export function useSportClassOptions() {
 /** 教师已布置的运动任务列表（仅本人发布，服务端按登录身份过滤）。 */
 export function useMySportTasks() {
   const generation = useSession((s) => s.generation);
+  const identityId = useSession((s) => s.currentIdentity?.id);
   const orgId = useSession((s) => s.currentIdentity?.orgId);
   const { academicYearId, semesterId } = useSportClassOptionsCalendar();
   return useQuery({
     queryKey: [
       "mobile",
       generation,
+      identityId,
       "my-sport-tasks",
       orgId,
       academicYearId,
       semesterId,
     ],
-    enabled: Boolean(orgId && academicYearId && semesterId),
+    enabled: Boolean(identityId && orgId && academicYearId && semesterId),
     queryFn: ({ signal }) =>
       apiClient.request(
         `/api/v1/schools/${orgId}/sports/tasks?page=1&pageSize=100&academicYearId=${academicYearId}&semesterId=${semesterId}`,
@@ -81,10 +85,18 @@ function useSportClassOptionsCalendar() {
 /** 单个运动任务详情与学生进度（仅本人布置的任务，服务端 404 兜底）。 */
 export function useSportTaskDetail(taskId: string | null) {
   const generation = useSession((s) => s.generation);
+  const identityId = useSession((s) => s.currentIdentity?.id);
   const orgId = useSession((s) => s.currentIdentity?.orgId);
   return useQuery({
-    queryKey: ["mobile", generation, "sport-task-detail", orgId, taskId],
-    enabled: Boolean(orgId && taskId),
+    queryKey: [
+      "mobile",
+      generation,
+      identityId,
+      "sport-task-detail",
+      orgId,
+      taskId,
+    ],
+    enabled: Boolean(identityId && orgId && taskId),
     queryFn: ({ signal }) =>
       apiClient.request(
         `/api/v1/schools/${orgId}/sports/tasks/${taskId}`,
@@ -100,15 +112,17 @@ export function useGuardianToday(
   studentIndexId: string | null,
 ) {
   const generation = useSession((s) => s.generation);
+  const identityId = useSession((s) => s.currentIdentity?.id);
   return useQuery({
     queryKey: [
       "mobile",
       generation,
+      identityId,
       "guardian-today",
       schoolIdValue,
       studentIndexId,
     ],
-    enabled: Boolean(schoolIdValue && studentIndexId),
+    enabled: Boolean(identityId && schoolIdValue && studentIndexId),
     queryFn: ({ signal }) => {
       const query = guardianTodayQuerySchema.parse({
         studentIndexId,

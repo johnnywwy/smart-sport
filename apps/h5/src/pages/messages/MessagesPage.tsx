@@ -20,14 +20,44 @@ export function MessagesPage() {
   const query = useNotificationsInfinite();
   const markRead = useMarkNotificationRead();
   const readAll = useReadAllNotifications();
-  const [openId, setOpenId] = useState<string | null>(null);
+  const [detailId, setDetailId] = useState<string | null>(null);
   const items = query.data?.pages.flatMap((p) => p.items) ?? [];
   const unreadCount = query.data?.pages[0]?.unreadCount ?? 0;
 
   const open = (item: Notification) => {
-    setOpenId((cur) => (cur === item.id ? null : item.id));
     if (item.readAt === null) markRead.mutate(item.id);
+    setDetailId(item.id);
   };
+
+  const detailItem = items.find((item) => item.id === detailId) ?? null;
+
+  if (detailItem) {
+    return (
+      <MobileShell
+        title="消息详情"
+        identityType={identity?.type}
+        unread={unreadCount}
+        onBack={() => setDetailId(null)}
+      >
+        <main className="messages-page">
+          <section className="messages-detail-card" aria-label="消息详情">
+            <h2 className="messages-detail-title">{detailItem.title}</h2>
+            <p className="messages-detail-meta">
+              {detailItem.createdAt.slice(0, 16).replace("T", " ")} · 已标为已读
+            </p>
+            <p className="messages-detail-body">{detailItem.content}</p>
+            <Button
+              variant="primary"
+              className="messages-detail-btn"
+              onPress={() => setDetailId(null)}
+            >
+              查看详情
+            </Button>
+          </section>
+        </main>
+      </MobileShell>
+    );
+  }
 
   return (
     <MobileShell
@@ -79,7 +109,7 @@ export function MessagesPage() {
                   <MessageItem
                     key={item.id}
                     item={item}
-                    expanded={openId === item.id}
+                    expanded={false}
                     onOpen={open}
                   />
                 ))}

@@ -10,6 +10,7 @@ import { v7 } from "uuid";
 import { ApiException } from "../../../api-response.js";
 import type { IdentityContext } from "../../platform/identity-context/index.js";
 import { SubscriptionStateService } from "../../platform/subscription/index.js";
+import { RopePkService } from "../../school/rope/index.js";
 import { OutboxService } from "../outbox/index.js";
 import { TasksService } from "../tasks/index.js";
 import {
@@ -26,6 +27,7 @@ export class ExportsService {
     private readonly subscriptions: SubscriptionStateService,
     @Inject(OutboxService) private readonly outbox: OutboxService,
     @Inject(ExportsRepository) private readonly repository: ExportsRepository,
+    @Inject(RopePkService) private readonly ropePk: RopePkService,
   ) {}
 
   /**
@@ -114,6 +116,8 @@ export class ExportsService {
       "export",
       actor,
     );
+    if (input.feature === "rope-pk-report")
+      await this.ropePk.authorizeReport(input.query.roomId, schoolId, actor);
     return this.repository.transaction(async (tx) => {
       const task = await this.tasks.create(
         actor,

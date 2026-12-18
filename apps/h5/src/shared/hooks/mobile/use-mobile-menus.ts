@@ -35,7 +35,7 @@ export function useMobileMenus() {
   const identityId = useSession((s) => s.currentIdentity?.id);
   return useQuery({
     queryKey: ["mobile", generation, "menus", identityId],
-    enabled: Boolean(identityId),
+    enabled: false,
     queryFn: ({ signal }) =>
       apiClient.request(
         "/api/v1/menus/current?app=school&client=mobile",

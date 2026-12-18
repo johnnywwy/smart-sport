@@ -41,7 +41,7 @@ export function StudentSportsPage() {
   const identity = useSession((s) => s.currentIdentity);
   const queryClient = useQueryClient();
   return (
-    <MobileShell title="运动" identityType={identity?.type}>
+    <MobileShell title="跳绳" identityType={identity?.type}>
       <PullRefresh
         onRefresh={async () => {
           await queryClient.invalidateQueries({ queryKey: ["mobile"] });
@@ -55,12 +55,12 @@ export function StudentSportsPage() {
   );
 }
 
-/** 学生成绩页（T-214）：成绩框架，无数据源时空状态。 */
+/** 学生跳绳记录页（1:1 还原设计稿方案 B）。 */
 export function StudentScoresPage() {
   const identity = useSession((s) => s.currentIdentity);
   const queryClient = useQueryClient();
   return (
-    <MobileShell title="成绩" identityType={identity?.type}>
+    <MobileShell title="记录" identityType={identity?.type}>
       <PullRefresh
         onRefresh={async () => {
           await queryClient.invalidateQueries({ queryKey: ["mobile"] });

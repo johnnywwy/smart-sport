@@ -1,6 +1,7 @@
 import { opsApp } from "./ops.js";
 import { orgApp } from "./org.js";
 import { platformApp } from "./platform.js";
+import { ropeApp } from "./rope.js";
 import { schoolApp } from "./school.js";
 import { systemApp } from "./system.js";
 
@@ -10,6 +11,7 @@ export const appRegistry = {
   org: orgApp,
   ops: opsApp,
   school: schoolApp,
+  rope: ropeApp,
 } as const;
 
 export const appDefinitions = Object.values(appRegistry);

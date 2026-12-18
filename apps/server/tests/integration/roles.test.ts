@@ -44,10 +44,26 @@ describe("角色最终档位", () => {
     expect(
       grants.map(({ app, feature, grant }) => ({ app, feature, grant })),
     ).toEqual([
+      {
+        app: "rope",
+        feature: "competition",
+        grant: { level: "manage" },
+      },
+      {
+        app: "rope",
+        feature: "device",
+        grant: { actions: ["view", "bind"], level: "custom" },
+      },
+      {
+        app: "rope",
+        feature: "session",
+        grant: { level: "manage" },
+      },
       { app: "school", feature: "class", grant: { level: "view" } },
       { app: "school", feature: "score", grant: { level: "edit" } },
       { app: "school", feature: "sport-task", grant: { level: "edit" } },
       { app: "school", feature: "student", grant: { level: "view" } },
+      { app: "school", feature: "teacher", grant: { level: "view" } },
       {
         app: "school",
         feature: "teaching-class",
@@ -120,7 +136,7 @@ describe("角色最终档位", () => {
       grant: { level: "edit" },
     });
     await pool.query(
-      "INSERT INTO public.role_grants (role_id,app_code,feature_code,level) VALUES ($1,'school','teacher','view')",
+      "INSERT INTO public.role_grants (role_id,app_code,feature_code,level) VALUES ($1,'school','teacher','view') ON CONFLICT (role_id,app_code,feature_code) DO UPDATE SET level=EXCLUDED.level",
       [preset.rows[0]?.id],
     );
     expect(await service.resolve([custom?.id ?? ""])).toContainEqual({

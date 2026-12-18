@@ -1,5 +1,5 @@
 .h5-action-sheet {
-  padding-bottom: env(safe-area-inset-bottom, 0px);
+  padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px));
 }
 
 .h5-action-sheet-body {

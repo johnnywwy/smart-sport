@@ -69,6 +69,12 @@ import {
   RolloverPlanner,
   RolloverRepository,
 } from "../../school/rollover/index.js";
+import {
+  RopePkRepository,
+  RopePkService,
+  RopeSessionBroadcastService,
+  RopeSessionRepository,
+} from "../../school/rope/index.js";
 import { ScoresRepository, ScoresService } from "../../school/scores/index.js";
 import { SportsRepository } from "../../school/sports/index.js";
 import {
@@ -194,6 +200,10 @@ export async function createJobExecutions(input: {
         ExportsRepository,
         ExportsService,
         ExportsExecutionService,
+        RopePkRepository,
+        RopePkService,
+        RopeSessionRepository,
+        RopeSessionBroadcastService,
         TenantsRepository,
         TenantsExecutionService,
         TodosRepository,
@@ -251,8 +261,11 @@ export async function createJobExecutions(input: {
         PromotionTransfersService,
       ],
     },
-    { logger: false },
-  );
+    { logger: false, abortOnError: false },
+  ).catch(async (error: unknown) => {
+    await dataSources.onApplicationShutdown();
+    throw error;
+  });
   return {
     imports: app.get(ImportsExecutionService),
     importsUndo: app.get(ImportsUndoExecutionService),

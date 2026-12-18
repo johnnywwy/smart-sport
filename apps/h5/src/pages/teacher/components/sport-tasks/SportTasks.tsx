@@ -1,33 +1,30 @@
 import { Button, Spinner } from "@heroui/react";
-import { useState } from "react";
-import { Cell, CellGroup } from "../../../../shared/components/cell/Cell";
-import {
-  useMySportTasks,
-  useSportTaskDetail,
-} from "../../../../shared/hooks/mobile/use-teacher-sports";
+import { useMySportTasks } from "../../../../shared/hooks/mobile/use-teacher-sports";
 import { formatShanghaiDateTime } from "../../../student/components/today-tasks/TodayTasks";
 import "./SportTasks.css";
 
 /**
- * 教师已布置的运动任务（T-223）：只列本人发布的任务，点开看各班进度与
- * 学生明细；完成口径与学生端打卡累计一致，不在前端另算。
+ * 我布置过的作业（1:1 还原设计稿方案 B Tab 2 homework）：
+ * 单张圆角白卡内含标题「我布置过的作业（N）」与分隔列表，右侧翡翠绿「已完成/应交 ›」。
  */
-export function SportTasks() {
+export function SportTasks({
+  onOpenTask,
+}: {
+  onOpenTask?: (taskId: string) => void;
+} = {}) {
   const query = useMySportTasks();
-  const [selectedId, setSelectedId] = useState<string | null>(null);
-  const detail = useSportTaskDetail(selectedId);
 
   if (query.isLoading) {
     return (
       <p className="sport-tasks-state" role="status">
-        <Spinner size="sm" /> 正在加载已布置任务…
+        <Spinner size="sm" /> 正在加载已布置作业…
       </p>
     );
   }
   if (query.isError) {
     return (
       <div className="sport-tasks-state" role="alert">
-        <span>运动任务加载失败。</span>
+        <span>跳绳作业加载失败。</span>
         <Button
           variant="secondary"
           size="sm"
@@ -38,96 +35,58 @@ export function SportTasks() {
       </div>
     );
   }
+
   const items = query.data?.items ?? [];
-  if (items.length === 0) {
-    return (
-      <p className="sport-tasks-empty">
-        还没布置过运动任务，上方可以新建第一项。
-      </p>
-    );
-  }
 
   return (
-    <section aria-label="我布置的运动任务">
-      <CellGroup>
-        {items.map((item) => {
-          const expected = item.deliveries.reduce(
-            (s, d) => s + d.expectedCount,
-            0,
-          );
-          const completed = item.deliveries.reduce(
-            (s, d) => s + d.completedCount,
-            0,
-          );
-          const unit = item.requirementType === "duration" ? "秒" : "次";
-          return (
-            <Cell
-              key={item.id}
-              title={`${item.sportItemName} · ${item.requirementValue}${unit}`}
-              value={`${completed}/${expected || 0} 人完成`}
-              description={`截止 ${formatShanghaiDateTime(item.deadline)}${item.label ? ` · ${item.label}` : ""}`}
-              onPress={() =>
-                setSelectedId((current) =>
-                  current === item.id ? null : item.id,
-                )
-              }
-            />
-          );
-        })}
-      </CellGroup>
-      {selectedId ? (
-        detail.isLoading ? (
-          <p className="sport-tasks-state" role="status">
-            <Spinner size="sm" /> 正在加载任务进度…
-          </p>
-        ) : detail.isError ? (
-          <div className="sport-tasks-state" role="alert">
-            <span>任务进度加载失败。</span>
-            <Button
-              variant="secondary"
-              size="sm"
-              onPress={() => void detail.refetch()}
-            >
-              重试
-            </Button>
-          </div>
-        ) : detail.data ? (
-          <div className="sport-task-detail">
-            <h3 className="sport-task-detail-title">
-              {detail.data.sportItemName}进度
-            </h3>
-            <CellGroup>
-              {detail.data.deliveries.map((d) => (
-                <Cell
-                  key={d.id}
-                  title={d.className}
-                  value={`${d.completedCount}/${d.expectedCount} 人完成`}
-                  description={`已交 ${d.submittedCount} 人`}
-                />
-              ))}
-            </CellGroup>
-            {detail.data.students.length > 0 ? (
-              <>
-                <p className="sport-task-detail-subtitle">学生明细</p>
-                <CellGroup>
-                  {detail.data.students.map((s) => {
-                    const unit =
-                      detail.data.requirementType === "duration" ? "秒" : "次";
-                    return (
-                      <Cell
-                        key={`${s.deliveryId}-${s.studentId}`}
-                        title={s.name}
-                        value={s.completed ? "已完成" : "未完成"}
-                        description={`${s.className} · 已交 ${s.submittedValue}${unit}${s.lastSubmittedAt ? ` · ${formatShanghaiDateTime(s.lastSubmittedAt)}` : ""}`}
-                      />
-                    );
-                  })}
-                </CellGroup>
-              </>
-            ) : null}
-          </div>
-        ) : null
-      ) : null}
+    <section className="sport-tasks-card" aria-label="我布置过的作业">
+      <h2 className="sport-tasks-heading">我布置过的作业（{items.length}）</h2>
+      {items.length === 0 ? (
+        <p className="sport-tasks-empty">
+          还没布置过跳绳作业，点击上方「+ 发布新跳绳作业」即可下发。
+        </p>
+      ) : (
+        <div className="sport-tasks-list">
+          {items.map((item) => {
+            const expected = item.deliveries.reduce(
+              (s, d) => s + d.expectedCount,
+              0,
+            );
+            const completed = item.deliveries.reduce(
+              (s, d) => s + d.completedCount,
+              0,
+            );
+            const unit = item.requirementType === "duration" ? "秒" : "次";
+            const title =
+              item.label ||
+              `${item.sportItemName}（≥${item.requirementValue}${unit}）`;
+            const classNames = item.deliveries
+              .map((d) => d.className)
+              .join("、");
+            return (
+              <Button
+                key={item.id}
+                variant="ghost"
+                className="sport-tasks-row"
+                onPress={() => onOpenTask?.(item.id)}
+              >
+                <span className="sport-tasks-row-main">
+                  <strong>{title}</strong>
+                  <span>
+                    {classNames} · 截止 {formatShanghaiDateTime(item.deadline)}
+                  </span>
+                </span>
+                <span className="sport-tasks-row-right">
+                  <strong className="tabular-nums">
+                    {completed}/{expected}
+                  </strong>
+                  <span aria-hidden="true">›</span>
+                </span>
+              </Button>
+            );
+          })}
+        </div>
+      )}
     </section>
   );
 }

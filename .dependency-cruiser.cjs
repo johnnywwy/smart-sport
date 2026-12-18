@@ -50,8 +50,13 @@ module.exports = {
       "^packages/config/",
     ),
     boundary(
+      "api-client-only-contracts",
+      "^packages/api-client/",
+      "^packages/(domain|config)/",
+    ),
+    boundary(
       "pure-packages-no-frameworks",
-      "^packages/(contracts|domain)/",
+      "^packages/(contracts|domain|api-client)/",
       "(^|node_modules/)(@nestjs/|react(?:-dom)?(?:/|$)|drizzle-orm(?:/|$))",
     ),
     boundary("web-no-other-apps", "^apps/web/", "^apps/(server|worker|h5)/"),

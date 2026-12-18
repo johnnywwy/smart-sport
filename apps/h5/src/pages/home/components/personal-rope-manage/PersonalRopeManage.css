@@ -1,0 +1,148 @@
+.personal-rope-manage {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.personal-rope-state {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: #71717a;
+  font-size: 13px;
+  line-height: 1.6;
+}
+.personal-rope-card {
+  padding: 16px;
+  border-radius: 18px;
+  background: #fff;
+  border: 1px solid rgba(228, 228, 231, 0.85);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.personal-rope-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+.personal-rope-card-head h2 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 800;
+  color: #18181b;
+}
+.personal-rope-card-head p {
+  margin: 3px 0 0;
+  font-size: 12px;
+  color: #71717a;
+  line-height: 1.5;
+}
+.personal-rope-badge {
+  flex: none;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(244, 63, 94, 0.12);
+  color: #e11d48;
+  font-size: 11px;
+  font-weight: 800;
+}
+.personal-rope-badge--on {
+  background: rgba(16, 185, 129, 0.15);
+  color: #059669;
+}
+.personal-rope-sn {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 800;
+  color: #18181b;
+}
+.personal-rope-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.personal-rope-actions .personal-rope-action {
+  width: 100%;
+  min-width: 0;
+  min-height: 42px;
+  border-radius: 12px;
+  font-weight: 800;
+}
+.personal-rope-feedback {
+  margin: 0;
+  font-size: 12px;
+  color: #b45309;
+}
+.personal-rope-sheet {
+  border-radius: 24px 24px 0 0;
+  padding: 0;
+}
+.personal-rope-sheet-head {
+  padding: 8px 16px 4px;
+}
+.personal-rope-sheet-head-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+}
+.personal-rope-sheet-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 800;
+  color: #18181b;
+}
+.personal-rope-sheet-head-row .personal-rope-sheet-close {
+  flex: none;
+  height: 28px;
+  min-height: 28px;
+  padding: 0 8px;
+  border-radius: 8px;
+  background: transparent;
+  color: #71717a;
+  font-size: 12px;
+  font-weight: 600;
+}
+.personal-rope-sheet-sub {
+  margin: 2px 0 0;
+  font-size: 11px;
+  color: #71717a;
+}
+.personal-rope-sheet-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 8px 16px calc(22px + env(safe-area-inset-bottom, 0px));
+}
+.personal-rope-sheet-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.personal-rope-sheet-row input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.personal-rope-sheet-row .personal-rope-sheet-confirm {
+  flex: none;
+  height: 40px;
+  min-height: 40px;
+  padding: 0 18px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #10b981, #14b8a6);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 800;
+}
+.personal-rope-sheet-body .personal-rope-bluetooth {
+  width: 100%;
+  min-height: 42px;
+  border-radius: 12px;
+  background: #f4f4f5;
+  color: #3f3f46;
+  font-size: 12px;
+  font-weight: 700;
+}

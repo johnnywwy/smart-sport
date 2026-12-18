@@ -70,9 +70,13 @@ export class DataSourceRegistry {
             const dbName = decodeURIComponent(
               parsed.pathname.replace(/^\//, ""),
             );
+            const urlPort = parsed.port || "5432";
+            const paramPort = String(params.port ?? 5432);
+            const hostMatches = !params.host || parsed.hostname === params.host;
             if (
+              hostMatches &&
               dbName === params.database &&
-              parsed.port === String(params.port)
+              urlPort === paramPort
             )
               return key;
           } catch {

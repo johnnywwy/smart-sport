@@ -36,3 +36,15 @@ export const fileMultipartBody = {
     },
   },
 };
+
+export const photoMultipartBody = {
+  schema: {
+    type: "object" as const,
+    required: ["file", "purpose"],
+    additionalProperties: false,
+    properties: {
+      file: { type: "string" as const, format: "binary" },
+      purpose: { type: "string" as const, enum: ["rope-attendance-photo"] },
+    },
+  },
+};

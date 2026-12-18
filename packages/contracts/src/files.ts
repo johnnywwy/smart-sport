@@ -7,7 +7,7 @@ export const MAX_UPLOAD_BYTES = 20 * 1024 * 1024;
 export const MAX_IMPORT_ROWS = 10_000;
 export const fileExtensionSchema = z.enum(["xlsx"]);
 export const fileUploadFieldsSchema = z.strictObject({
-  purpose: z.literal("import"),
+  purpose: z.enum(["import", "rope-attendance-photo"]),
 });
 export const fileParamsSchema = z.strictObject({ id: idSchema });
 export const schoolFileParamsSchema = z.strictObject({
@@ -16,6 +16,23 @@ export const schoolFileParamsSchema = z.strictObject({
 });
 export const schoolFileUploadParamsSchema = z.strictObject({
   schoolId: idSchema,
+});
+export const schoolPhotoUploadFieldsSchema = z.strictObject({
+  purpose: z.literal("rope-attendance-photo"),
+});
+export const ropePhotoStoredFileSchema = z.strictObject({
+  id: idSchema,
+  filename: z.string().min(1).max(255),
+  contentType: z.enum(["image/jpeg", "image/png", "image/webp"]),
+  size: z
+    .int()
+    .min(1)
+    .max(10 * 1024 * 1024),
+  schoolId: idSchema,
+  purpose: z.literal("rope-attendance-photo"),
+  createdAt: timestampSchema,
+  expiresAt: timestampSchema,
+  allowedActions: z.array(z.never()).max(0),
 });
 export const storedFileSchema = z.strictObject({
   id: idSchema,

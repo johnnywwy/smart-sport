@@ -49,7 +49,7 @@ export function ProfileForm({ onDone }: { onDone: () => void }) {
           value={oldPassword}
           onChange={(e) => setOldPassword(e.target.value)}
           autoComplete="current-password"
-          placeholder="请输入当前密码"
+          placeholder="请输入原密码"
         />
       </div>
       <div className="profile-form-field">
@@ -86,7 +86,7 @@ export function ProfileForm({ onDone }: { onDone: () => void }) {
         onPress={() => void submit()}
       >
         {mutation.isPending ? <Spinner size="sm" /> : null}
-        确认修改
+        保存新密码
       </Button>
     </div>
   );

@@ -12,6 +12,7 @@ export const promotionTimeoutQueue = "promotion-timeout";
 /** 每日上海 01:30 回收：7 天提醒目标学校，30 天自动关闭并通知原学校。 */
 export class PromotionTimeoutWorker {
   private readonly sources: DataSourceRegistry;
+  private readonly ownsSources: boolean;
   private readonly service: ReturnType<typeof createPromotionTimeoutService>;
   private readonly connection: Redis;
   private readonly logger: ReturnType<typeof pino>;
@@ -22,8 +23,10 @@ export class PromotionTimeoutWorker {
   constructor(
     private readonly config: WorkerConfig,
     database: DatabaseConfig,
+    sharedSources?: DataSourceRegistry,
   ) {
-    this.sources = new DataSourceRegistry(database);
+    this.ownsSources = !sharedSources;
+    this.sources = sharedSources ?? new DataSourceRegistry(database);
     this.service = createPromotionTimeoutService(this.sources);
     this.connection = new Redis(config.REDIS_URL, {
       lazyConnect: true,
@@ -91,9 +94,12 @@ export class PromotionTimeoutWorker {
     }
   }
 
-  beforeApplicationShutdown() {
-    return Promise.all([this.worker?.close(), this.queue?.close()]).then(
-      () => undefined,
-    );
+  async beforeApplicationShutdown() {
+    try {
+      await Promise.all([this.worker?.close(), this.queue?.close()]);
+    } finally {
+      this.connection.disconnect();
+      if (this.ownsSources) await this.sources.onApplicationShutdown();
+    }
   }
 }

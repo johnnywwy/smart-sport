@@ -18,7 +18,11 @@ export function useVisibleScope(
     refetchOnWindowFocus: false,
     queryFn: ({ signal }) =>
       apiClient.request(
-        `/api/v1/identities/${targetId}/visible?${new URLSearchParams(Object.entries(identityVisibleQuerySchema.parse(query)).map(([key, value]) => [key, String(value)]))}`,
+        `/api/v1/identities/${targetId}/visible?${new URLSearchParams(
+          Object.entries(identityVisibleQuerySchema.parse(query))
+            .filter(([, value]) => value !== undefined && value !== "")
+            .map(([key, value]) => [key, String(value)]),
+        )}`,
         identityVisibleSchema,
         { signal, notify: false },
       ),

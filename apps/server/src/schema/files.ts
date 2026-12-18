@@ -34,7 +34,7 @@ export const files = pgTable(
     index("files_expiry_idx").on(t.expiresAt),
     check(
       "files_upload_values",
-      sql`${t.size} >= 1 AND ((${t.purpose} IN ('import', 'export') AND ${t.size} <= 20971520) OR (${t.purpose} = 'tenant-export' AND ${t.size} <= 1073741824)) AND ${t.sha256} ~ '^[0-9a-f]{64}$' AND ${t.expiresAt} > ${t.createdAt}`,
+      sql`${t.size} >= 1 AND ((${t.purpose} IN ('import', 'export') AND ${t.size} <= 20971520) OR (${t.purpose} = 'tenant-export' AND ${t.size} <= 1073741824) OR (${t.purpose} = 'rope-attendance-photo' AND ${t.size} <= 10485760)) AND ${t.sha256} ~ '^[0-9a-f]{64}$' AND ${t.expiresAt} > ${t.createdAt}`,
     ),
   ],
 );

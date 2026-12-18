@@ -153,7 +153,7 @@ describe("本组织角色权限边界与契约", () => {
       1,
     );
   });
-  it("菜单来自共享导航声明，院系专业独立，班级只包含行政班及教学班", () => {
+  it("菜单来自共享导航声明，院系专业与教学班管理均独立成菜单", () => {
     const menus = configurationGroups(
       permissionRole(fixture({ identityType: "school" })),
     ).flatMap((group) => group.items);
@@ -161,7 +161,12 @@ describe("本组织角色权限边界与契约", () => {
       menus
         .find((menu) => menu.key === "classes")
         ?.features.map((entry) => entry.feature),
-    ).toEqual(["class", "teaching-class"]);
+    ).toEqual(["class"]);
+    expect(
+      menus
+        .find((menu) => menu.key === "teaching-class")
+        ?.features.map((entry) => entry.feature),
+    ).toEqual(["teaching-class"]);
     expect(
       menus
         .find((menu) => menu.key === "colleges")

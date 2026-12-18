@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { ExportDialog } from "../../../../../shared/components/export-dialog/ExportDialog";
 import { ImportWizard } from "../../../../../shared/components/import-wizard/ImportWizard";
+import { ApiError } from "../../../../../shared/errors/api-error";
 import { useExportCapabilities } from "../../../../../shared/hooks/export/use-export-capability";
 import { useExportDownload } from "../../../../../shared/hooks/export/use-export-download";
 import { useImportCapability } from "../../../../../shared/hooks/import/use-import-capability";
@@ -76,6 +77,15 @@ export function CollegeWorkspace({ scope }: { scope: CollegeScope }) {
     selectedId,
     query.deleted,
   ]);
+  const notUniversity =
+    data.items.isError &&
+    data.items.error instanceof ApiError &&
+    (data.items.error.status === 400 || data.items.error.status === 404);
+  if (notUniversity) {
+    return (
+      <ResourceState message="当前学校暂不涉及院系专业（仅大学学段需要维护学院与专业）。如需查看，请在顶部切换至大学院校。" />
+    );
+  }
   const page =
     !data.items.isError && data.items.data
       ? data.items.data

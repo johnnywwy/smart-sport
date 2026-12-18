@@ -64,7 +64,6 @@ export function DictItemList({
             ],
           },
         ],
-        recycleBin: true,
         rowLabel: (row) => row.label,
         rowDetails: { label: "查看", onPress: actions.view },
         rowActions: [

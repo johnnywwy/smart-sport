@@ -23,9 +23,15 @@ async function grantCreate(
   roleId: string,
   pool: typeof f.pool,
 ) {
-  // 操作人同时需要能分配体育教师角色，其权限包含运动任务与成绩的编辑档。
+  // 操作人同时需要能分配体育教师角色，其权限包含运动任务、成绩编辑档
+  // 与 T-230 跳绳课堂/PK 管理档；自定义角色缺项时按上限规则返回 403。
   await pool.query(
-    "UPDATE public.role_grants SET level='manage' WHERE role_id=$1 AND app_code='school' AND feature_code IN ('teacher','sport-task','score')",
+    "UPDATE public.role_grants SET level='manage' WHERE role_id=$1 AND ((app_code='school' AND feature_code IN ('teacher','sport-task','score')) OR (app_code='rope' AND feature_code IN ('session','competition')))",
+    [roleId],
+  );
+  // rope:device 需补 view+bind（manage 会多出 create/update/delete，不影响分配上限校验）。
+  await pool.query(
+    "UPDATE public.role_grants SET level='manage' WHERE role_id=$1 AND app_code='rope' AND feature_code='device'",
     [roleId],
   );
   return identityId;

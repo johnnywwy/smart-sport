@@ -1,4 +1,4 @@
-import { Button, Spinner } from "@heroui/react";
+import { Button, Spinner, Tabs } from "@heroui/react";
 import { useQuery } from "@tanstack/react-query";
 import { type ReactNode, useState } from "react";
 import { useAcademicSelection } from "../../../../shared/hooks/use-academic-selection";
@@ -68,18 +68,11 @@ export function TransfersPage({
     <TransferWorkspace
       key={JSON.stringify([identityId, schoolId, academic.queryPeriod])}
       scope={{ identityId, schoolId, period: academic.queryPeriod }}
-      schoolPicker={schoolPicker}
     />
   );
 }
 
-function TransferWorkspace({
-  scope,
-  schoolPicker,
-}: {
-  scope: TransferScope;
-  schoolPicker?: ReactNode;
-}) {
+function TransferWorkspace({ scope }: { scope: TransferScope }) {
   const [query, setQuery] = useState(initialTransferQuery);
   const [promotionQuery, setPromotionQuery] = useState(initialTransferQuery);
   const [target, setTarget] = useState<TransferTarget | null>(null);
@@ -106,12 +99,12 @@ function TransferWorkspace({
     pageSize: promotionQuery.pageSize,
   };
 
+  const [activeTab, setActiveTab] = useState<"transfers" | "promotions">(
+    "transfers",
+  );
   if (flowing) {
     return (
       <section className="transfers-page">
-        {schoolPicker && (
-          <div className="transfers-flow-picker">{schoolPicker}</div>
-        )}
         <TransferFlow
           flow={flow}
           classOptions={classOptions.data ?? []}
@@ -128,36 +121,61 @@ function TransferWorkspace({
 
   return (
     <section className="transfers-page">
-      <TransferList
-        scopeKey={JSON.stringify(scope)}
-        headingAccessory={schoolPicker}
-        data={page}
-        query={query}
-        onQueryChange={setQuery}
-        status={{
-          loading: data.list.isPending,
-          error: data.list.isError,
-          onRetry: () => void data.list.refetch(),
-        }}
-        canCreate={data.capabilities.data?.canCreate ?? false}
-        onCreate={() => {
-          flow.restart();
-          setFlowing(true);
-        }}
-        onOpen={setTarget}
-      />
-      <PromotionList
-        scopeKey={JSON.stringify([scope, "promotions"])}
-        data={promotionPage}
-        query={promotionQuery}
-        onQueryChange={setPromotionQuery}
-        status={{
-          loading: promotionData.list.isPending,
-          error: promotionData.list.isError,
-          onRetry: () => void promotionData.list.refetch(),
-        }}
-        onOpen={setPromotionTarget}
-      />
+      <header className="transfers-heading">
+        <h1>转学管理</h1>
+      </header>
+      <Tabs
+        selectedKey={activeTab}
+        onSelectionChange={(key) =>
+          setActiveTab(key === "promotions" ? "promotions" : "transfers")
+        }
+      >
+        <Tabs.ListContainer>
+          <Tabs.List aria-label="转学管理视图">
+            <Tabs.Tab id="transfers">
+              转学申请
+              <Tabs.Indicator />
+            </Tabs.Tab>
+            <Tabs.Tab id="promotions">
+              升学衔接
+              <Tabs.Indicator />
+            </Tabs.Tab>
+          </Tabs.List>
+        </Tabs.ListContainer>
+        <Tabs.Panel id="transfers">
+          <TransferList
+            scopeKey={JSON.stringify(scope)}
+            data={page}
+            query={query}
+            onQueryChange={setQuery}
+            status={{
+              loading: data.list.isPending,
+              error: data.list.isError,
+              onRetry: () => void data.list.refetch(),
+            }}
+            canCreate={data.capabilities.data?.canCreate ?? false}
+            onCreate={() => {
+              flow.restart();
+              setFlowing(true);
+            }}
+            onOpen={setTarget}
+          />
+        </Tabs.Panel>
+        <Tabs.Panel id="promotions">
+          <PromotionList
+            scopeKey={JSON.stringify([scope, "promotions"])}
+            data={promotionPage}
+            query={promotionQuery}
+            onQueryChange={setPromotionQuery}
+            status={{
+              loading: promotionData.list.isPending,
+              error: promotionData.list.isError,
+              onRetry: () => void promotionData.list.refetch(),
+            }}
+            onOpen={setPromotionTarget}
+          />
+        </Tabs.Panel>
+      </Tabs>
       {target && (
         <TransferDecisionDialog
           scope={scope}

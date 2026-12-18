@@ -94,10 +94,14 @@ export const moduleDefinitions = [
             name: "班级管理",
             path: "/classes",
             icon: "users",
-            features: [
-              { app: "school", feature: "class" },
-              { app: "school", feature: "teaching-class" },
-            ],
+            features: [{ app: "school", feature: "class" }],
+          },
+          {
+            key: "teaching-class",
+            name: "教学班管理",
+            path: "/teaching-classes",
+            icon: "users",
+            features: [{ app: "school", feature: "teaching-class" }],
           },
           {
             key: "students",
@@ -113,6 +117,12 @@ export const moduleDefinitions = [
             icon: "user-check",
             features: [{ app: "school", feature: "teacher" }],
           },
+        ],
+      },
+      {
+        key: "pe-teaching",
+        name: "体育教学",
+        menus: [
           {
             key: "sports",
             name: "运动任务",
@@ -173,6 +183,49 @@ export const moduleDefinitions = [
             path: "/audits",
             icon: "history",
             features: [{ app: "org", feature: "audit" }],
+          },
+        ],
+      },
+    ],
+  },
+  {
+    code: "rope",
+    name: "智能跳绳",
+    description: "跳绳设备台账、课堂群控与跨班跨校 PK",
+    icon: "activity",
+    sort: 30,
+    identityTypes: ["company", "school", "teacher", "student", "parent"],
+    groups: [
+      {
+        key: "rope-classroom",
+        name: "设备课堂",
+        menus: [
+          {
+            key: "rope-device",
+            name: "设备台账",
+            path: "/devices",
+            icon: "cable",
+            features: [{ app: "rope", feature: "device" }],
+          },
+          {
+            key: "rope-session",
+            name: "课堂群控",
+            path: "/sessions",
+            icon: "timer",
+            features: [{ app: "rope", feature: "session" }],
+          },
+        ],
+      },
+      {
+        key: "rope-match",
+        name: "随堂赛事",
+        menus: [
+          {
+            key: "rope-competition",
+            name: "跳绳 PK",
+            path: "/competitions",
+            icon: "trophy",
+            features: [{ app: "rope", feature: "competition" }],
           },
         ],
       },

@@ -17,14 +17,36 @@
   font-weight: 600;
 }
 .school-workspace-description {
-  margin: 0;
+  margin: 4px 0 0;
   color: var(--muted);
-  font-size: 14px;
+  font-size: 13px;
 }
 .school-workspace-candidates {
-  max-width: 620px;
+  width: 100%;
+  border: 1px solid var(--border);
   border-radius: 16px;
-  padding: 12px;
+  padding: 20px;
+  background: var(--surface);
+}
+.school-workspace-candidates .school-options {
+  gap: 14px;
+}
+.school-workspace-candidates .school-options-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 10px;
+  max-height: none;
+  overflow: visible;
+}
+.school-workspace-candidates .school-options-caption,
+.school-workspace-candidates .school-options-state {
+  grid-column: 1 / -1;
+  padding-inline: 2px;
+}
+.school-workspace-candidates .school-option {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 12px 14px;
   background: var(--surface-secondary);
 }
 .school-workspace-notice {

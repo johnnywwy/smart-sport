@@ -6,7 +6,6 @@ import {
   loadMobileIdentities,
   selectMobileIdentity,
 } from "../../shared/auth/mobile-auth-requests";
-import { NavBar } from "../../shared/components/nav-bar/NavBar";
 import { useSession } from "../../shared/stores/session";
 import { IdentityCard } from "./components/identity-card/IdentityCard";
 import "./IdentitySelectPage.css";
@@ -63,8 +62,12 @@ export function IdentitySelectPage() {
   };
 
   return (
-    <>
-      <NavBar title="选择身份" />
+    <div className="identity-select-wrap">
+      <header className="identity-select-hero">
+        <p className="identity-select-hero-kicker">登录成功 · 多身份选择</p>
+        <h1>选择本次进入的身份</h1>
+        <p>同一账号可拥有教师、家长、学生多个身份，进入后可随时切换。</p>
+      </header>
       <main className="identity-select-page">
         {loading ? (
           <p className="identity-select-state" role="status">
@@ -109,10 +112,17 @@ export function IdentitySelectPage() {
             ))}
           </div>
         )}
-        <p className="identity-select-hint">
-          其他身份请用电脑登录后台，移动端只提供教师、学生和家长入口。
-        </p>
+        <Button
+          variant="ghost"
+          className="identity-select-switch-account"
+          onPress={() => {
+            clearSession();
+            void navigate("/login", { replace: true });
+          }}
+        >
+          切换其他账号登录
+        </Button>
       </main>
-    </>
+    </div>
   );
 }

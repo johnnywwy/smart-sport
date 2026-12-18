@@ -2,20 +2,19 @@ import { Button } from "@heroui/react";
 import { useApiEvents } from "../../../shared/stores/api-events";
 import "./ApiNoticeToast.css";
 
-// 与后台同一口径的统一提示：页面右上角，两秒后自动消失，关闭按钮带圆圈。
+/** 移动端顶部居中悬浮胶囊提示：紧凑不遮挡操作区，2 秒自动消失。 */
 export function ApiNoticeToast() {
   const notice = useApiEvents((s) => s.notice);
   const dismiss = useApiEvents((s) => s.dismiss);
   if (!notice) return null;
+  const text = notice.message || notice.title;
   return (
     <div
       className={`api-notice-toast api-notice-toast--${notice.kind}`}
       role="status"
     >
-      <div className="api-notice-toast__body">
-        <p className="api-notice-toast__title">{notice.title}</p>
-        <p className="api-notice-toast__message">{notice.message}</p>
-      </div>
+      <span className="api-notice-toast__dot" aria-hidden="true" />
+      <span className="api-notice-toast__text">{text}</span>
       <Button
         size="sm"
         variant="ghost"

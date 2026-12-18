@@ -179,7 +179,8 @@ test("主流程：登录、开通学校、新管理员改密、导入班级与�
   const setCurrentButton = page.locator(
     `button[aria-label="设置${academicYearName}当前学期"]`,
   );
-  const alreadyCurrent = academicText.includes(`${academicYearName} 第一学期`);
+  // 学年行直接标注“当前学年”，不能靠“学年名 第一学期”字符串判断（列是分开渲染的）。
+  const alreadyCurrent = academicText.includes("当前学年");
   if (!alreadyCurrent && (await setCurrentButton.count()) > 0) {
     await setCurrentButton.first().click();
     await page.waitForTimeout(1500);

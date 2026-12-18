@@ -41,9 +41,14 @@
   font-size: 14px;
 }
 
-.bind-child-submit {
+.bind-child-form .bind-child-submit {
   width: 100%;
-  min-height: 48px;
+  min-height: 46px;
+  border-radius: 16px;
+  background: linear-gradient(135deg, #10b981, #14b8a6);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 800;
 }
 
 .bind-child-hint {

@@ -1,12 +1,4 @@
-import {
-  Button,
-  Input,
-  Label,
-  ListBox,
-  Select,
-  Spinner,
-  Tabs,
-} from "@heroui/react";
+import { Button, Input, Label, ListBox, Select, Spinner } from "@heroui/react";
 import type { SchoolSearchItem } from "@smart-sport/contracts";
 import { useState } from "react";
 import { useNavigate } from "react-router";
@@ -44,7 +36,7 @@ function useLoginSubmit() {
   return { busy, error, run, currentIdentity };
 }
 
-/** 登录页（T-212）：手机号或用户名页签 + 学生页签（学校搜索 + 学号）。 */
+/** 登录表单（1:1 还原设计稿）：手机号 / 账号 页签与学生学号登录页签（学校搜索 + 学号），按钮文案与设计稿一致。 */
 export function LoginForm() {
   const [tab, setTab] = useState<TabKey>("account");
   const [account, setAccount] = useState("");
@@ -73,26 +65,33 @@ export function LoginForm() {
   };
 
   return (
-    <Tabs
-      variant="secondary"
-      align="center"
-      selectedKey={tab}
-      onSelectionChange={(key) => setTab(key as TabKey)}
-      className="h5-login-tabs"
-    >
-      <Tabs.ListContainer>
-        <Tabs.List aria-label="登录方式">
-          <Tabs.Tab id="account">
-            手机号登录
-            <Tabs.Indicator />
-          </Tabs.Tab>
-          <Tabs.Tab id="student">
-            学生登录
-            <Tabs.Indicator />
-          </Tabs.Tab>
-        </Tabs.List>
-      </Tabs.ListContainer>
-      <Tabs.Panel id="account">
+    <div className="h5-login-wrap">
+      <div className="h5-login-seg" role="tablist" aria-label="登录方式">
+        <Button
+          variant="ghost"
+          className={
+            tab === "account"
+              ? "h5-login-seg-btn h5-login-seg-btn--active"
+              : "h5-login-seg-btn"
+          }
+          onPress={() => setTab("account")}
+        >
+          手机号 / 账号
+        </Button>
+        <Button
+          variant="ghost"
+          className={
+            tab === "student"
+              ? "h5-login-seg-btn h5-login-seg-btn--active"
+              : "h5-login-seg-btn"
+          }
+          onPress={() => setTab("student")}
+        >
+          学生学号登录
+        </Button>
+      </div>
+
+      {tab === "account" ? (
         <div className="h5-login-form">
           <div className="h5-login-field">
             <Label htmlFor="h5-login-account">手机号或用户名</Label>
@@ -130,15 +129,11 @@ export function LoginForm() {
           >
             {busy ? <Spinner size="sm" /> : null} 登录
           </Button>
-          <p className="h5-login-hint">
-            教师和家长请用手机号或用户名登录；忘记密码请联系学校管理员重置。
-          </p>
         </div>
-      </Tabs.Panel>
-      <Tabs.Panel id="student">
+      ) : (
         <div className="h5-login-form">
           <div className="h5-login-field">
-            <Label htmlFor="h5-student-school-keyword">学校</Label>
+            <Label htmlFor="h5-student-school-keyword">就读学校</Label>
             <div className="h5-login-school-row">
               <Input
                 id="h5-student-school-keyword"
@@ -187,11 +182,7 @@ export function LoginForm() {
                   </ListBox>
                 </Select.Popover>
               </Select>
-            ) : (
-              <p className="h5-login-hint">
-                先输入学校名称搜索，选中学校后再填学号登录。
-              </p>
-            )}
+            ) : null}
           </div>
           <div className="h5-login-field">
             <Label htmlFor="h5-student-no">学号</Label>
@@ -230,13 +221,10 @@ export function LoginForm() {
               )
             }
           >
-            {busy ? <Spinner size="sm" /> : null} 登录
+            {busy ? <Spinner size="sm" /> : null} 学生登录
           </Button>
-          <p className="h5-login-hint">
-            忘记密码请找班主任或体育老师重置，班主任会在后台统一处理。
-          </p>
         </div>
-      </Tabs.Panel>
-    </Tabs>
+      )}
+    </div>
   );
 }

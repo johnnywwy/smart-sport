@@ -13,8 +13,10 @@ import { ApiBody, ApiConsumes } from "@nestjs/swagger";
 import {
   fileDownloadSchema,
   fileUploadFieldsSchema,
+  ropePhotoStoredFileSchema,
   schoolFileParamsSchema,
   schoolFileUploadParamsSchema,
+  schoolPhotoUploadFieldsSchema,
   storedFileSchema,
   successResponseSchema,
 } from "@smart-sport/contracts";
@@ -33,6 +35,7 @@ import {
   excelUploadInterceptor,
   fileMultipartBody,
   fileUploadScope,
+  photoMultipartBody,
 } from "./file-upload.js";
 import { FilesService } from "./files.service.js";
 @Controller("api/v1/schools/:schoolId/files")
@@ -59,11 +62,44 @@ export class SchoolFilesController {
       schoolId: string;
     },
     @Body(new ZodRoutePipe(fileUploadFieldsSchema)) _fields: {
-      purpose: "import";
+      purpose: "import" | "rope-attendance-photo";
     },
     @UploadedFile() file: UploadFile | undefined,
   ) {
+    if (_fields.purpose === "rope-attendance-photo") {
+      return this.service.uploadPhoto(
+        this.cls.get<IdentityContext>("identityContext"),
+        params.schoolId,
+        file,
+      );
+    }
     return this.service.upload(
+      this.cls.get<IdentityContext>("identityContext"),
+      params.schoolId,
+      file,
+    );
+  }
+  /** 考勤照片专用入口：与 Excel 入口分开声明响应契约，避免图片被误走表格校验。 */
+  @Post("rope-attendance-photo")
+  @Idempotent("files.photo.upload", fileUploadScope)
+  @UseInterceptors(excelUploadInterceptor)
+  @ApiConsumes("multipart/form-data")
+  @ApiBody(photoMultipartBody)
+  @ApiZodResponse(
+    201,
+    successResponseSchema(ropePhotoStoredFileSchema),
+    "上传跳绳考勤照片",
+  )
+  uploadPhoto(
+    @ZodRequest("params", schoolFileUploadParamsSchema) params: {
+      schoolId: string;
+    },
+    @Body(new ZodRoutePipe(schoolPhotoUploadFieldsSchema)) _fields: {
+      purpose: "rope-attendance-photo";
+    },
+    @UploadedFile() file: UploadFile | undefined,
+  ) {
+    return this.service.uploadPhoto(
       this.cls.get<IdentityContext>("identityContext"),
       params.schoolId,
       file,

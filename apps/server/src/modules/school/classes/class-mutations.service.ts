@@ -14,6 +14,7 @@ import {
 import { calculateGrade, type SchoolStage } from "@smart-sport/domain";
 import { v7 } from "uuid";
 import { ApiException, invalidRequest } from "../../../api-response.js";
+import { isPgUniqueViolation } from "../../../database/pg-error.js";
 import {
   type SchoolDatabase,
   TenantService,
@@ -348,13 +349,11 @@ export class ClassMutationsService {
         });
       });
     } catch (error) {
-      const cause = (error as { cause?: unknown }).cause ?? error;
       if (
-        (cause as { code?: string }).code === "23505" &&
-        [
+        isPgUniqueViolation(error, [
           "classes_grade_no_active_unique",
           "classes_grade_no_without_major_active_unique",
-        ].includes((cause as { constraint?: string }).constraint ?? "")
+        ])
       )
         throw new ApiException(20101);
       throw error;

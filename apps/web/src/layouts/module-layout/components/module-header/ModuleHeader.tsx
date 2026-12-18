@@ -3,12 +3,9 @@ import { Sidebar } from "@heroui-pro/react/sidebar";
 import type { IdentitySummary } from "@smart-sport/contracts";
 import { useNavigate } from "react-router";
 import { useSignOut } from "../../../../pages/login/hooks/use-sign-out";
-import {
-  AcademicSwitcher,
-  type AcademicSwitcherProps,
-} from "../academic-switcher/AcademicSwitcher";
 import { IdentitySwitcher } from "../identity-switcher/IdentitySwitcher";
 import { MessageCenter } from "../message-center/MessageCenter";
+import { GlobalSchoolSwitcher } from "../school-switcher/GlobalSchoolSwitcher";
 import { TaskCenter } from "../task-center/TaskCenter";
 import "./ModuleHeader.css";
 export function ModuleHeader({
@@ -16,13 +13,11 @@ export function ModuleHeader({
   moduleName,
   pageName,
   identity,
-  academic,
 }: {
   moduleCode: string;
   moduleName: string;
   pageName: string;
   identity: IdentitySummary;
-  academic: AcademicSwitcherProps;
 }) {
   const navigate = useNavigate();
   const { pending, signOut } = useSignOut();
@@ -53,7 +48,11 @@ export function ModuleHeader({
       <div className="module-header-actions">
         <TaskCenter identityId={identity.id} />
         <MessageCenter identityId={identity.id} />
-        <AcademicSwitcher key={identity.id} {...academic} />
+        <GlobalSchoolSwitcher
+          key={`${identity.id}:${moduleCode}`}
+          identity={identity}
+          moduleCode={moduleCode}
+        />
         <IdentitySwitcher identity={identity} />
         <Dropdown>
           <Button

@@ -1,7 +1,7 @@
 .college-workspace {
   display: grid;
-  grid-template-columns: minmax(360px, 0.85fr) minmax(0, 1.45fr);
-  gap: 24px;
+  grid-template-columns: 240px minmax(0, 1fr);
+  gap: 16px;
   align-items: start;
   min-width: 0;
 }
@@ -11,7 +11,7 @@
   flex-direction: column;
   gap: 16px;
 }
-@media (max-width: 1050px) {
+@media (max-width: 900px) {
   .college-workspace {
     grid-template-columns: minmax(0, 1fr);
   }

@@ -48,7 +48,6 @@ export function StudentList({
           description: "管理当前学年本校学生档案，证件号默认脱敏展示",
           searchPlaceholder: "姓名或学号",
           searchMaxLength: 100,
-          recycleBin: true,
           permissions: [
             ...(canCreate ? ["school:student:create" as const] : []),
             ...(canImport ? ["school:student:import" as const] : []),

@@ -1,4 +1,10 @@
 import { Inject, Injectable } from "@nestjs/common";
+import { schoolStageYearsSchema } from "@smart-sport/contracts";
+import {
+  calculateGrade,
+  type SchoolStage,
+  shanghaiDate,
+} from "@smart-sport/domain";
 import {
   and,
   asc,
@@ -19,6 +25,8 @@ import {
   type SchoolTransaction,
   SchoolWriteRepository,
 } from "../../../infra/tenant/school-write.repository.js";
+import { academicYears } from "../../../schema/academic.js";
+import { dictItems, schoolProfiles } from "../../../schema/public.js";
 
 export type SportDeliveryWithTask = {
   deliveryId: string;
@@ -49,25 +57,35 @@ export class SportsRepository extends SchoolWriteRepository {
   /** 本校启用的运动项目字典（sport_item 类型）；不存在时调用方报错。 */
   async enabledSportItem(schoolId: string, code: string) {
     void schoolId;
-    const rows = await this.sources.get().db.execute(sql`
-        SELECT value, label FROM public.dict_items
-        WHERE type_code = 'sport_item' AND value = ${code}
-          AND enabled = true AND deleted_at IS NULL
-        LIMIT 1`);
-    const row = ((
-      rows as unknown as { rows?: Array<{ value: string; label: string }> }
-    ).rows ?? (rows as unknown as Array<{ value: string; label: string }>))[0];
-    return row ?? null;
+    const rows = await this.sources
+      .get()
+      .db.select({ value: dictItems.value, label: dictItems.label })
+      .from(dictItems)
+      .where(
+        and(
+          eq(dictItems.typeCode, "sport_item"),
+          eq(dictItems.value, code),
+          eq(dictItems.enabled, true),
+          isNull(dictItems.deletedAt),
+        ),
+      )
+      .limit(1);
+    return rows[0] ?? null;
   }
 
   async allSportItems() {
-    const rows = await this.sources.get().db.execute(sql`
-        SELECT value, label FROM public.dict_items
-        WHERE type_code = 'sport_item' AND enabled = true AND deleted_at IS NULL
-        ORDER BY sort ASC, value ASC`);
-    const list =
-      (rows as unknown as { rows?: Array<{ value: string; label: string }> })
-        .rows ?? (rows as unknown as Array<{ value: string; label: string }>);
+    const list = await this.sources
+      .get()
+      .db.select({ value: dictItems.value, label: dictItems.label })
+      .from(dictItems)
+      .where(
+        and(
+          eq(dictItems.typeCode, "sport_item"),
+          eq(dictItems.enabled, true),
+          isNull(dictItems.deletedAt),
+        ),
+      )
+      .orderBy(asc(dictItems.sort), asc(dictItems.value));
     return list.map((r) => ({
       code: r.value,
       name: r.label,
@@ -79,15 +97,17 @@ export class SportsRepository extends SchoolWriteRepository {
   async sportItemNames(codes: readonly string[]) {
     const unique = [...new Set(codes)].filter(Boolean);
     if (!unique.length) return new Map<string, string>();
-    const rows = await this.sources.get().db.execute(sql`
-        SELECT value, label FROM public.dict_items
-        WHERE type_code = 'sport_item' AND value IN (${sql.join(
-          unique.map((code) => sql`${code}`),
-          sql`, `,
-        )}) AND deleted_at IS NULL`);
-    const list =
-      (rows as unknown as { rows?: Array<{ value: string; label: string }> })
-        .rows ?? (rows as unknown as Array<{ value: string; label: string }>);
+    const list = await this.sources
+      .get()
+      .db.select({ value: dictItems.value, label: dictItems.label })
+      .from(dictItems)
+      .where(
+        and(
+          eq(dictItems.typeCode, "sport_item"),
+          inArray(dictItems.value, unique),
+          isNull(dictItems.deletedAt),
+        ),
+      );
     return new Map(list.map((r) => [r.value, r.label]));
   }
 
@@ -168,11 +188,10 @@ export class SportsRepository extends SchoolWriteRepository {
     ]);
     const adminById = new Map(adminRows.map((r) => [r.id, r]));
     const teachingById = new Map(teachingRows.map((r) => [r.id, r]));
-    const studentsByClass = await this.studentCounts(
-      school,
-      adminIds,
-      teachingIds,
-    );
+    const [studentsByClass, gradeFormatter] = await Promise.all([
+      this.studentCounts(school, adminIds, teachingIds),
+      this.adminClassFormatter(school.schoolId, academicYearId),
+    ]);
     return [
       ...adminIds.flatMap((id) => {
         const row = adminById.get(id);
@@ -181,8 +200,7 @@ export class SportsRepository extends SchoolWriteRepository {
           {
             classKind: "admin" as const,
             classId: id,
-            className:
-              row.name ?? `${row.stage}年级${row.entryYear}级 ${row.classNo}班`,
+            className: gradeFormatter(row),
             studentCount: studentsByClass.get(`admin:${id}`) ?? 0,
           },
         ];
@@ -196,6 +214,66 @@ export class SportsRepository extends SchoolWriteRepository {
           studentCount: studentsByClass.get(`teaching:${id}`) ?? 0,
         })),
     ].sort((a, b) => a.className.localeCompare(b.className));
+  }
+
+  private async adminClassFormatter(schoolId: string, academicYearId?: string) {
+    const publicDb = this.sources.get().db;
+    const [profileRows, yearRows] = await Promise.all([
+      publicDb
+        .select({ stageYears: schoolProfiles.stageYears })
+        .from(schoolProfiles)
+        .where(
+          and(
+            eq(schoolProfiles.schoolId, schoolId),
+            isNull(schoolProfiles.deletedAt),
+          ),
+        )
+        .limit(1),
+      publicDb
+        .select({ startDate: academicYears.startDate })
+        .from(academicYears)
+        .where(
+          and(
+            academicYearId
+              ? eq(academicYears.id, academicYearId)
+              : eq(academicYears.isCurrent, true),
+            isNull(academicYears.deletedAt),
+          ),
+        )
+        .limit(1),
+    ]);
+    const parsedStageYears = schoolStageYearsSchema.safeParse(
+      profileRows[0]?.stageYears,
+    );
+    const startDate = yearRows[0]?.startDate;
+    const academicStartYear = startDate
+      ? Number(shanghaiDate(startDate).slice(0, 4))
+      : null;
+
+    return (row: {
+      name: string | null;
+      stage: number;
+      entryYear: number;
+      classNo: number;
+    }) => {
+      if (row.name) return row.name;
+      const years = parsedStageYears.success
+        ? (parsedStageYears.data as Record<string, number | undefined>)[
+            String(row.stage)
+          ]
+        : undefined;
+      if (!years || !academicStartYear) {
+        return `${row.entryYear}级(${row.classNo})班`;
+      }
+      return `${
+        calculateGrade({
+          stage: row.stage as SchoolStage,
+          years,
+          enrollmentYear: row.entryYear,
+          academicStartYear,
+        }).name
+      }(${row.classNo})班`;
+    };
   }
 
   private async studentCounts(
@@ -454,23 +532,22 @@ export class SportsRepository extends SchoolWriteRepository {
     ];
     const map = new Map<string, string>();
     if (adminIds.length) {
-      const adminRows = await db
-        .select({
-          id: t.classes.id,
-          name: t.classes.name,
-          stage: t.classes.stage,
-          entryYear: t.classes.entryYear,
-          classNo: t.classes.classNo,
-        })
-        .from(t.classes)
-        .where(
-          and(inArray(t.classes.id, adminIds), isNull(t.classes.deletedAt)),
-        );
-      for (const r of adminRows)
-        map.set(
-          `admin:${r.id}`,
-          r.name ?? `${r.stage}年级${r.entryYear}级 ${r.classNo}班`,
-        );
+      const [adminRows, gradeFormatter] = await Promise.all([
+        db
+          .select({
+            id: t.classes.id,
+            name: t.classes.name,
+            stage: t.classes.stage,
+            entryYear: t.classes.entryYear,
+            classNo: t.classes.classNo,
+          })
+          .from(t.classes)
+          .where(
+            and(inArray(t.classes.id, adminIds), isNull(t.classes.deletedAt)),
+          ),
+        this.adminClassFormatter(school.schoolId),
+      ]);
+      for (const r of adminRows) map.set(`admin:${r.id}`, gradeFormatter(r));
     }
     if (teachingIds.length) {
       const teachingRows = await db

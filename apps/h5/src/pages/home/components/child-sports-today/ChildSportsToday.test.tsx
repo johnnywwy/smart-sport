@@ -12,6 +12,7 @@ function render() {
       <ChildSportsToday
         child={{
           studentIndexId: "01900000-0000-7000-8000-000000000001",
+          studentId: "01900000-0000-7000-8000-000000000003",
           schoolId: "01900000-0000-7000-8000-000000000002",
           schoolName: "测试学校",
           studentNo: "S2026001",

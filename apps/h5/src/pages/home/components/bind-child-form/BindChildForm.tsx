@@ -134,7 +134,7 @@ export function BindChildForm({ onBound }: { onBound: () => void }) {
         ) : null}
       </div>
       <div className="bind-child-field">
-        <Label htmlFor="bind-student-no">孩子学号</Label>
+        <Label htmlFor="bind-student-no">学生学号</Label>
         <Input
           id="bind-student-no"
           value={studentNo}
@@ -152,7 +152,7 @@ export function BindChildForm({ onBound }: { onBound: () => void }) {
         />
       </div>
       <div className="bind-child-field">
-        <Label htmlFor="bind-code">绑定码</Label>
+        <Label htmlFor="bind-code">6位家长绑定码</Label>
         <Input
           id="bind-code"
           value={code}
@@ -192,12 +192,8 @@ export function BindChildForm({ onBound }: { onBound: () => void }) {
         isDisabled={!canSubmit}
         onPress={() => void submit()}
       >
-        {bind.isPending ? <Spinner size="sm" /> : null} 确认绑定
+        {bind.isPending ? <Spinner size="sm" /> : null} 确认绑定孩子
       </Button>
-      <p className="bind-child-hint">
-        绑定码由孩子在移动端“我的 → 家长绑定码”里查看，7 天有效；连续填错 5
-        次将锁定半小时。
-      </p>
     </div>
   );
 }

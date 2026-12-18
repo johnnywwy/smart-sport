@@ -4,6 +4,11 @@
   gap: 16px;
   min-width: 0;
 }
+.accessors-heading h1 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+}
 .accessors-picker {
   display: flex;
   justify-content: flex-end;
@@ -12,4 +17,20 @@
   display: grid;
   gap: 20px;
   min-width: 0;
+}
+.accessors-page > .tabs {
+  gap: 16px;
+}
+.accessors-page > .tabs > .tabs__list-container {
+  align-self: flex-start;
+  width: max-content;
+}
+.accessors-page > .tabs > .tabs__list-container .tabs__tab {
+  flex: none;
+  width: auto;
+  min-width: 96px;
+  white-space: nowrap;
+}
+.accessors-page > .tabs > .tabs__panel {
+  padding: 0;
 }

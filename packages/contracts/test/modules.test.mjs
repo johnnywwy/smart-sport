@@ -10,18 +10,22 @@ import {
   navigationMenusQuerySchema,
 } from "../dist/index.js";
 
-test("两个模块使用现有权限功能，菜单名、路径和分组符合新版规格", () => {
+test("三个模块使用现有权限功能，菜单名、路径和分组符合新版规格", () => {
   assert.deepEqual(
     moduleDefinitions.map(({ code }) => code),
-    ["base", "platform-admin"],
+    ["base", "rope", "platform-admin"],
   );
-  assert.deepEqual(moduleDefinitions[1].identityTypes, ["company"]);
+  assert.deepEqual(moduleDefinitions[2].identityTypes, ["company"]);
   assert.equal(
     moduleDefinitions[0].groups.flatMap(({ menus }) => menus).length,
-    15,
+    16,
   );
   assert.equal(
     moduleDefinitions[1].groups.flatMap(({ menus }) => menus).length,
+    3,
+  );
+  assert.equal(
+    moduleDefinitions[2].groups.flatMap(({ menus }) => menus).length,
     12,
   );
   for (const module of moduleDefinitions) {
@@ -39,7 +43,25 @@ test("两个模块使用现有权限功能，菜单名、路径和分组符合�
   }
 });
 
-test("院系专业为独立菜单，位于班级管理之前且不混入班级权限", () => {
+test("智能跳绳模块引用 rope 三个功能，路径位于模块内", () => {
+  const rope = moduleDefinitions[1];
+  assert.deepEqual(
+    rope.groups.flatMap(({ menus }) =>
+      menus.flatMap(({ features }) => features),
+    ),
+    [
+      { app: "rope", feature: "device" },
+      { app: "rope", feature: "session" },
+      { app: "rope", feature: "competition" },
+    ],
+  );
+  assert.deepEqual(
+    rope.groups.flatMap(({ menus }) => menus.map(({ path }) => path)),
+    ["/devices", "/sessions", "/competitions"],
+  );
+});
+
+test("院系专业与教学班管理为独立菜单，体育教学拆为独立分组", () => {
   const school = moduleDefinitions[0].groups.find(
     (group) => group.key === "school",
   );
@@ -49,19 +71,28 @@ test("院系专业为独立菜单，位于班级管理之前且不混入班级�
       "schools",
       "colleges",
       "classes",
+      "teaching-class",
       "students",
       "teachers",
-      "sports",
-      "scores",
     ],
+  );
+  const pe = moduleDefinitions[0].groups.find(
+    (group) => group.key === "pe-teaching",
+  );
+  assert.deepEqual(
+    pe.menus.map(({ key }) => key),
+    ["sports", "scores"],
   );
   const colleges = school.menus.find(({ key }) => key === "colleges");
   assert.equal(colleges.name, "院系专业");
   assert.equal(colleges.path, "/colleges");
   assert.deepEqual(colleges.features, [{ app: "school", feature: "college" }]);
   const classes = school.menus.find(({ key }) => key === "classes");
-  assert.deepEqual(classes.features, [
-    { app: "school", feature: "class" },
+  assert.deepEqual(classes.features, [{ app: "school", feature: "class" }]);
+  const teachingClass = school.menus.find(
+    ({ key }) => key === "teaching-class",
+  );
+  assert.deepEqual(teachingClass.features, [
     { app: "school", feature: "teaching-class" },
   ]);
   assert.equal(appRegistry.school.features.college.name, colleges.name);
@@ -125,7 +156,7 @@ test("迁移期菜单查询接受单一 app 或 module，拒绝混用", () => {
 });
 
 test("代理商授权总览是平台模块独立菜单，引用 grant 功能", () => {
-  const platform = moduleDefinitions[1];
+  const platform = moduleDefinitions[2];
   const menu = platform.groups
     .flatMap(({ menus }) => menus)
     .find(({ key }) => key === "grant");

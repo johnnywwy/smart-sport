@@ -154,8 +154,8 @@ export function isOrganizationAdministrator(
 ): boolean {
   const app = appDefinitions.find((entry) => entry.code === "org");
   if (!app) return false;
-  return ["member", "role"].every((feature) => {
-    const definition = app.features[feature as keyof typeof app.features];
+  return (["member", "role"] as const).every((feature) => {
+    const definition = app.features[feature];
     const required = expandGrant(
       { app: app.code, feature, actions: [...definition.actions] },
       { level: "manage" },

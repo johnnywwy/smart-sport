@@ -21,7 +21,7 @@ export function createAgentGrantExpiryService(sources: DataSourceRegistry) {
     new AgentGrantsRepository(db),
     new TodosService(
       new TodosRepository(db),
-      undefined as never,
+      undefined,
       numbers,
       createNotificationsServices(sources),
     ),

@@ -28,9 +28,9 @@ describe("应用目录与内置角色同步", () => {
     const second = await syncCatalog(pool);
     expect(first).toEqual(second);
     expect(first).toEqual({
-      apps: 5,
-      features: 31,
-      menus: 37,
+      apps: 6,
+      features: 34,
+      menus: 41,
       roles: 18,
       grants: expect.any(Number),
     });

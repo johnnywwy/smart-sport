@@ -12,6 +12,7 @@
     0 0 1px rgb(0 0 0 / 6%);
 }
 .workspace-tabs-list {
+  flex: 1;
   display: flex;
   align-items: center;
   gap: 6px;
@@ -19,6 +20,18 @@
   overflow-x: auto;
   scrollbar-width: none;
   padding: 2px;
+}
+.workspace-tabs-clear {
+  flex: none;
+  height: 28px;
+  min-height: 28px;
+  padding: 0 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  color: #71717a;
+}
+.dark .workspace-tabs-clear {
+  color: #a1a1aa;
 }
 .workspace-tabs-list::-webkit-scrollbar {
   display: none;

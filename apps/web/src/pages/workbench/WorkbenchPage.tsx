@@ -20,6 +20,12 @@ import { ClassesPage } from "../../apps/school/classes";
 import { CollegesPage } from "../../apps/school/colleges";
 import { SchoolProfilePage } from "../../apps/school/profiles";
 import { RolloverPage } from "../../apps/school/rollover";
+import {
+  RopeCompetitionsPage,
+  RopeDevicesPage,
+  RopeOverviewPage,
+  RopeSessionsPage,
+} from "../../apps/school/rope";
 import { ScoresPage } from "../../apps/school/scores";
 import { SportsPage } from "../../apps/school/sports";
 import { StudentsPage } from "../../apps/school/students";
@@ -148,8 +154,34 @@ export function WorkbenchPage() {
       module.code === "base" && routeSelected
         ? schoolMenuPermissions(routeSelected.key)
         : [];
+    const ropeSchoolPermission = (
+      item: typeof routeSelected,
+    ): ReturnType<typeof schoolMenuPermissions> =>
+      item ? schoolMenuPermissions(item.key) : [];
     return path === `/m/${module.code}/profile` ? (
       <PersonalProfilePage key={identity.id} identityId={identity.id} />
+    ) : routeHome &&
+      module.code === "rope" &&
+      (identity.type === "school" || identity.type === "teacher") ? (
+      <RopeOverviewPage
+        key={`${identity.id}:${identity.orgId}:rope-overview`}
+        identityId={identity.id}
+        schoolId={identity.orgId}
+      />
+    ) : routeHome && module.code === "rope" ? (
+      <SchoolWorkspacePage
+        key={`${identity.id}:rope-overview`}
+        identityId={identity.id}
+        name="跳绳数据看板"
+        permissions={["rope:device:view", "rope:session:view"]}
+        renderContent={(school) => (
+          <RopeOverviewPage
+            key={`${identity.id}:${school.id}:rope-overview`}
+            identityId={identity.id}
+            schoolId={school.id}
+          />
+        )}
+      />
     ) : routeHome ? (
       <main className="workbench-page">
         <WelcomePanel identity={identity} />
@@ -205,12 +237,11 @@ export function WorkbenchPage() {
         identityId={identity.id}
         name="院系专业"
         permissions={routeSchoolPermission}
-        renderContent={(school, picker) => (
+        renderContent={(school) => (
           <CollegesPage
             key={`${identity.id}:${school.id}`}
             identityId={identity.id}
             schoolId={school.id}
-            schoolPicker={picker}
           />
         )}
       />
@@ -228,12 +259,11 @@ export function WorkbenchPage() {
         identityId={identity.id}
         name="班级管理"
         permissions={routeSchoolPermission}
-        renderContent={(school, picker) => (
+        renderContent={(school) => (
           <ClassesPage
             key={`${identity.id}:${school.id}`}
             identityId={identity.id}
             schoolId={school.id}
-            schoolPicker={picker}
           />
         )}
       />
@@ -251,12 +281,11 @@ export function WorkbenchPage() {
         identityId={identity.id}
         name="教学班"
         permissions={routeSchoolPermission}
-        renderContent={(school, picker) => (
+        renderContent={(school) => (
           <TeachingClassesPage
             key={`${identity.id}:${school.id}`}
             identityId={identity.id}
             schoolId={school.id}
-            schoolPicker={picker}
           />
         )}
       />
@@ -274,12 +303,11 @@ export function WorkbenchPage() {
         identityId={identity.id}
         name="学生管理"
         permissions={routeSchoolPermission}
-        renderContent={(school, picker) => (
+        renderContent={(school) => (
           <StudentsPage
             key={`${identity.id}:${school.id}`}
             identityId={identity.id}
             schoolId={school.id}
-            schoolPicker={picker}
           />
         )}
       />
@@ -297,12 +325,11 @@ export function WorkbenchPage() {
         identityId={identity.id}
         name="教师管理"
         permissions={routeSchoolPermission}
-        renderContent={(school, picker) => (
+        renderContent={(school) => (
           <TeachersPage
             key={`${identity.id}:${school.id}`}
             identityId={identity.id}
             schoolId={school.id}
-            schoolPicker={picker}
           />
         )}
       />
@@ -320,12 +347,11 @@ export function WorkbenchPage() {
         identityId={identity.id}
         name="运动任务"
         permissions={routeSchoolPermission}
-        renderContent={(school, picker) => (
+        renderContent={(school) => (
           <SportsPage
             key={`${identity.id}:${school.id}`}
             identityId={identity.id}
             schoolId={school.id}
-            schoolPicker={picker}
           />
         )}
       />
@@ -343,12 +369,77 @@ export function WorkbenchPage() {
         identityId={identity.id}
         name="成绩管理"
         permissions={routeSchoolPermission}
-        renderContent={(school, picker) => (
+        renderContent={(school) => (
           <ScoresPage
             key={`${identity.id}:${school.id}:scores`}
             identityId={identity.id}
             schoolId={school.id}
-            schoolPicker={picker}
+          />
+        )}
+      />
+    ) : routeSelected?.key === "rope-device" &&
+      module.code === "rope" &&
+      (identity.type === "school" || identity.type === "teacher") ? (
+      <RopeDevicesPage
+        key={`${identity.id}:${identity.orgId}:rope-devices`}
+        identityId={identity.id}
+        schoolId={identity.orgId}
+      />
+    ) : routeSelected?.key === "rope-device" && module.code === "rope" ? (
+      <SchoolWorkspacePage
+        key={`${identity.id}:rope-devices`}
+        identityId={identity.id}
+        name="跳绳设备台账"
+        permissions={ropeSchoolPermission(routeSelected)}
+        renderContent={(school) => (
+          <RopeDevicesPage
+            key={`${identity.id}:${school.id}:rope-devices`}
+            identityId={identity.id}
+            schoolId={school.id}
+          />
+        )}
+      />
+    ) : routeSelected?.key === "rope-session" &&
+      module.code === "rope" &&
+      (identity.type === "school" || identity.type === "teacher") ? (
+      <RopeSessionsPage
+        key={`${identity.id}:${identity.orgId}:rope-sessions`}
+        identityId={identity.id}
+        schoolId={identity.orgId}
+      />
+    ) : routeSelected?.key === "rope-session" && module.code === "rope" ? (
+      <SchoolWorkspacePage
+        key={`${identity.id}:rope-sessions`}
+        identityId={identity.id}
+        name="跳绳场次"
+        permissions={ropeSchoolPermission(routeSelected)}
+        renderContent={(school) => (
+          <RopeSessionsPage
+            key={`${identity.id}:${school.id}:rope-sessions`}
+            identityId={identity.id}
+            schoolId={school.id}
+          />
+        )}
+      />
+    ) : routeSelected?.key === "rope-competition" &&
+      module.code === "rope" &&
+      (identity.type === "school" || identity.type === "teacher") ? (
+      <RopeCompetitionsPage
+        key={`${identity.id}:${identity.orgId}:rope-competitions`}
+        identityId={identity.id}
+        schoolId={identity.orgId}
+      />
+    ) : routeSelected?.key === "rope-competition" && module.code === "rope" ? (
+      <SchoolWorkspacePage
+        key={`${identity.id}:rope-competitions`}
+        identityId={identity.id}
+        name="跳绳 PK 战报"
+        permissions={ropeSchoolPermission(routeSelected)}
+        renderContent={(school) => (
+          <RopeCompetitionsPage
+            key={`${identity.id}:${school.id}:rope-competitions`}
+            identityId={identity.id}
+            schoolId={school.id}
           />
         )}
       />
@@ -366,12 +457,11 @@ export function WorkbenchPage() {
         identityId={identity.id}
         name="学年升级"
         permissions={routeSchoolPermission}
-        renderContent={(school, picker) => (
+        renderContent={(school) => (
           <RolloverPage
             key={`${identity.id}:${school.id}`}
             identityId={identity.id}
             schoolId={school.id}
-            schoolPicker={picker}
           />
         )}
       />
@@ -389,12 +479,11 @@ export function WorkbenchPage() {
         identityId={identity.id}
         name="转学管理"
         permissions={routeSchoolPermission}
-        renderContent={(school, picker) => (
+        renderContent={(school) => (
           <TransfersPage
             key={`${identity.id}:${school.id}`}
             identityId={identity.id}
             schoolId={school.id}
-            schoolPicker={picker}
           />
         )}
       />
@@ -420,12 +509,11 @@ export function WorkbenchPage() {
         identityId={identity.id}
         name="谁能访问本校数据"
         permissions={routeSchoolPermission}
-        renderContent={(school, picker) => (
+        renderContent={(school) => (
           <AccessorsPage
             key={`${identity.id}:${school.id}`}
             identityId={identity.id}
             schoolId={school.id}
-            schoolPicker={picker}
           />
         )}
       />
@@ -435,12 +523,11 @@ export function WorkbenchPage() {
         identityId={identity.id}
         name="代理商授权"
         permissions={routeSchoolPermission}
-        renderContent={(school, picker) => (
+        renderContent={(school) => (
           <AgentGrantsPage
             key={`${identity.id}:${school.id}`}
             identityId={identity.id}
             schoolId={school.id}
-            schoolPicker={picker}
           />
         )}
       />

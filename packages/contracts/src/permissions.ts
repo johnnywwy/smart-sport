@@ -12,6 +12,9 @@ export const actionSchema = z.enum([
   "reset-password",
   "submit",
   "publish",
+  "bind",
+  "control",
+  "sync_score",
 ]);
 export const dataScopeSchema = z.enum([
   "personal",

@@ -13,6 +13,11 @@ import {
   StudentSportsPage,
 } from "../../pages/student/StudentPages";
 import { TeacherClassesPage } from "../../pages/teacher/TeacherClassesPage";
+import { TeacherClassroomPage } from "../../pages/teacher/TeacherClassroomPage";
+import {
+  TeacherAlertsPage,
+  TeacherTodosPage,
+} from "../../pages/teacher/TeacherSubPages";
 import { UpgradeBrowserPage } from "../../pages/upgrade-browser/UpgradeBrowserPage";
 
 export function AppRouter() {
@@ -23,7 +28,10 @@ export function AppRouter() {
       <Route path="/messages" element={<MessagesPage />} />
       <Route path="/profile" element={<ProfilePage />} />
       <Route path="/grades" element={<ParentGradesPage />} />
+      <Route path="/classroom" element={<TeacherClassroomPage />} />
       <Route path="/classes" element={<TeacherClassesPage />} />
+      <Route path="/todos" element={<TeacherTodosPage />} />
+      <Route path="/alerts" element={<TeacherAlertsPage />} />
       <Route path="/sports" element={<StudentSportsPage />} />
       <Route path="/student-home" element={<StudentHomePage />} />
       <Route path="/student-scores" element={<StudentScoresPage />} />

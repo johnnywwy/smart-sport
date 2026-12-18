@@ -1,12 +1,88 @@
 .h5-login-page {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: calc(10px + env(safe-area-inset-top, 0px)) 16px
+    calc(20px + env(safe-area-inset-bottom, 0px));
+  background: #f7f8fa;
+}
+.h5-login-nav {
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: 100dvh;
-  padding: 16px;
+  padding: 8px 0 2px;
 }
-
-.h5-login-card {
-  width: 100%;
-  max-width: 420px;
+.h5-login-nav h1 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 800;
+  color: #18181b;
+}
+.h5-login-hero {
+  padding: 18px;
+  border-radius: 24px;
+  background: linear-gradient(135deg, #10b981, #14b8a6);
+  color: #fff;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  box-shadow: 0 8px 20px rgba(16, 185, 129, 0.2);
+}
+.h5-login-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.h5-login-logo {
+  flex: 0 0 auto;
+  width: 52px;
+  height: 52px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.2);
+  border: 1.5px solid rgba(255, 255, 255, 0.35);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 24px;
+  font-weight: 900;
+  color: #fff;
+}
+.h5-login-brand h2 {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 900;
+  letter-spacing: 0.01em;
+}
+.h5-login-brand p {
+  margin: 3px 0 0;
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.88);
+}
+.h5-login-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.h5-login-badges span {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  font-size: 11px;
+  font-weight: 600;
+  color: #fff;
+}
+.h5-login-sheet {
+  padding: 18px;
+  border-radius: 24px;
+  background: #fff;
+  border: 1px solid rgba(228, 228, 231, 0.9);
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
+}
+.h5-login-footer {
+  margin-top: auto;
+  text-align: center;
+  font-size: 12px;
+  color: #94a3b8;
 }

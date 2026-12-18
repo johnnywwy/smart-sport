@@ -1,0 +1,40 @@
+.rope-qr-code {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.rope-qr-code-box {
+  display: grid;
+  grid-template-columns: repeat(21, 8px);
+  gap: 0;
+  padding: 10px;
+  border: 1px solid var(--border, #e4e7ec);
+  border-radius: 12px;
+  background: #fff;
+}
+
+.rope-qr-cell {
+  width: 8px;
+  height: 8px;
+  background: #fff;
+}
+
+.rope-qr-cell.is-on {
+  background: #101828;
+}
+
+.rope-qr-code-text {
+  margin: 0;
+  font-size: 13px;
+  word-break: break-all;
+  text-align: center;
+}
+
+.rope-qr-code-hint {
+  margin: 0;
+  color: var(--muted, #667085);
+  font-size: 12px;
+  text-align: center;
+}

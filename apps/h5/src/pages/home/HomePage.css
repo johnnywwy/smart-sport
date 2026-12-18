@@ -30,3 +30,14 @@
   font-size: 16px;
   font-weight: 600;
 }
+
+.h5-home-empty-card {
+  padding: 20px 16px;
+  border-radius: 20px;
+  background: #fff;
+  border: 1px solid rgba(228, 228, 231, 0.85);
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}

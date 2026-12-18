@@ -1,0 +1,10 @@
+.global-school-switcher .current-school-trigger {
+  --school-trigger-background: #ebebec;
+  --school-trigger-foreground: #18181b;
+  max-width: min(260px, 32vw);
+  padding: 0 12px 0 14px;
+}
+.dark .global-school-switcher .current-school-trigger {
+  --school-trigger-background: #3f3f46;
+  --school-trigger-foreground: #f4f4f5;
+}

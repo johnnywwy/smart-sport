@@ -37,7 +37,11 @@ export function useMembers(
     refetchOnWindowFocus: false,
     queryFn: ({ signal }) =>
       apiClient.request(
-        `/api/v1/members?${new URLSearchParams(Object.entries(memberListQuerySchema.parse(query)).map(([k, v]) => [k, String(v)]))}`,
+        `/api/v1/members?${new URLSearchParams(
+          Object.entries(memberListQuerySchema.parse(query))
+            .filter(([, v]) => v !== undefined && v !== "")
+            .map(([k, v]) => [k, String(v)]),
+        )}`,
         memberListSchema,
         { signal },
       ),

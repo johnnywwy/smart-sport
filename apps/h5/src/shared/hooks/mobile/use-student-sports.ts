@@ -22,10 +22,11 @@ function schoolId() {
 
 export function useSportItems() {
   const generation = useSession((s) => s.generation);
+  const identityId = useSession((s) => s.currentIdentity?.id);
   const orgId = useSession((s) => s.currentIdentity?.orgId);
   return useQuery({
-    queryKey: ["mobile", generation, "sport-items", orgId],
-    enabled: Boolean(orgId),
+    queryKey: ["mobile", generation, identityId, "sport-items", orgId],
+    enabled: Boolean(identityId && orgId),
     queryFn: ({ signal }) =>
       apiClient.request(
         `/api/v1/schools/${orgId}/sports/items`,
@@ -37,10 +38,11 @@ export function useSportItems() {
 
 export function useStudentToday(enabled = true) {
   const generation = useSession((s) => s.generation);
+  const identityId = useSession((s) => s.currentIdentity?.id);
   const orgId = useSession((s) => s.currentIdentity?.orgId);
   return useQuery({
-    queryKey: ["mobile", generation, "student-today", orgId],
-    enabled: enabled && Boolean(orgId),
+    queryKey: ["mobile", generation, identityId, "student-today", orgId],
+    enabled: enabled && Boolean(identityId && orgId),
     queryFn: ({ signal }) =>
       apiClient.request(
         `/api/v1/schools/${orgId}/sports/today`,
@@ -52,10 +54,11 @@ export function useStudentToday(enabled = true) {
 
 export function useStudentRecords(enabled = true) {
   const generation = useSession((s) => s.generation);
+  const identityId = useSession((s) => s.currentIdentity?.id);
   const orgId = useSession((s) => s.currentIdentity?.orgId);
   return useInfiniteQuery({
-    queryKey: ["mobile", generation, "student-records", orgId],
-    enabled: enabled && Boolean(orgId),
+    queryKey: ["mobile", generation, identityId, "student-records", orgId],
+    enabled: enabled && Boolean(identityId && orgId),
     initialPageParam: 1,
     queryFn: ({ signal, pageParam }) =>
       apiClient.request(
@@ -72,10 +75,11 @@ export function useStudentRecords(enabled = true) {
 
 export function useWeekSportDays(enabled = true) {
   const generation = useSession((s) => s.generation);
+  const identityId = useSession((s) => s.currentIdentity?.id);
   const orgId = useSession((s) => s.currentIdentity?.orgId);
   return useQuery({
-    queryKey: ["mobile", generation, "week-days", orgId],
-    enabled: enabled && Boolean(orgId),
+    queryKey: ["mobile", generation, identityId, "week-days", orgId],
+    enabled: enabled && Boolean(identityId && orgId),
     queryFn: ({ signal }) =>
       apiClient.request(
         `/api/v1/schools/${orgId}/sports/week-days`,

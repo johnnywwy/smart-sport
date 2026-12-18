@@ -6,7 +6,6 @@ import type {
 } from "@smart-sport/contracts";
 import { type ReactNode, useEffect } from "react";
 import { useLocation, useNavigate } from "react-router";
-import { useAcademicSelection } from "../../shared/hooks/use-academic-selection";
 import { usePreferences } from "../../shared/stores/preferences";
 import {
   pathAfterClosingTab,
@@ -36,7 +35,6 @@ export function ModuleLayout({
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const { sidebarOpen, setSidebarOpen } = usePreferences();
-  const academic = useAcademicSelection(identity.id);
   const scope = `${identity.id}:${module.code}`;
   const home = `/m/${module.code}/workbench`;
   const tabs = useWorkspaceTabs((state) => state.tabs[scope]);
@@ -81,7 +79,6 @@ export function ModuleLayout({
           moduleName={module.name}
           pageName={pageName}
           identity={identity}
-          academic={academic}
         />
       }
     >
@@ -93,6 +90,12 @@ export function ModuleLayout({
           useWorkspaceTabs.getState().close(scope, path);
           if (path === pathname)
             navigate(pathAfterClosingTab(visible, path, pathname, home));
+        }}
+        onCloseAll={() => {
+          for (const tab of visible) {
+            useWorkspaceTabs.getState().close(scope, tab.path);
+          }
+          if (pathname !== home) navigate(home);
         }}
       />
       <div className="module-workspace">

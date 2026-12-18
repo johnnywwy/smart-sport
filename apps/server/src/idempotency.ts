@@ -6,6 +6,7 @@ import {
   Inject,
   Injectable,
   type NestInterceptor,
+  type OnApplicationShutdown,
   ServiceUnavailableException,
   SetMetadata,
 } from "@nestjs/common";
@@ -42,11 +43,39 @@ async function redisOperation<T>(operation: () => Promise<T>) {
 }
 
 @Injectable()
-export class IdempotencyInterceptor implements NestInterceptor {
+export class IdempotencyInterceptor
+  implements NestInterceptor, OnApplicationShutdown
+{
+  private redis: Redis | undefined;
+
   constructor(
     @Inject(Reflector) private readonly reflector: Reflector,
     @Inject(SERVER_CONFIG) private readonly config: ServerConfig,
   ) {}
+
+  onApplicationShutdown() {
+    this.redis?.disconnect();
+    this.redis = undefined;
+  }
+
+  private async getRedis() {
+    let client = this.redis;
+    if (!client || client.status === "end") {
+      client = new Redis(this.config.REDIS_URL, {
+        lazyConnect: true,
+        enableReadyCheck: false,
+        retryStrategy: () => null,
+        connectTimeout: 2000,
+        commandTimeout: 2000,
+      });
+      client.on("error", () => {});
+      this.redis = client;
+    }
+    if (client.status === "wait") {
+      await redisOperation(() => client.connect());
+    }
+    return client;
+  }
 
   intercept(context: ExecutionContext, next: CallHandler) {
     const policy = this.reflector.get<
@@ -76,40 +105,28 @@ export class IdempotencyInterceptor implements NestInterceptor {
   }
 
   private async execute(key: string, next: CallHandler) {
-    const redis = new Redis(this.config.REDIS_URL, {
-      lazyConnect: true,
-      enableReadyCheck: false,
-      retryStrategy: () => null,
-      connectTimeout: 2000,
-      commandTimeout: 2000,
-    });
-    redis.on("error", () => {});
+    const redis = await this.getRedis();
     const pending = `pending:${randomUUID()}`;
-    try {
-      await redisOperation(() => redis.connect());
-      const claimed = await redisOperation(() =>
-        redis.set(key, pending, "EX", ttlSeconds, "NX"),
+    const claimed = await redisOperation(() =>
+      redis.set(key, pending, "EX", ttlSeconds, "NX"),
+    );
+    if (!claimed) {
+      const stored = await redisOperation(() => redis.get(key));
+      const result = await redisOperation(async () =>
+        stored?.startsWith("result:")
+          ? (JSON.parse(stored.slice(7)) as unknown)
+          : { pending: true },
       );
-      if (!claimed) {
-        const stored = await redisOperation(() => redis.get(key));
-        const result = await redisOperation(async () =>
-          stored?.startsWith("result:")
-            ? (JSON.parse(stored.slice(7)) as unknown)
-            : { pending: true },
-        );
-        throw new ApiException(90003, result);
-      }
-
-      // Retain the claim on failure. A handler may have committed before throwing.
-      const result: unknown = await lastValueFrom(next.handle());
-      const saved = await redisOperation(async () => {
-        const payload = `result:${JSON.stringify(result ?? null)}`;
-        return redis.eval(saveResult, 1, key, pending, payload, ttlSeconds);
-      });
-      if (saved !== 1) throw new ServiceUnavailableException();
-      return result;
-    } finally {
-      redis.disconnect();
+      throw new ApiException(90003, result);
     }
+
+    // Retain the claim on failure. A handler may have committed before throwing.
+    const result: unknown = await lastValueFrom(next.handle());
+    const saved = await redisOperation(async () => {
+      const payload = `result:${JSON.stringify(result ?? null)}`;
+      return redis.eval(saveResult, 1, key, pending, payload, ttlSeconds);
+    });
+    if (saved !== 1) throw new ServiceUnavailableException();
+    return result;
   }
 }

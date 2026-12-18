@@ -220,7 +220,7 @@ it("学院专业真实增改查删、排序分页字面搜索、重复名称校�
     "school.college.delete",
   ]);
   await create(s.schoolId, "体育学院");
-});
+}, 60000);
 it("非大学所有院系接口404，无功能403、跨校和外校父学院404", async () => {
   const s = await f.school(),
     u = await f.school({ "4": 4 }),

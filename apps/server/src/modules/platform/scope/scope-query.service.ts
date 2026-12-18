@@ -355,6 +355,9 @@ export class ScopeQueryService {
       "reset-password": "重置密码",
       submit: "提交打卡",
       publish: "发布成绩",
+      bind: "绑定",
+      control: "控场",
+      sync_score: "转存成绩",
     };
     return `${name} · ${names[actionSchema.parse(action)]}`;
   }

@@ -8,6 +8,7 @@ import {
   type UpdateSchoolProfile,
 } from "@smart-sport/contracts";
 import { ApiException } from "../../../api-response.js";
+import { isPgUniqueViolation } from "../../../database/pg-error.js";
 import { MemberCredentials } from "../../../infra/crypto/member-credentials.js";
 import {
   type IdentityContext,
@@ -277,12 +278,7 @@ export class SchoolProfilesService {
     try {
       return await write();
     } catch (error) {
-      const cause = (error as { cause?: unknown }).cause ?? error;
-      if (
-        (cause as { code?: string }).code === "23505" &&
-        (cause as { constraint?: string }).constraint ===
-          "school_profiles_code_active_unique"
-      )
+      if (isPgUniqueViolation(error, "school_profiles_code_active_unique"))
         throw new ApiException(12005);
       throw error;
     }

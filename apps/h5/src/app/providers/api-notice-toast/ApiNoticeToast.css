@@ -1,63 +1,69 @@
 .api-notice-toast {
   position: fixed;
-  top: calc(12px + env(safe-area-inset-top));
-  right: 12px;
+  top: calc(12px + env(safe-area-inset-top, 0px));
+  left: 50%;
+  transform: translateX(-50%);
   z-index: 1200;
-  display: flex;
-  align-items: flex-start;
+  display: inline-flex;
+  align-items: center;
   gap: 8px;
-  max-width: min(92vw, 22rem);
-  padding: 12px 14px;
-  border-radius: 14px;
-  box-shadow: 0 8px 24px rgb(0 0 0 / 12%);
-  background: #fff;
-  animation: api-notice-toast-in 0.18s ease-out;
+  max-width: min(calc(100vw - 32px), 340px);
+  padding: 8px 10px 8px 14px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.92);
+  color: #f8fafc;
+  backdrop-filter: blur(14px);
+  box-shadow:
+    0 10px 28px rgba(15, 23, 42, 0.22),
+    0 2px 6px rgba(15, 23, 42, 0.1);
+  animation: api-notice-toast-in 0.2s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-.api-notice-toast--error {
-  border: 1px solid #fecaca;
-  background: #fef2f2;
+.api-notice-toast__dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: #38bdf8;
 }
 
-.api-notice-toast--success {
-  border: 1px solid #bbf7d0;
-  background: #f0fdf4;
+.api-notice-toast--error .api-notice-toast__dot {
+  background: #fb7185;
+  box-shadow: 0 0 8px rgba(251, 113, 133, 0.7);
 }
 
-.api-notice-toast__body {
-  flex: 1;
-  min-width: 0;
+.api-notice-toast--success .api-notice-toast__dot {
+  background: #34d399;
+  box-shadow: 0 0 8px rgba(52, 211, 153, 0.7);
 }
 
-.api-notice-toast__title {
-  margin: 0;
-  font-size: 14px;
-  font-weight: 600;
-}
-
-.api-notice-toast__message {
-  margin: 4px 0 0;
+.api-notice-toast__text {
   font-size: 13px;
-  line-height: 1.5;
+  font-weight: 500;
+  line-height: 1.35;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .api-notice-toast__close {
   flex: none;
-  width: 26px;
-  height: 26px;
-  min-width: 26px;
+  width: 22px;
+  height: 22px;
+  min-width: 22px;
   border-radius: 999px;
-  border: 1px solid rgb(0 0 0 / 18%);
+  color: rgba(248, 250, 252, 0.65);
+  font-size: 14px;
   line-height: 1;
 }
 
 @keyframes api-notice-toast-in {
   from {
     opacity: 0;
-    transform: translateY(-6px);
+    transform: translate(-50%, -8px) scale(0.96);
   }
   to {
     opacity: 1;
-    transform: translateY(0);
+    transform: translate(-50%, 0) scale(1);
   }
 }

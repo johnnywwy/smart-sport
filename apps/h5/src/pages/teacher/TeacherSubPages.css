@@ -1,0 +1,112 @@
+.teacher-sub-page {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px 16px 24px;
+}
+
+.teacher-sub-banner {
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: rgba(244, 63, 94, 0.1);
+  border: 1px solid rgba(244, 63, 94, 0.25);
+  color: #e11d48;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.5;
+}
+
+.teacher-sub-card {
+  padding: 14px;
+  border-radius: 18px;
+  background: #fff;
+  border: 1px solid rgba(228, 228, 231, 0.85);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.teacher-sub-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.teacher-sub-chip {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #fffbeb;
+  color: #b45309;
+  border: 1px solid rgba(253, 230, 138, 0.85);
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.teacher-sub-chip--rose {
+  background: rgba(244, 63, 94, 0.12);
+  color: #e11d48;
+  border-color: rgba(244, 63, 94, 0.25);
+}
+
+.teacher-sub-status {
+  font-size: 11px;
+  font-weight: 600;
+  color: #d97706;
+}
+
+.teacher-sub-status--done {
+  color: #059669;
+}
+
+.teacher-sub-title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+  color: #18181b;
+}
+
+.teacher-sub-desc {
+  margin: 0;
+  font-size: 12px;
+  color: #71717a;
+  line-height: 1.5;
+}
+
+.teacher-sub-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  padding-top: 2px;
+}
+
+.teacher-sub-actions .teacher-sub-btn {
+  width: 100%;
+  min-width: 0;
+  height: 36px;
+  border-radius: 12px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.teacher-sub-actions .teacher-sub-btn--secondary {
+  background: #f4f4f5;
+  color: #27272a;
+}
+
+.teacher-sub-actions .teacher-sub-btn--primary {
+  background: linear-gradient(135deg, #10b981, #14b8a6);
+  color: #fff;
+}
+
+.teacher-sub-empty {
+  margin: 0;
+  padding: 28px 16px;
+  border-radius: 18px;
+  background: #fff;
+  border: 1px solid rgba(228, 228, 231, 0.85);
+  text-align: center;
+  font-size: 13px;
+  color: #71717a;
+}

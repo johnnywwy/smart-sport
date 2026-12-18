@@ -8,21 +8,22 @@ import {
   presetRoles,
 } from "../dist/index.js";
 
-test("声明 M1 五个应用与全部功能模块", () => {
+test("声明全部应用与功能模块（含 M4 跳绳）", () => {
   assert.deepEqual(Object.keys(appRegistry), [
     "system",
     "platform",
     "org",
     "ops",
     "school",
+    "rope",
   ]);
-  assert.equal(appDefinitions.length, 5);
+  assert.equal(appDefinitions.length, 6);
   assert.equal(
     appDefinitions.reduce(
       (count, app) => count + Object.keys(app.features).length,
       0,
     ),
-    31,
+    34,
   );
 });
 
@@ -83,4 +84,67 @@ test("权限错误码完整进入统一错误表", () => {
     Object.keys(permissionErrors).map(Number),
     [11101, 11102, 11103, 11104, 11105, 11106],
   );
+});
+
+test("跳绳应用声明三个功能模块与预置角色档位", () => {
+  assert.deepEqual(Object.keys(appRegistry.rope.features), [
+    "device",
+    "session",
+    "competition",
+  ]);
+  assert.deepEqual(appRegistry.rope.features.device.actions, [
+    "view",
+    "create",
+    "update",
+    "delete",
+    "bind",
+  ]);
+  assert.deepEqual(appRegistry.rope.features.session.actions, [
+    "view",
+    "create",
+    "update",
+    "control",
+    "submit",
+    "sync_score",
+  ]);
+  assert.deepEqual(appRegistry.rope.features.competition.actions, [
+    "view",
+    "create",
+    "update",
+    "control",
+    "publish",
+  ]);
+  const role = (code) => presetRoles.find((r) => r.code === code);
+  // 学校管理员与超级管理员全管理
+  assert.equal(role("school-admin").grants.rope.device.level, "manage");
+  assert.equal(role("company-super-admin").grants.rope.session.level, "manage");
+  // 体育教师/班主任：设备仅 view+bind（自定义，不含台账增删改），课堂与 PK 管理档
+  for (const code of ["teacher-pe", "teacher-head"]) {
+    assert.deepEqual(role(code).grants.rope.device, {
+      level: "custom",
+      actions: ["view", "bind"],
+    });
+    assert.equal(role(code).grants.rope.session.level, "manage");
+    assert.equal(role(code).grants.rope.competition.level, "manage");
+  }
+  // 学生：个人绳绑定 + 本人上报；家长：只读
+  assert.deepEqual(role("student").grants.rope.session, {
+    level: "custom",
+    actions: ["view", "submit"],
+  });
+  assert.deepEqual(role("parent").grants.rope.competition, {
+    level: "custom",
+    actions: ["view"],
+  });
+});
+
+test("跳绳错误码完整进入统一错误表", async () => {
+  const { ropeErrors, apiErrors } = await import("../dist/index.js");
+  assert.deepEqual(
+    Object.keys(ropeErrors).map(Number),
+    [20701, 20702, 20703, 20704, 20705, 20706, 20707, 20708],
+  );
+  for (const code of Object.keys(ropeErrors)) {
+    assert.equal(apiErrors[code].status, ropeErrors[code].status);
+  }
 });

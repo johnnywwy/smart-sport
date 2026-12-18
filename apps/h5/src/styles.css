@@ -3,6 +3,9 @@
 @import "@heroui/styles";
 
 :root {
+  --accent: #10b981;
+  --accent-foreground: #ffffff;
+  --focus: #10b981;
   font-family:
     Inter, "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui,
     sans-serif;
@@ -11,6 +14,7 @@
 body {
   margin: 0;
   min-width: 320px;
+  background: #f7f8fa;
 }
 
 #root {

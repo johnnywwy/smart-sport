@@ -42,6 +42,12 @@ const names = [
   "score_items",
   "score_standards",
   "score_records",
+  "rope_boxes",
+  "rope_devices",
+  "rope_sessions",
+  "rope_session_attendances",
+  "rope_device_leases",
+  "rope_session_records",
 ].sort();
 async function school() {
   const id = v7();
@@ -57,7 +63,7 @@ async function context() {
   const id = await school();
   expect(await migrator.provisionSchool(id)).toMatchObject({
     status: "active",
-    schemaVersion: 3,
+    schemaVersion: 4,
   });
   return service.forSchool(id);
 }
@@ -101,7 +107,7 @@ beforeAll(async () => {
     schools.push(id);
     expect(await migrator.provisionSchool(id)).toMatchObject({
       status: "active",
-      schemaVersion: 3,
+      schemaVersion: 4,
     });
   }
 }, 120000);
@@ -161,11 +167,12 @@ it("两校业务表齐全、元数据最新，公共列一致，所有外键均�
       { version: 1, filename: "0001_create_school_base.sql" },
       { version: 2, filename: "0002_create_sport_tasks.sql" },
       { version: 3, filename: "0003_create_scores.sql" },
+      { version: 4, filename: "0004_create_rope.sql" },
     ]);
     expect(await migrator.provisionSchool(id)).toMatchObject({
       status: "active",
       applied: [],
-      schemaVersion: 3,
+      schemaVersion: 4,
     });
   }
 });
@@ -414,12 +421,12 @@ it("真实学校表迁移后遇故障全部回滚，修复可重试；非默认�
   const remote = await school();
   expect(
     await migrator.provisionSchool(remote, { datasource: "remote" }),
-  ).toMatchObject({ status: "active", schemaVersion: 3 });
+  ).toMatchObject({ status: "active", schemaVersion: 4 });
   const { db, t } = await service.forSchool(remote);
   expect(db).toBe(sources.get("remote").db);
   for (const table of Object.values(t))
     expect(await db.select().from(table)).toHaveLength(
-      getTableConfig(table).name === "_migrations" ? 3 : 0,
+      getTableConfig(table).name === "_migrations" ? 4 : 0,
     );
   expect(
     (

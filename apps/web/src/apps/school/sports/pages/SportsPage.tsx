@@ -106,15 +106,10 @@ function SportsWorkspace({
 
   return (
     <section className="sports-page">
-      <header className="sports-page-header">
-        <h1>运动任务</h1>
-        <p>查看本人布置的运动任务、各班完成进度与学生打卡明细。</p>
-        {schoolPicker}
-      </header>
       <SportTaskList
         scopeKey={JSON.stringify(scope)}
-        headingAccessory={undefined}
-        data={page as never}
+        headingAccessory={schoolPicker}
+        data={page}
         query={query}
         onQueryChange={setQuery}
         status={{

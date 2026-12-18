@@ -58,6 +58,9 @@ importers:
       '@smart-sport/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
+      '@smart-sport/domain':
+        specifier: workspace:*
+        version: link:../../packages/domain
       '@tanstack/react-query':
         specifier: 5.107.1
         version: 5.107.1(@types/react@19.3.0)(react@19.2.0)

@@ -8,9 +8,11 @@ import { apiClient } from "../../api/client";
 import { useSession } from "../../stores/session";
 
 function childrenKey() {
+  const state = useSession.getState();
   return [
     "mobile",
-    useSession.getState().generation,
+    state.generation,
+    state.currentIdentity?.id,
     "guardian-children",
   ] as const;
 }
@@ -18,8 +20,11 @@ function childrenKey() {
 /** 家长名下的孩子列表（按学生索引现算，转学自动跟随新校）。 */
 export function useGuardianChildren() {
   const generation = useSession((s) => s.generation);
+  const identityId = useSession((s) => s.currentIdentity?.id);
+  const identityType = useSession((s) => s.currentIdentity?.type);
   return useQuery({
-    queryKey: ["mobile", generation, "guardian-children"],
+    queryKey: ["mobile", generation, identityId, "guardian-children"],
+    enabled: Boolean(identityId && identityType === "parent"),
     queryFn: ({ signal }) =>
       apiClient.request(
         "/api/v1/mobile/guardian/children",

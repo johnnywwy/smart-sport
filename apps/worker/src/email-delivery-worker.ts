@@ -1,6 +1,7 @@
 import type { DatabaseConfig, WorkerConfig } from "@smart-sport/config/env";
 import { createLoggerOptions } from "@smart-sport/config/logger";
 import {
+  type DataSourceRegistry,
   EmailMessagesDao,
   type OutboxEvent,
   type OutboxTransaction,
@@ -20,7 +21,11 @@ export class EmailDeliveryWorker {
   private readonly logger: ReturnType<typeof pino>;
   private readonly mail: MailTransport | undefined;
 
-  constructor(config: WorkerConfig, database: DatabaseConfig) {
+  constructor(
+    config: WorkerConfig,
+    database: DatabaseConfig,
+    sharedSources?: DataSourceRegistry,
+  ) {
     this.logger = pino(
       createLoggerOptions(
         config.NODE_ENV,
@@ -29,12 +34,17 @@ export class EmailDeliveryWorker {
       ),
     );
     this.mail = transportFor(config);
-    this.consumer = new OutboxConsumerWorker(config, database, {
-      topic: "message.email.requested",
-      consumer: "message.email",
-      targetDatasource: "default",
-      effect: (tx, event) => this.deliver(tx, event),
-    });
+    this.consumer = new OutboxConsumerWorker(
+      config,
+      database,
+      {
+        topic: "message.email.requested",
+        consumer: "message.email",
+        targetDatasource: "default",
+        effect: (tx, event) => this.deliver(tx, event),
+      },
+      sharedSources,
+    );
   }
 
   start() {

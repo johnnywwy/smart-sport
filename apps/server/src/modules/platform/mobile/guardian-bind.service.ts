@@ -113,6 +113,7 @@ export class GuardianBindService {
     }
     const [student] = await school.db
       .select({
+        id: school.t.students.id,
         name: school.t.students.name,
         studentNo: school.t.students.studentNo,
         deletedAt: school.t.students.deletedAt,
@@ -250,6 +251,7 @@ export class GuardianBindService {
       .limit(1);
     return {
       studentIndexId,
+      studentId: student.id,
       schoolId,
       schoolName: org?.name ?? "",
       studentNo,
@@ -342,6 +344,7 @@ export class GuardianBindService {
       }
       items.push({
         studentIndexId: link.studentIndexId,
+        studentId: index.studentId,
         schoolId: index.schoolId,
         schoolName: org?.name ?? "",
         studentNo,

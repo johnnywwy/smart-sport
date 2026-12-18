@@ -12,6 +12,7 @@ export function AssignmentList(
       {...table}
       config={{
         title: "任课安排",
+        hideTitle: true,
         description: "按当前学年学期展示有效任课关系。",
         searchable: false,
         permissions: [],

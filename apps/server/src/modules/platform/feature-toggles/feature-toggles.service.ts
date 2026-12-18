@@ -9,7 +9,6 @@ import { v7 } from "uuid";
 import { ApiException } from "../../../api-response.js";
 import { auditWriter } from "../../../infra/audit/audit-writer.js";
 import type { SchoolTransaction } from "../../../infra/tenant/school-write.repository.js";
-import { featureToggles } from "../../../schema/public.js";
 import type { IdentityContext } from "../identity-context/index.js";
 import { FeatureTogglesRepository } from "./feature-toggles.repository.js";
 
@@ -82,24 +81,20 @@ export class FeatureTogglesService {
         targetId,
         input.appCode,
         input.featureCode,
+        tx,
       );
       if (!existing) {
         if (input.version !== undefined) throw new ApiException(90002);
-        const inserted = (
-          await tx
-            .insert(featureToggles)
-            .values({
-              id: v7(),
-              scope: input.scope,
-              targetId,
-              appCode: input.appCode,
-              featureCode: input.featureCode,
-              enabled: input.enabled,
-              createdBy: actor.identityId,
-              updatedBy: actor.identityId,
-            })
-            .returning()
-        )[0];
+        const inserted = await this.repository.insert(tx, {
+          id: v7(),
+          scope: input.scope,
+          targetId,
+          appCode: input.appCode,
+          featureCode: input.featureCode,
+          enabled: input.enabled,
+          createdBy: actor.identityId,
+          updatedBy: actor.identityId,
+        });
         if (!inserted) throw new ApiException(90500);
         await this.audit(
           tx,
@@ -148,8 +143,7 @@ export class FeatureTogglesService {
   ) {
     this.platform(actor, UPDATE);
     return this.repository.transaction(async (tx) => {
-      const rows = await this.repository.list();
-      const existing = rows.find((r) => r.id === id.toLowerCase());
+      const existing = await this.repository.byId(id.toLowerCase(), tx);
       if (!existing) throw new ApiException(90004);
       if (existing.version !== input.version) throw new ApiException(90002);
       const deleted = await this.repository.softDelete(

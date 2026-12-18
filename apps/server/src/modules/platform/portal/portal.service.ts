@@ -35,7 +35,10 @@ export class PortalService {
     private readonly schoolScopes: SchoolDataScopeService,
   ) {}
 
-  async kpis(actor: IdentityContext, module: "base" | "platform-admin") {
+  async kpis(
+    actor: IdentityContext,
+    module: "base" | "platform-admin" | "rope",
+  ) {
     for (let attempt = 0; attempt < 3; attempt++) {
       const { context, revision } = await this.contexts.loadSnapshot(
         actor.identityId,
@@ -53,9 +56,55 @@ export class PortalService {
 
   private async build(
     actor: IdentityContext,
-    module: "base" | "platform-admin",
+    module: "base" | "platform-admin" | "rope",
   ): Promise<PortalKpis> {
     const today = shanghaiDate(new Date());
+    if (module === "rope") {
+      const scope: VisibleScope | null =
+        actor.identityType === "school" || actor.identityType === "teacher"
+          ? { kind: "schools", schoolIds: [actor.orgId] }
+          : await this.tryResolve(actor, "rope:device:view");
+      const summary = scope
+        ? await this.repository.ropeSummary(scope)
+        : { openedSchools: 0, activePkRooms: 0, totalPkRooms: 0 };
+      const items: PortalKpi[] =
+        actor.identityType === "school" || actor.identityType === "teacher"
+          ? [
+              {
+                key: "rope-active-pk",
+                label: "进行中 PK",
+                value: summary.activePkRooms,
+                href: "/m/rope/competitions",
+              },
+              {
+                key: "rope-total-pk",
+                label: "累计 PK 场次",
+                value: summary.totalPkRooms,
+                href: "/m/rope/competitions",
+              },
+            ]
+          : [
+              {
+                key: "rope-opened-schools",
+                label: "已开通跳绳学校",
+                value: summary.openedSchools,
+                href: "/m/rope/devices",
+              },
+              {
+                key: "rope-active-pk",
+                label: "进行中 PK 房间",
+                value: summary.activePkRooms,
+                href: "/m/rope/competitions",
+              },
+              {
+                key: "rope-total-pk",
+                label: "累计 PK 场次",
+                value: summary.totalPkRooms,
+                href: "/m/rope/competitions",
+              },
+            ];
+      return { module, items };
+    }
     if (module === "platform-admin") {
       if (actor.identityType !== "company") throw new ApiException(90004);
       const scope = await this.tryResolve(actor, "platform:subscription:view");

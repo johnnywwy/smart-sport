@@ -1,12 +1,23 @@
 import { Inject, Injectable } from "@nestjs/common";
 import type { ScoreRecord } from "@smart-sport/contracts";
-import { and, count, desc, eq, ilike, inArray, isNull, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  ilike,
+  inArray,
+  isNull,
+  sql,
+} from "drizzle-orm";
 import { DataSourceRegistry } from "../../../database/registry.js";
 import type { SchoolDatabase } from "../../../infra/tenant/index.js";
 import {
   type SchoolTransaction,
   SchoolWriteRepository,
 } from "../../../infra/tenant/school-write.repository.js";
+import { dictItems } from "../../../schema/public.js";
 
 export type ScoreStandardRow = {
   id: string;
@@ -29,13 +40,18 @@ export class ScoresRepository extends SchoolWriteRepository {
 
   /** 本校启用的运动项目字典（与运动任务同一数据源）。 */
   async enabledSportItems() {
-    const rows = await this.sources.get().db.execute(sql`
-        SELECT value, label FROM public.dict_items
-        WHERE type_code = 'sport_item' AND enabled = true AND deleted_at IS NULL
-        ORDER BY sort ASC, value ASC`);
-    const list =
-      (rows as unknown as { rows?: Array<{ value: string; label: string }> })
-        .rows ?? (rows as unknown as Array<{ value: string; label: string }>);
+    const list = await this.sources
+      .get()
+      .db.select({ value: dictItems.value, label: dictItems.label })
+      .from(dictItems)
+      .where(
+        and(
+          eq(dictItems.typeCode, "sport_item"),
+          eq(dictItems.enabled, true),
+          isNull(dictItems.deletedAt),
+        ),
+      )
+      .orderBy(asc(dictItems.sort), asc(dictItems.value));
     return list.map((r) => ({
       code: r.value,
       name: r.label,
@@ -46,15 +62,17 @@ export class ScoresRepository extends SchoolWriteRepository {
   async sportItemNames(codes: readonly string[]) {
     const unique = [...new Set(codes)].filter(Boolean);
     if (!unique.length) return new Map<string, string>();
-    const rows = await this.sources.get().db.execute(sql`
-        SELECT value, label FROM public.dict_items
-        WHERE type_code = 'sport_item' AND value IN (${sql.join(
-          unique.map((code) => sql`${code}`),
-          sql`, `,
-        )}) AND deleted_at IS NULL`);
-    const list =
-      (rows as unknown as { rows?: Array<{ value: string; label: string }> })
-        .rows ?? (rows as unknown as Array<{ value: string; label: string }>);
+    const list = await this.sources
+      .get()
+      .db.select({ value: dictItems.value, label: dictItems.label })
+      .from(dictItems)
+      .where(
+        and(
+          eq(dictItems.typeCode, "sport_item"),
+          inArray(dictItems.value, unique),
+          isNull(dictItems.deletedAt),
+        ),
+      );
     return new Map(list.map((r) => [r.value, r.label]));
   }
 
